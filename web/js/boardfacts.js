@@ -166,7 +166,7 @@
       { id: 'gp0', x: 16, y: 214, w: 58, h: 50, label: 'GP0', groups: ['gpio', 'pwm', 'uart'], header: 'bottom', index: 0, pin: 1 },
       { id: 'gp1', x: 82, y: 214, w: 58, h: 50, label: 'GP1', groups: ['gpio', 'uart'], header: 'bottom', index: 1, pin: 2 },
       { id: 'gnd', x: 148, y: 214, w: 58, h: 50, label: 'GND', groups: ['power'], header: 'bottom', index: 2, pin: 3 },
-      { id: 'i2c', x: 214, y: 214, w: 70, h: 50, label: 'I2C', groups: ['i2c'], pointsAt: { header: 'bottom', index: 4, pin: 6 } },
+      { id: 'i2c', x: 214, y: 214, w: 70, h: 50, label: 'I2C', groups: ['i2c'], pointsAt: { header: 'bottom', index: 5, pin: 6 } },
     ],
     groups: [
       { id: 'power', name: 'Power', text: 'VBUS is 5 V from USB. VSYS is about 4.6 V after the diode. 3V3 is the regulator output, physical pin 36. Several GND pins share one ground, including AGND.' },
@@ -229,8 +229,8 @@
     for (const spot of board.spots) {
       if (spot.pinX != null) {
         const ax = spot.x + spot.w / 2;
-        const ay = spot.y + (spot.pinY < spot.y ? spot.y : spot.y + spot.h);
-        s += '<line class="learn-leader" x1="' + ax + '" y1="' + ay + '" x2="' + spot.pinX + '" y2="' + spot.pinY + '"/>';
+        const ay = spot.pinY < spot.y ? spot.y : spot.y + spot.h;
+        s += '<line class="learn-leader" data-spot="' + esc(spot.id) + '" x1="' + ax + '" y1="' + ay + '" x2="' + spot.pinX + '" y2="' + spot.pinY + '"/>';
       }
       const pinAttr = spot.pin != null ? ' data-pin="' + spot.pin + '"' : '';
       s += '<g class="learn-spot" data-spot="' + esc(spot.id) + '"' + pinAttr + ' data-groups="' + esc((spot.groups || []).join(' ')) + '" tabindex="0" role="button" aria-label="' + esc(spot.label) + '">';

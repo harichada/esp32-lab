@@ -63,6 +63,7 @@ test('each label maps to its official pin, and the boxes stay on the board', () 
   assert.equal(p('v33').pin, 36);
   assert.equal(p('adc').pin, 31);
   assert.equal(p('i2c').pointsAt.pin, 6);
+  assert.equal(p('i2c').pointsAt.index, 5);
   assert.equal(p('gp0').header, 'bottom');
   assert.equal(p('gp1').header, 'bottom');
   assert.equal(p('gnd').header, 'bottom');
@@ -122,4 +123,66 @@ test('each label maps to its official pin, and the boxes stay on the board', () 
       assert.ok(svg.includes('data-pin="' + spot.pin + '"'), spot.id);
     }
   }
+});
+
+// Independent of boardfacts.js: Pico datasheet Figure 2 with USB on the left,
+// and the 30-pin DevKit V1 silkscreen (parts.js ESP_TOP / ESP_BOT).
+const PICO_TOP = [
+  ['VBUS', 40], ['VSYS', 39], ['GND', 38], ['3V3_EN', 37], ['3V3', 36], ['ADC_VREF', 35],
+  ['GP28', 34], ['AGND', 33], ['GP27', 32], ['GP26', 31], ['RUN', 30], ['GP22', 29],
+  ['GND', 28], ['GP21', 27], ['GP20', 26], ['GP19', 25], ['GP18', 24], ['GND', 23], ['GP17', 22], ['GP16', 21],
+].map(([name, pin]) => ({ name, pin }));
+const PICO_BOT = [
+  ['GP0', 1], ['GP1', 2], ['GND', 3], ['GP2', 4], ['GP3', 5], ['GP4', 6], ['GP5', 7], ['GND', 8],
+  ['GP6', 9], ['GP7', 10], ['GP8', 11], ['GP9', 12], ['GND', 13], ['GP10', 14], ['GP11', 15],
+  ['GP12', 16], ['GP13', 17], ['GND', 18], ['GP14', 19], ['GP15', 20],
+].map(([name, pin]) => ({ name, pin }));
+const ESP_TOP = ['VIN', 'GND', 'D13', 'D12', 'D14', 'D27', 'D26', 'D25', 'D33', 'D32', 'D35', 'D34', 'VN', 'VP', 'EN'];
+const ESP_BOT = ['3V3', 'GND', 'D15', 'D2', 'D4', 'RX2', 'TX2', 'D5', 'D18', 'D19', 'D21', 'RX0', 'TX0', 'D22', 'D23'];
+const ESP_GPIO = { VP: 36, VN: 39, RX2: 16, TX2: 17, RX0: 3, TX0: 1 };
+function espAt(name) {
+  if (ESP_GPIO[name] != null) return { name, gpio: ESP_GPIO[name] };
+  const m = /^D(\d+)$/.exec(name);
+  return { name, gpio: m ? +m[1] : null };
+}
+function namedPin(boardId, header, index) {
+  if (boardId === 'pico') return (header === 'top' ? PICO_TOP : PICO_BOT)[index];
+  return espAt((header === 'top' ? ESP_TOP : ESP_BOT)[index]);
+}
+
+test('every leader starts on its label edge and ends on the named pin', () => {
+  for (const id of ['pico', 'esp32']) {
+    const board = Facts.get(id);
+    const svg = Facts.diagram(id);
+    const lines = [...svg.matchAll(/<line class="learn-leader" data-spot="([^"]+)" x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)];
+    const anchored = board.spots.filter((s) => s.pinX != null);
+    assert.equal(lines.length, anchored.length, id + ' line count');
+    for (const line of lines) {
+      const spot = board.spots.find((s) => s.id === line[1]);
+      const x1 = +line[2];
+      const y1 = +line[3];
+      const x2 = +line[4];
+      const y2 = +line[5];
+      const onEdge = y1 === spot.y || y1 === spot.y + spot.h;
+      assert.equal(onEdge, true, id + ' ' + spot.id + ' start is not on the box edge');
+      assert.ok(x1 >= spot.x && x1 <= spot.x + spot.w, id + ' ' + spot.id + ' start x');
+      const at = spot.pointsAt || spot;
+      const named = namedPin(id, at.header, at.index);
+      assert.ok(named, id + ' ' + spot.id + ' index');
+      const pinX = board.span.x0 + at.index * board.span.pitch;
+      const pinY = at.header === 'top' ? board.span.topY : board.span.botY;
+      assert.equal(x2, pinX, id + ' ' + spot.id + ' end x');
+      assert.equal(y2, pinY, id + ' ' + spot.id + ' end y');
+      if (at.pin != null) assert.equal(named.pin, at.pin, id + ' ' + spot.id + ' pin');
+      if (at.gpio != null) assert.equal(named.gpio, at.gpio, id + ' ' + spot.id + ' gpio');
+    }
+    for (const spot of board.spots) {
+      if (!spot.pointsAt) continue;
+      const named = namedPin(id, spot.pointsAt.header, spot.pointsAt.index);
+      if (spot.pointsAt.pin != null) assert.equal(named.pin, spot.pointsAt.pin, spot.id);
+      if (spot.pointsAt.gpio != null) assert.equal(named.gpio, spot.pointsAt.gpio, spot.id);
+    }
+  }
+  const i2c = Facts.get('pico').spots.find((s) => s.id === 'i2c');
+  assert.equal(namedPin('pico', i2c.pointsAt.header, i2c.pointsAt.index).name, 'GP4');
 });
