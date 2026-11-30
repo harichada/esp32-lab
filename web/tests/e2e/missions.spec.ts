@@ -103,8 +103,41 @@ async function openClassic(page: Page) {
   return launch;
 }
 
-async function resumeKeepsStepAndCode(page: Page) {
-  await openClassic(page);
+function overlaps(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+async function openWorkbenchPhone(page: Page) {
+  await expect(page.locator('html')).toHaveAttribute('data-ui', '2');
+  await expect(page.locator('body')).toHaveClass(/\bm\b/);
+  const coarse = await page.evaluate(() => navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches);
+  expect(coarse).toBe(true);
+  const tools = page.locator('.canvas-tools');
+  await expect(tools).toBeHidden();
+  expect(await tools.evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  const launch = page.locator('#bMissionsFloat');
+  await expect(launch).toBeVisible();
+  const box = await launch.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box && viewport && viewport.width === 390 && viewport.height === 844).toBeTruthy();
+  if (!box || !viewport) return;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+  for (const sel of ['#ui2top', '#ui2Phone', '#ui2Phone [data-a="run"]', '#ui2Fit']) {
+    const other = await page.locator(sel).boundingBox();
+    expect(other, sel).toBeTruthy();
+    if (other) expect(overlaps(box, other), sel).toBe(false);
+  }
+  await launch.tap();
+  await expect(page.locator('#missionsPanel')).toBeVisible();
+}
+
+async function resumeKeepsStepAndCode(page: Page, open: () => Promise<void> = () => openClassic(page)) {
+  await open();
   await page.locator('[data-mission="esp-blink"]').click();
   await page.locator('#missionWire').click();
   await expect(page.locator('#missionsSteps [aria-current="step"]')).toBeVisible();
@@ -117,16 +150,21 @@ async function resumeKeepsStepAndCode(page: Page) {
   await page.locator('#missionsClose').click();
   await expect(page.locator('#missionsPanel')).toBeHidden();
   const marker = '// qa-edit';
-  if ((page.viewportSize() || { width: 1440 }).width <= 820) {
-    await page.locator('#mMenu').click();
-    await page.locator('#mMore [data-d="code"]').click();
+  const phone = (page.viewportSize() || { width: 1440 }).width <= 820;
+  if (phone) {
+    const phoneCode = page.locator('#ui2Phone [data-a="code"]');
+    if (await phoneCode.isVisible()) await phoneCode.tap();
+    else {
+      await page.locator('#mMenu').click();
+      await page.locator('#mMore [data-d="code"]').click();
+    }
   }
   const code = page.locator('#code');
   await expect(code).toBeVisible();
   const written = (await code.inputValue()) + '\n' + marker + '\n';
   await code.fill(written);
-  if ((page.viewportSize() || { width: 1440 }).width <= 820) await page.locator('#dock .m-x').click();
-  await page.locator('#bMissions').click();
+  if (phone) await page.locator('#dock .m-x').tap();
+  await open();
   await expect(page.locator('#missionsBody')).toBeVisible();
   await expect(page.locator('#missionsList')).toBeHidden();
   await expect(page.locator('#missionsSteps [aria-current="step"]')).toHaveAttribute('data-step', step || '');
@@ -153,16 +191,27 @@ test('classic at 1440 opens Missions from the canvas toolbar and keeps the step'
   expect(errors).toEqual([]);
 });
 
-test('classic at 390 opens Missions from the canvas toolbar and keeps the step', async ({ page }) => {
-  const errors = await install(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?missions=1&ex=blank&resume=0');
-  await ready(page);
-  await expect(page.locator('body')).toHaveClass(/\bm\b/);
-  await resumeKeepsStepAndCode(page);
-  const box = await page.locator('#missionsPanel').boundingBox();
-  expect(box && box.width).toBeLessThanOrEqual(390);
-  expect(errors).toEqual([]);
+test.describe('classic workbench at phone width', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('toolbar is hidden and a tap opens Missions', async ({ page }) => {
+    const errors = await install(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/?ui=2&missions=1&ex=blank&resume=0');
+    await ready(page);
+    await resumeKeepsStepAndCode(page, () => openWorkbenchPhone(page));
+    await page.locator('#missionsClose').tap();
+    await expect(page.locator('#missionsPanel')).toBeHidden();
+    await page.locator('#ui2Phone [data-a="more"]').tap();
+    const item = page.locator('#ui2Pop [data-go="bMissionsFloat"]');
+    await expect(item).toBeVisible();
+    await item.tap();
+    await expect(page.locator('#missionsPanel')).toBeVisible();
+    await expect(page.locator('#missionsBody')).toBeVisible();
+    const box = await page.locator('#missionsPanel').boundingBox();
+    expect(box && box.width).toBeLessThanOrEqual(390);
+    expect(errors).toEqual([]);
+  });
 });
 
 test('Studio Dark shows the panel at 390px and a guest cannot open the sensor', async ({ page }) => {

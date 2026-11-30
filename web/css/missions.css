@@ -42,6 +42,20 @@ html[data-ui="3"] #bMissionsFloat {
     right: max(12px, env(safe-area-inset-right));
   }
 }
+/* Workbench phone hides .canvas-tools, so the toolbar button goes with it. */
+html[data-ui="2"] body.m #bMissionsFloat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  z-index: 43;
+  left: max(12px, env(safe-area-inset-left));
+  right: auto;
+  top: auto;
+  bottom: calc(var(--ui2-bar, 84px) + var(--ui2-puck, 20px) + 12px);
+  min-height: 44px;
+  min-width: 44px;
+}
 
 #missionsPanel {
   position: fixed;
