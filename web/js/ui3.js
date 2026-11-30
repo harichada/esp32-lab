@@ -13,7 +13,7 @@
   ];
   const STARTER = ['esp32', 'breadboard', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer'];
   const requestedView = new URLSearchParams(location.search).get('view');
-  let chip = 'All', prefer2d = false, forceSch = false, sawProject = false, tourOn = false, tourCode = false, tourOnSeen = false, tourOffSeen = false;
+  let chip = 'All', prefer2d = false, forceSch = false, sawProject = false, tourOn = false, tourIndex = 0, tourLine = -1, tourNeedle = '';
   let menu = null, spark = [];
 
   function on() { return document.documentElement.getAttribute('data-ui') === '3'; }
@@ -460,8 +460,8 @@
     home.setAttribute('aria-label', 'Welcome');
     home.innerHTML = `<button type="button" id="ui3Classic">Classic UI</button><div class="ui3-bento">
       <article class="ui3-card"><h2>Blink tour</h2>
-        <p class="ui3-lede">Five steps on a real ESP32 DevKit. The tidy schematic stays available beside the breadboard.</p>
-        <ol class="ui3-steps"><li>Add an LED.</li><li>Add a resistor.</li><li>Wire GPIO2 to the resistor, the resistor to the LED, and the LED to GND.</li><li>Open the sketch.</li><li>Run and watch the LED turn on and off.</li></ol>
+        <p class="ui3-lede">Walk the Blink sketch on a real ESP32 DevKit. The tidy schematic stays available beside the breadboard.</p>
+        <ol class="ui3-steps"><li>See the GPIO 2 wire to the LED.</li><li>Read pinMode, digitalWrite HIGH, digitalWrite LOW, and delay in the editor.</li><li>Change delay(1000) to delay(100), then run.</li></ol>
         <button type="button" id="ui3StartTour">Start the Blink tour</button></article>
       <article class="ui3-card"><h2>Recent projects</h2><div id="ui3Recent" class="ui3-recent"></div>
         <p><button type="button" id="ui3Back" hidden>Back to circuit</button></p>
@@ -479,14 +479,20 @@
     const tour = document.createElement('aside');
     tour.id = 'ui3tour';
     tour.hidden = true;
-    tour.setAttribute('aria-live', 'polite');
-    tour.innerHTML = '<h2>Blink tour</h2><p id="ui3TourNow"></p><button type="button" id="ui3TourCode">Open code</button> <button type="button" id="ui3TourRun">Run</button> <button type="button" id="ui3TourHide">Dismiss</button>';
+    tour.setAttribute('aria-label', 'Blink tour');
+    tour.innerHTML = '<h2 id="ui3TourTitle">Blink tour</h2><p id="ui3TourStep"></p><p id="ui3TourNow" aria-live="polite"></p><div class="ui3-tour-nav"><button type="button" id="ui3TourBack">Back</button><button type="button" id="ui3TourNext">Next</button><button type="button" id="ui3TourHide">Skip</button></div>';
     document.body.appendChild(tour);
-    $('#ui3TourCode').onclick = () => { tourCode = true; openDrawer('code'); scoreTour(); };
-    $('#ui3TourRun').onclick = () => click(document.body.classList.contains('running') ? 'bStop' : 'bRun');
+    const ring = document.createElement('div');
+    ring.id = 'ui3TourRing';
+    ring.hidden = true;
+    ring.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(ring);
+    $('#ui3TourBack').onclick = () => showTourStep(tourIndex - 1);
+    $('#ui3TourNext').onclick = () => { if (tourIndex >= tourSteps().length - 1) stopTour(); else showTourStep(tourIndex + 1); };
     $('#ui3TourHide').onclick = () => stopTour();
   }
   function setHome(open) {
+    if (open && tourOn) stopTour();
     document.body.classList.toggle('ui3-home', open);
     const home = document.getElementById('ui3home');
     if (home) home.hidden = !open;
@@ -536,48 +542,176 @@
       if (app().importProject(Examples.newBlank(kind))) setHome(false);
     });
   }
-  function startTour() {
-    if (!window.Examples) return;
-    prefer2d = true;
-    tourOn = true; tourCode = false; tourOnSeen = false; tourOffSeen = false;
-    const raw = Examples.newBlank('esp32');
-    raw.name = 'Blink tour';
-    if (!app().importProject(raw)) return;
-    setHome(false);
-    const card = document.getElementById('ui3tour');
-    if (card) card.hidden = false;
-    scoreTour();
+  function tourSteps() {
+    return [
+      { place: 'bottom', title: 'The wire and GPIO 2', text: 'The yellow wire leaves GPIO 2 on the ESP32, goes through the resistor, and into the LED. The LED’s other leg goes to GND. The sketch has to use this same pin, or the LED will not blink.', apply: showWireStep },
+      { place: 'bottom', title: 'pinMode sets the pin', text: 'This opens the sketch. setup() runs once. pinMode(LED_BUILTIN, OUTPUT) makes the pin an output so it can power the LED. On this ESP32, LED_BUILTIN is GPIO 2, the pin that yellow wire is plugged into.', apply: () => highlightCode('pinMode(LED_BUILTIN, OUTPUT)') },
+      { place: 'bottom', title: 'HIGH turns the LED on', text: 'loop() repeats. digitalWrite(LED_BUILTIN, HIGH) drives GPIO 2 to about 3.3 V. Current flows out that pin, through the resistor, and the LED turns on.', apply: () => highlightCode('digitalWrite(LED_BUILTIN, HIGH)') },
+      { place: 'bottom', title: 'LOW turns the LED off', text: 'digitalWrite(LED_BUILTIN, LOW) drives GPIO 2 down to 0 V. The LED turns off. HIGH is on and LOW is off.', apply: () => highlightCode('digitalWrite(LED_BUILTIN, LOW)') },
+      { place: 'bottom', title: 'delay sets the speed', text: 'delay(1000) waits 1000 milliseconds, one second. The first delay holds the LED on. The second delay holds it off. That is a one-second blink.', apply: () => highlightCode('delay(1000)') },
+      { place: 'bottom', title: 'Try a faster blink', text: 'Change both delay(1000) calls to delay(100). The LED then stays on for a tenth of a second and off for a tenth of a second, so it blinks much faster. The first delay is selected. Type the new number, then press Next and Run.', apply: () => highlightCode('delay(1000)', true) },
+      { place: phone() ? 'top' : 'bottom', title: 'Run the sketch', text: 'Press Run and watch the LED. delay(100) blinks faster than delay(1000). Press Stop when you are done.', apply: showRunStep },
+    ];
   }
-  function stopTour() { tourOn = false; const c = document.getElementById('ui3tour'); if (c) c.hidden = true; }
-  function scoreTour() {
+  function startTour() {
+    if (!window.Examples || !Examples.EX || !Examples.EX.blink) return;
+    const raw = Examples.EX.blink();
+    raw.name = 'Blink tour';
+    delete raw.example;
+    prefer2d = true;
+    tourOn = true;
+    tourIndex = 0;
+    if (!app().importProject(raw)) { tourOn = false; return; }
+    setHome(false);
+    showTourStep(0);
+  }
+  function stopTour() {
+    tourOn = false;
+    tourLine = -1;
+    const c = document.getElementById('ui3tour');
+    if (c) c.hidden = true;
+    clearLine();
+    const ring = document.getElementById('ui3TourRing');
+    if (ring) ring.hidden = true;
+  }
+  function showTourStep(i) {
     if (!tourOn) return;
-    const proj = app().proj; if (!proj) return;
-    const led = proj.parts.some((p) => p.type === 'led');
-    const res = proj.parts.find((p) => p.type === 'resistor');
-    let wired = false;
-    try {
-      if (led && res && app().sim && app().sim.netAt && window.Parts) {
-        const esp = proj.parts.find((p) => p.type === 'esp32');
-        const ledP = proj.parts.find((p) => p.type === 'led');
-        const net = (part, name) => { const pin = Parts.T[part.type].pins(part).find((q) => q.name === name); if (!pin) return -1; const w = Parts.pinWorld(part, pin); return app().sim.netAt(w.x, w.y); };
-        const drive = net(esp, 'D2'), r1 = net(res, '1'), r2 = net(res, '2'), a = net(ledP, 'A'), cth = net(ledP, 'C');
-        const gnd = (n) => n === 0 || n === net(esp, 'GND.1') || n === net(esp, 'GND.2');
-        const join = (x, y) => x != null && x >= 0 && x === y;
-        wired = +res.props.r > 0 && ((join(drive, r1) && join(a, r2)) || (join(drive, r2) && join(a, r1))) && gnd(cth);
-      }
-    } catch (e) { wired = false; }
-    const running = document.body.classList.contains('running');
-    if (running && led) {
-      const ledP = proj.parts.find((p) => p.type === 'led');
-      const i = Math.abs((app().sim.partState(ledP) || {}).i || 0);
-      if (i > 0.001) tourOnSeen = true;
-      if (tourOnSeen && i < 0.0001) tourOffSeen = true;
+    const steps = tourSteps();
+    tourIndex = Math.max(0, Math.min(steps.length - 1, i));
+    const step = steps[tourIndex];
+    const card = document.getElementById('ui3tour');
+    if (!card) return;
+    card.hidden = false;
+    card.classList.toggle('ui3-tour-top', step.place === 'top');
+    card.dataset.step = String(tourIndex);
+    const label = document.getElementById('ui3TourStep');
+    if (label) label.textContent = `Step ${tourIndex + 1} of ${steps.length}. ${step.title}`;
+    const body = document.getElementById('ui3TourNow');
+    if (body) body.textContent = step.text;
+    const back = document.getElementById('ui3TourBack');
+    if (back) back.disabled = tourIndex === 0;
+    const next = document.getElementById('ui3TourNext');
+    if (next) next.textContent = tourIndex === steps.length - 1 ? 'Done' : 'Next';
+    step.apply();
+  }
+  function clearLine() {
+    tourLine = -1;
+    const mark = document.getElementById('ui3TourLine');
+    if (mark) mark.remove();
+  }
+  function hideRing() {
+    const ring = document.getElementById('ui3TourRing');
+    if (ring) ring.hidden = true;
+  }
+  function openTourCode() {
+    document.body.classList.remove('ui3-parts', 'ui3-props', 'ui3-more');
+    closeMore();
+    openDrawer('code');
+    hideRing();
+    syncPhone();
+  }
+  function closeTourCode() {
+    setDrawer(false);
+    document.body.classList.remove('ui3-parts', 'ui3-props', 'ui3-more');
+    closeMore();
+    syncPhone();
+  }
+  function bindTourScroll() {
+    const ta = document.getElementById('code');
+    if (!ta || ta.dataset.tourScroll === '1') return;
+    ta.dataset.tourScroll = '1';
+    ta.addEventListener('scroll', () => { if (tourOn && tourLine >= 0) layoutMark(false); });
+  }
+  function highlightCode(needle, select) {
+    openTourCode();
+    const ta = document.getElementById('code');
+    if (!ta) return;
+    const lines = String(ta.value || '').split('\n');
+    let idx = lines.findIndex((line) => line.includes(needle));
+    if (idx < 0) idx = 0;
+    tourLine = idx;
+    tourNeedle = needle;
+    const at = String(ta.value || '').indexOf(needle);
+    if (select && at >= 0) ta.setSelectionRange(at, at + needle.length);
+    else {
+      const pos = lines.slice(0, idx).join('\n').length + (idx ? 1 : 0);
+      ta.setSelectionRange(pos, pos);
     }
-    const steps = [led, !!res, wired, tourCode, running && tourOnSeen && tourOffSeen];
-    const labels = ['Add an LED from the parts list.', 'Add a resistor.', 'Wire GPIO2 to the resistor, the resistor to the LED anode, and the LED cathode to GND.', 'Open the sketch.', 'Run and watch the LED turn on and off.'];
-    const i = steps.findIndex((ok) => !ok);
-    const el = document.getElementById('ui3TourNow');
-    if (el) el.textContent = i < 0 ? 'Blink is working. The LED has turned on and off.' : `Step ${i + 1} of 5. ${labels[i]}`;
+    bindTourScroll();
+    const step = tourIndex;
+    requestAnimationFrame(() => {
+      if (!tourOn || tourIndex !== step) return;
+      layoutMark(true);
+      ta.focus();
+    });
+  }
+  function layoutMark(doScroll) {
+    const ta = document.getElementById('code');
+    if (!ta || tourLine < 0) return;
+    const cs = getComputedStyle(ta);
+    const lh = parseFloat(cs.lineHeight) || 20;
+    const pad = parseFloat(cs.paddingTop) || 0;
+    if (doScroll) ta.scrollTop = Math.max(0, tourLine * lh);
+    const host = ta.parentElement;
+    if (!host) return;
+    let mark = document.getElementById('ui3TourLine');
+    if (!mark) {
+      mark = document.createElement('div');
+      mark.id = 'ui3TourLine';
+      mark.setAttribute('aria-hidden', 'true');
+      host.appendChild(mark);
+    }
+    mark.style.top = (pad + tourLine * lh - ta.scrollTop) + 'px';
+    mark.style.height = lh + 'px';
+    const lines = String(ta.value || '').split('\n');
+    mark.dataset.source = lines[tourLine] || '';
+    mark.dataset.needle = tourNeedle;
+    mark.dataset.line = String(tourLine + 1);
+  }
+  function shown(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const points = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + Math.min(8, r.width / 2), r.top + Math.min(8, r.height / 2)]];
+    return points.some(([x, y]) => {
+      if (x < 1 || y < 1 || x > window.innerWidth - 1 || y > window.innerHeight - 1) return false;
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+      const hit = document.elementFromPoint(x, y);
+      return !!(hit && (hit === el || el.contains(hit)));
+    });
+  }
+  function placeRing(el, selector) {
+    const ring = document.getElementById('ui3TourRing');
+    if (!ring) return;
+    if (!el) { ring.hidden = true; return; }
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) { ring.hidden = true; return; }
+    ring.hidden = false;
+    ring.dataset.target = selector;
+    ring.style.left = Math.max(0, r.left - 4) + 'px';
+    ring.style.top = Math.max(0, r.top - 4) + 'px';
+    ring.style.width = (r.width + 8) + 'px';
+    ring.style.height = (r.height + 8) + 'px';
+  }
+  function showWireStep() {
+    closeTourCode();
+    clearLine();
+    if (document.body.classList.contains('viewsch') || document.body.classList.contains('view3d')) app().cmd.view2d();
+    if (app().editor && app().editor.fit) app().editor.fit();
+    const step = tourIndex;
+    requestAnimationFrame(() => {
+      if (!tourOn || tourIndex !== step) return;
+      const led = document.querySelector('#lParts [data-id="LED1"]');
+      const view = document.getElementById('bView2d');
+      if (led && shown(led)) placeRing(led, '#lParts [data-id="LED1"]');
+      else placeRing(view, '#bView2d');
+    });
+  }
+  function showRunStep() {
+    closeTourCode();
+    clearLine();
+    const selector = phone() ? '#ui3TabRun' : '#ui3Run';
+    placeRing(document.querySelector(selector), selector);
   }
 
   function buildPhone() {
@@ -872,7 +1006,7 @@
     const wire = document.getElementById('ui3Wire');
     if (sel) sel.setAttribute('aria-pressed', wiring ? 'false' : 'true');
     if (wire) wire.setAttribute('aria-pressed', wiring ? 'true' : 'false');
-    if (tourOn) scoreTour();
+    if (tourOn && tourLine >= 0) layoutMark(false);
     if (app().editor && app().editor.sel) placeContext(app().editor.sel);
   }
   function paintNets() {
@@ -1035,6 +1169,7 @@
       if (ed) { ed._spacePan = true; e.preventDefault(); }
     }
     if (e.key !== 'Escape') return;
+    if (tourOn) { stopTour(); return; }
     if (menu) { closeMenu(); return; }
     if (document.body.classList.contains('ui3-more')) { closeMore(); return; }
     if (document.body.classList.contains('ui3-code')) { setDrawer(false); return; }

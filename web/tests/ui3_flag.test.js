@@ -48,6 +48,13 @@ test('Studio Dark does not add an AI prompt or a new service', () => {
   assert.match(ui3, /ui3ctx/);
   assert.match(ui3, /Duplicate/);
   assert.match(ui3, /Start the Blink tour/);
+  assert.match(ui3, /pinMode\(LED_BUILTIN, OUTPUT\)/);
+  assert.match(ui3, /digitalWrite\(LED_BUILTIN, HIGH\)/);
+  assert.match(ui3, /digitalWrite\(LED_BUILTIN, LOW\)/);
+  assert.match(ui3, /delay\(100\)/);
+  assert.match(ui3, /id="ui3TourBack"/);
+  assert.match(ui3, /ui3TourLine/);
+  assert.doesNotMatch(ui3, /ui2Coach/);
   assert.match(ui3, /id="ui3Code"/);
   assert.match(ui3, /toggleCode/);
   assert.match(ui3, /ui3moreProj/);

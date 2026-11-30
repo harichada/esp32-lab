@@ -266,11 +266,24 @@ html[data-theme="light"][data-ui="3"] .ui3-level,html[data-ui="3"][data-theme="l
 html[data-ui="3"] .ui3-more-ex{grid-column:1 / -1}
 html[data-ui="3"] .ui3-recent button,html[data-ui="3"] .ui3-more-ex button{width:100%;justify-content:space-between;border:0;background:transparent;border-radius:10px}
 html[data-ui="3"] #ui3tour{
-  position:fixed;z-index:33;left:76px;bottom:56px;width:min(360px,calc(100vw - 24px));padding:12px;border-radius:16px;
+  position:fixed;z-index:33;left:76px;bottom:56px;width:min(360px,calc(100vw - 24px));max-width:calc(100vw - 16px);
+  box-sizing:border-box;padding:12px;border-radius:16px;
   border:1px solid var(--line);background:#14141bf2;color:#f4f6fb;box-shadow:0 16px 40px rgba(0,0,0,.4)
 }
+html[data-ui="3"] #ui3tour.ui3-tour-top{bottom:auto;top:72px}
 html[data-ui="3"] #ui3tour h2{margin:0 0 6px;font-size:15px}
-html[data-ui="3"] #ui3tour p{margin:0 0 8px}
+html[data-ui="3"] #ui3tour p{margin:0 0 8px;overflow-wrap:anywhere}
+html[data-ui="3"] .ui3-tour-nav{display:flex;flex-wrap:wrap;gap:8px}
+html[data-ui="3"] .ui3-tour-nav button{min-height:36px}
+html[data-ui="3"] #ui3TourRing{
+  position:fixed;z-index:32;pointer-events:none;box-sizing:border-box;border-radius:12px;
+  border:2px solid #22d3ee;box-shadow:0 0 0 4px rgba(34,211,238,.28)
+}
+html[data-ui="3"] #ui3TourRing[hidden]{display:none!important}
+html[data-ui="3"] #ui3TourLine{
+  position:absolute;left:0;right:0;z-index:3;pointer-events:none;box-sizing:border-box;
+  background:rgba(34,211,238,.28);box-shadow:inset 3px 0 0 #22d3ee;border-radius:4px
+}
 html[data-ui="3"] body.ui3-home #ui3rail,html[data-ui="3"] body.ui3-home #palette,html[data-ui="3"] body.ui3-home #side,
 html[data-ui="3"] body.ui3-home #ui3tools,html[data-ui="3"] body.ui3-home #ui3zoom,html[data-ui="3"] body.ui3-home #ui3views,
 html[data-ui="3"] body.ui3-home #dock,html[data-ui="3"] body.ui3-home #ui3ctx,html[data-ui="3"] body.ui3-home #ui3status,
@@ -370,6 +383,12 @@ html[data-ui="3"] #ui3more{display:none}
   html[data-ui="3"] #ui3home li,html[data-ui="3"] #ui3home a,html[data-ui="3"] #ui3home strong{
     white-space:normal;overflow-wrap:anywhere;max-width:100%
   }
+  html[data-ui="3"] #ui3tour{
+    left:8px;right:8px;width:auto;bottom:calc(72px + env(safe-area-inset-bottom));
+    max-height:46vh;overflow:auto;z-index:36
+  }
+  html[data-ui="3"] #ui3tour.ui3-tour-top{top:64px;bottom:auto}
+  html[data-ui="3"] .ui3-tour-nav button{min-height:44px;flex:1}
   html[data-ui="3"] #ui3home{top:56px;padding:12px 12px 24px}
   html[data-ui="3"] #ui3Classic{
     display:flex;width:100%;max-width:100%;box-sizing:border-box;min-height:44px;margin:0 0 12px;

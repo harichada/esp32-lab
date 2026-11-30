@@ -844,3 +844,127 @@ test.describe('default classic phone can reach Studio Dark', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 });
+
+const CODE_LINES = [
+  ['pinMode sets the pin', 'pinMode(LED_BUILTIN, OUTPUT)'],
+  ['HIGH turns the LED on', 'digitalWrite(LED_BUILTIN, HIGH)'],
+  ['LOW turns the LED off', 'digitalWrite(LED_BUILTIN, LOW)'],
+  ['delay sets the speed', 'delay(1000)'],
+  ['Try a faster blink', 'delay(1000)'],
+] as const;
+
+async function tourAct(page: Page, loc: Locator, tap: boolean) {
+  await loc.scrollIntoViewIfNeeded();
+  if (tap) await loc.tap();
+  else await loc.click();
+}
+
+async function highlighted(page: Page, needle: string) {
+  await expect.poll(() => page.evaluate((needle) => {
+    const mark = document.getElementById('ui3TourLine');
+    const code = document.getElementById('code') as HTMLTextAreaElement | null;
+    if (!mark || !code) return '';
+    const a = mark.getBoundingClientRect();
+    const b = code.getBoundingClientRect();
+    const onScreen = a.width > 4 && a.height > 4 && a.top >= -1 && a.left >= -1
+      && a.bottom <= window.innerHeight + 2 && a.right <= window.innerWidth + 2;
+    const over = a.top < b.bottom - 1 && a.bottom > b.top + 1 && a.left < b.right - 1 && a.right > b.left + 1;
+    const open = document.body.classList.contains('ui3-code');
+    const focused = document.activeElement === code;
+    const tab = document.querySelector('#tabs [data-tab="code"]');
+    const codeTab = !!(tab && tab.classList.contains('on'));
+    return onScreen && over && open && focused && codeTab && (mark.dataset.source || '').includes(needle) ? (mark.dataset.source || '') : '';
+  }, needle)).toContain(needle);
+}
+
+async function walkBlinkTour(page: Page, width: number, height: number, tap: boolean, edit: boolean) {
+  await page.setViewportSize({ width, height });
+  await page.goto('/?ui=3&resume=0');
+  await ready(page);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('#ui3home')).toBeVisible();
+  await expect(page.locator('#ui3home')).toContainText('pinMode');
+  await expect(page.locator('#ui3home')).toContainText('delay(100)');
+  await tourAct(page, page.locator('#ui3StartTour'), tap);
+  await expect(page.locator('#ui3tour')).toBeVisible();
+  await expect(page.locator('#ui3TourStep')).toContainText('Step 1 of 7');
+  await expect(page.locator('#ui3TourNow')).toContainText('GPIO 2');
+  await expect(page.locator('#ui3TourBack')).toBeDisabled();
+  await inside(page, page.locator('#ui3tour'));
+  await expect.poll(() => page.evaluate(() => {
+    const ring = document.getElementById('ui3TourRing');
+    if (!ring || ring.hidden) return false;
+    const el = document.querySelector(ring.dataset.target || '');
+    if (!el) return false;
+    const a = ring.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    const visible = b.width > 2 && b.height > 2 && b.bottom > 0 && b.right > 0 && b.top < window.innerHeight && b.left < window.innerWidth;
+    const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    return visible && overlap && document.documentElement.scrollWidth <= window.innerWidth + 1;
+  })).toBe(true);
+
+  await tourAct(page, page.locator('#ui3TourNext'), tap);
+  await expect(page.locator('#ui3TourStep')).toContainText('pinMode sets the pin');
+  await tourAct(page, page.locator('#ui3TourBack'), tap);
+  await expect(page.locator('#ui3TourStep')).toContainText('The wire and GPIO 2');
+  await expect(page.locator('#ui3TourLine')).toHaveCount(0);
+  await tourAct(page, page.locator('#ui3TourNext'), tap);
+
+  for (const [title, needle] of CODE_LINES) {
+    await expect(page.locator('#ui3TourStep')).toContainText(title);
+    await expect(page.locator('#ui3TourNow')).toContainText(needle.includes('delay') ? 'delay' : needle.split('(')[0]);
+    await highlighted(page, needle);
+    await inside(page, page.locator('#ui3TourLine'));
+    await inside(page, page.locator('#ui3tour'));
+    if (title === 'Try a faster blink') {
+      await expect(page.locator('#ui3TourNow')).toContainText('delay(100)');
+      await expect.poll(() => page.evaluate(() => {
+        const ta = document.getElementById('code') as HTMLTextAreaElement;
+        return ta.value.slice(ta.selectionStart, ta.selectionEnd);
+      })).toBe('delay(1000)');
+      if (edit) {
+        await page.locator('#code').pressSequentially('delay(100)');
+        await expect.poll(() => page.evaluate(() => (document.getElementById('code') as HTMLTextAreaElement).value.includes('delay(100)'))).toBe(true);
+      }
+    }
+    const phoneCode = width <= 1080;
+    if (phoneCode) await expect(page.locator('#ui3tabs [data-phone="code"]')).toHaveClass(/on/);
+    else await expect(page.locator('#ui3Code')).toHaveAttribute('aria-pressed', 'true');
+    if (title !== 'Try a faster blink') await tourAct(page, page.locator('#ui3TourNext'), tap);
+  }
+  await tourAct(page, page.locator('#ui3TourNext'), tap);
+  await expect(page.locator('#ui3TourStep')).toContainText('Run the sketch');
+  await expect(page.locator('#ui3TourNow')).toContainText('delay(100)');
+  const run = page.locator(width <= 1080 ? '#ui3TabRun' : '#ui3Run');
+  await expect(run).toBeVisible();
+  await inside(page, run);
+  await expect.poll(() => page.evaluate((sel) => {
+    const ring = document.getElementById('ui3TourRing');
+    const el = document.querySelector(sel);
+    if (!ring || ring.hidden || !el || ring.dataset.target !== sel) return false;
+    const a = ring.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  }, width <= 1080 ? '#ui3TabRun' : '#ui3Run')).toBe(true);
+  await tourAct(page, page.locator('#ui3TourHide'), tap);
+  await expect(page.locator('#ui3tour')).toBeHidden();
+  await expect(page.locator('#ui3TourLine')).toHaveCount(0);
+}
+
+test('desktop Blink tour highlights the sketch', async ({ page }) => {
+  const errors = await install(page);
+  await walkBlinkTour(page, 1440, 900, false, true);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test.describe('phone Blink tour highlights the sketch', () => {
+  test.use({ hasTouch: true });
+  test('a phone walks the code steps at 390 and 360', async ({ page }) => {
+    const errors = await install(page);
+    await walkBlinkTour(page, 390, 844, true, false);
+    await walkBlinkTour(page, 360, 740, true, false);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+});
