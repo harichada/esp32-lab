@@ -230,7 +230,7 @@
       if (spot.pinX != null) {
         const ax = spot.x + spot.w / 2;
         const ay = spot.pinY < spot.y ? spot.y : spot.y + spot.h;
-        s += '<line class="learn-leader" data-spot="' + esc(spot.id) + '" x1="' + ax + '" y1="' + ay + '" x2="' + spot.pinX + '" y2="' + spot.pinY + '"/>';
+        s += '<line class="learn-leader" data-leader="' + esc(spot.id) + '" x1="' + ax + '" y1="' + ay + '" x2="' + spot.pinX + '" y2="' + spot.pinY + '"/>';
       }
       const pinAttr = spot.pin != null ? ' data-pin="' + spot.pin + '"' : '';
       s += '<g class="learn-spot" data-spot="' + esc(spot.id) + '"' + pinAttr + ' data-groups="' + esc((spot.groups || []).join(' ')) + '" tabindex="0" role="button" aria-label="' + esc(spot.label) + '">';

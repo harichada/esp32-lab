@@ -154,9 +154,11 @@ test('every leader starts on its label edge and ends on the named pin', () => {
   for (const id of ['pico', 'esp32']) {
     const board = Facts.get(id);
     const svg = Facts.diagram(id);
-    const lines = [...svg.matchAll(/<line class="learn-leader" data-spot="([^"]+)" x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)];
+    const lines = [...svg.matchAll(/<line class="learn-leader" data-leader="([^"]+)" x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)];
     const anchored = board.spots.filter((s) => s.pinX != null);
     assert.equal(lines.length, anchored.length, id + ' line count');
+    const spotAttrs = [...svg.matchAll(/data-spot="([^"]+)"/g)].map((m) => m[1]).sort();
+    assert.deepEqual(spotAttrs, board.spots.map((s) => s.id).sort(), id + ' spot ids');
     for (const line of lines) {
       const spot = board.spots.find((s) => s.id === line[1]);
       const x1 = +line[2];
