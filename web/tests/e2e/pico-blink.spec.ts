@@ -161,6 +161,76 @@ test('a Pico example loads the board without the flag', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+const GUEST_ALLOW = 'esp32,breadboard,led,resistor,pushbutton,potentiometer,buzzer,ground,vcc33,vcc5,label,pico,key';
+
+async function installGuest(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
+  });
+  await page.route('**/*', async (route) => {
+    const req = route.request();
+    const pathName = new URL(req.url()).pathname;
+    if (req.resourceType() !== 'document' || (pathName !== '/' && !pathName.endsWith('/index.html'))) return route.fallback();
+    const res = await route.fetch();
+    let body = await res.text();
+    if (!body.includes('name="cl-auth"')) body = body.replace('<head>', '<head>\n<meta name="cl-auth" content="1">');
+    if (!body.includes('name="guestparts"')) body = body.replace('<head>', '<head>\n<meta name="guestparts" content="' + GUEST_ALLOW + '">');
+    if (!body.includes('guestparts.js')) body = body.replace('<script src="js/app.js', '<script src="js/guestparts.js?v=5"></script>\n<script src="js/app.js');
+    await route.fulfill({ response: res, body });
+  });
+  await page.route('**/auth/session', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ signed_in: false, providers: { google: true, github: true }, csrf: '', display_name: '' }),
+  }));
+  await page.route('**/api/**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '{"ok":true}',
+  }));
+  await page.routeWebSocket(/\/api\//, (ws) => { ws.onMessage(() => {}); });
+  return errors;
+}
+
+test('a signed-out guest can place a Pico and run the Pico examples', async ({ page }) => {
+  const errors = await installGuest(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?pico=1&ex=blink&resume=0');
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { app?: { cmd?: unknown } }).app?.cmd)).toBe(true);
+  const tile = page.locator('.pitem[data-type="pico"]');
+  await tile.scrollIntoViewIfNeeded();
+  await expect(tile).toBeVisible();
+  await expect(tile).not.toHaveClass(/pitem-locked/);
+  const servo = page.locator('.pitem[data-type="servo"]');
+  await servo.scrollIntoViewIfNeeded();
+  await expect(servo).toHaveClass(/pitem-locked/);
+  await tile.click();
+  await expect(page.locator('#authDlg')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => {
+    const app = (window as unknown as { app?: { proj?: { parts?: { type: string }[] } } }).app;
+    return (app && app.proj && app.proj.parts || []).some((p) => p.type === 'pico');
+  })).toBe(true);
+  for (const key of ['pico-blink', 'pico-button', 'pico-pot']) {
+    const option = page.locator('#selExample option[value="' + key + '"]');
+    await expect(option).toHaveCount(1);
+    await expect(option).not.toHaveAttribute('data-locked', '1');
+    await page.locator('#selExample').selectOption(key);
+    await expect.poll(() => page.evaluate(() => {
+      const app = (window as unknown as { app?: { proj?: { example?: string } } }).app;
+      return app && app.proj ? app.proj.example : '';
+    })).toBe(key);
+    await expect(page.locator('#authDlg')).toBeHidden();
+    await page.locator('#bRun').click();
+    await expect.poll(() => page.evaluate(() => {
+      const app = (window as unknown as { app?: { run?: { kind?: string } } }).app;
+      return app && app.run ? app.run.kind : '';
+    })).toBe('js');
+    await expect(page.locator('#authDlg')).toBeHidden();
+  }
+  expect(errors).toEqual([]);
+});
+
 test('a saved Pico project draws the board without the flag', async ({ page }) => {
   const errors = await install(page);
   await page.addInitScript(() => {
