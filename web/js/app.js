@@ -84,6 +84,11 @@ async function fetchRetry(u, o, n = 4) {
     }
     // Clear any pending key — this call is actually loading the example.
     try { clStorage.session.removeItem('__pendingEx'); } catch (e) { /* optional resume marker */ }
+    if (projectNeedsPico({ example: k }) && !(window.Parts && Parts.T && Parts.T.pico)) {
+      try { await ensurePicoModule(); }
+      catch (e) { console.warn(e); return picoMissing(); }
+    }
+    if (!window.Examples || !Examples.EX || !Examples.EX[k]) return false;
     const ex = Examples.EX[k](); ex.example = k;
     if (ex.fetch) {
       for (const [name, url] of Object.entries(ex.fetch)) {
@@ -214,9 +219,42 @@ async function fetchRetry(u, o, n = 4) {
     if (!flushAutosave()) { e.preventDefault(); e.returnValue = ''; }
   });
   function syncDefines() { if (app.proj) app.proj.defines = $('#inDefines').value.split(',').map((x) => x.trim()).filter(Boolean); }
+  function projectNeedsPico(p) {
+    if (!p) return false;
+    if (p.board === 'pico') return true;
+    if (p.example && /^pico-/.test(String(p.example))) return true;
+    if (p.parts && p.parts.some((q) => q && q.type === 'pico')) return true;
+    return false;
+  }
+  let picoModule = null;
+  function ensurePicoModule() {
+    if (window.Parts && Parts.T && Parts.T.pico) {
+      if (window.PicoBoards && PicoBoards.installExamples) PicoBoards.installExamples();
+      return Promise.resolve(true);
+    }
+    if (!picoModule) {
+      picoModule = loadScriptOnce('js/parts/pico.js?v=2').then(() => {
+        if (!window.PicoBoards) throw new Error('pico.js did not register');
+        const prev = PicoBoards._force;
+        PicoBoards._force = true;
+        try { PicoBoards.install(); }
+        finally { PicoBoards._force = prev; }
+        if (!(window.Parts && Parts.T && Parts.T.pico)) throw new Error('pico.js did not register');
+        return true;
+      }).catch((e) => { picoModule = null; throw e; });
+    }
+    return picoModule;
+  }
+  function picoMissing() {
+    toast('This project needs the Raspberry Pi Pico board, and it did not load.', true);
+    return false;
+  }
   function openProject(id) {
     if (!flushAutosave()) return false;
     const p = store.get(id); if (!p) { toast('Project not found', true); return false; }
+    if (projectNeedsPico(p) && !(window.Parts && Parts.T && Parts.T.pico)) {
+      return ensurePicoModule().then(() => openProject(id)).catch((e) => { console.warn(e); return picoMissing(); });
+    }
     try { if (store.current() !== id) store.save(p); }
     catch (e) { showStorageFull(); return false; }
     if (!setProject(p)) return false;
@@ -225,6 +263,9 @@ async function fetchRetry(u, o, n = 4) {
   }
   function importProject(raw) {
     if (!flushAutosave()) return false;
+    if (projectNeedsPico(raw) && !(window.Parts && Parts.T && Parts.T.pico)) {
+      return ensurePicoModule().then(() => importProject(raw)).catch((e) => { console.warn(e); return picoMissing(); });
+    }
     const p = store.importJson(raw);
     return openProject(p.id);
   }
@@ -284,17 +325,17 @@ async function fetchRetry(u, o, n = 4) {
       if (e.target === d) { d.hidden = true; return; }
       const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('tr') && b.closest('tr').dataset.id; const a = b.dataset.a;
       if (a === 'close') d.hidden = true;
-      else if (a === 'new') newBlankDialog(b, (kind) => { if (importProject(Examples.newBlank(kind))) d.hidden = true; });
-      else if (a === 'open') { if (openProject(id)) d.hidden = true; }
+      else if (a === 'new') newBlankDialog(b, (kind) => { Promise.resolve(importProject(Examples.newBlank(kind))).then((ok) => { if (ok) d.hidden = true; }); });
+      else if (a === 'open') { Promise.resolve(openProject(id)).then((ok) => { if (ok) d.hidden = true; }); }
       else if (a === 'ren') { const n = prompt('Rename project', store.list().find((x) => x.id === id).name); if (n) { if (app.proj.id === id) { app.proj.name = n; if (!save()) return; } else { try { store.rename(id, n); } catch (er) { showStorageFull(); return; } } projectsDialog(); } }
       else if (a === 'dup') { if (!flushAutosave()) return; store.duplicate(id); projectsDialog(); }
       else if (a === 'exp') { const t = store.exportJson(id); const bl = new Blob([t], { type: 'application/json' }); const l = document.createElement('a'); l.href = URL.createObjectURL(bl); l.download = (JSON.parse(t).name || 'project').replace(/[^\w.-]+/g, '_') + '.json'; l.click(); }
       else if (a === 'del') { if (confirm('Delete this project? (Export it first if you want a backup)')) { store.remove(id); if (app.proj.id === id) { clearTimeout(saveT); saveT = 0; pendingSave = null; loadExample('blink'); } projectsDialog(); } }
       else if (a === 'srv') { try { const S = await store.listServer(); $('#srvList').innerHTML = '<h4>On the server</h4>' + (S.map((x) => `<div class="row"><span style="flex:1">${P.esc(x.name)}</span><button data-a="pull" data-sid="${P.esc(x.id)}">Open</button></div>`).join('') || '<p class="muted">none</p>'); } catch (er) { toast('Server list failed', true); } }
-      else if (a === 'pull') { try { await store.pullServer(b.dataset.sid, flushAutosave); if (openProject(b.dataset.sid)) d.hidden = true; } catch (er) { toast(er.message, true); } }
+      else if (a === 'pull') { try { await store.pullServer(b.dataset.sid, flushAutosave); if (await Promise.resolve(openProject(b.dataset.sid))) d.hidden = true; } catch (er) { toast(er.message, true); } }
     };
     $('#cbSrv').onchange = (e) => { store.serverSync = e.target.checked; if (e.target.checked && !app.readOnly) save(); };
-    $('#projImp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { const o = JSON.parse(t); if (!importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)) return; d.hidden = true; toast('Imported ' + f.name); } catch (er) { toast('Could not import: ' + er.message, true); } }); };
+    $('#projImp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { const o = JSON.parse(t); Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (!ok) return; d.hidden = true; toast('Imported ' + f.name); }); } catch (er) { toast('Could not import: ' + er.message, true); } }); };
   }
   // "+ New blank" chooser: Basic circuit (bare breadboard, no ESP32) vs ESP32 (DevKit V1, empty sketch, real firmware).
   // Cancel / ✕ / Esc / backdrop close it without touching the current project. Focus is trapped while open.
@@ -349,7 +390,7 @@ async function fetchRetry(u, o, n = 4) {
   }
   function openFile(f) {
     const rd = new FileReader();
-    rd.onload = () => { try { const o = JSON.parse(rd.result); if (importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)) toast('Loaded ' + f.name + ' into My Projects'); } catch (e) { toast('Could not load: ' + e.message, true); } };
+    rd.onload = () => { try { const o = JSON.parse(rd.result); Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (ok) toast('Loaded ' + f.name + ' into My Projects'); }); } catch (e) { toast('Could not load: ' + e.message, true); } };
     rd.readAsText(f);
   }
   // ---------------- third-party diagram.json import (interoperability) ----------------
@@ -2273,7 +2314,7 @@ async function fetchRetry(u, o, n = 4) {
     const sp = new URLSearchParams(location.search), q = sp.get('ex'), pid = sp.get('p'), saved = clStorage.local.getItem(STORE);
     if (saved && !store.list().length) { try { const o = JSON.parse(saved); if (!o.example) { o.name = o.name || 'My saved project'; store.importJson(o); } } catch (e) { /* ignore */ } clStorage.local.removeItem(STORE); }
     if (pid && store.get(pid)) openProject(pid);
-    else if (q && window.Examples && Examples.EX[q]) loadExample(q, { keepLocked: true });
+    else if (q && window.Examples && (Examples.EX[q] || projectNeedsPico({ example: q }))) loadExample(q, { keepLocked: true });
     else if (store.current() && store.get(store.current())) openProject(store.current());
     else if (document.documentElement.dataset.ui === '2' && window.UI2 && UI2.freshStart) UI2.freshStart();
     else if (document.documentElement.dataset.ui === '3') window.__ui3NeedWelcome = true;
@@ -2519,7 +2560,7 @@ async function fetchRetry(u, o, n = 4) {
     if (!examplesReady) {
       examplesReady = (async () => {
         if (!(window.Examples && Examples.LIST)) {
-          const list = (window.__ui2Late && window.__ui2Late.examples) || ['js/examples.js?v=46', 'js/basic.js?v=41'];
+          const list = (window.__ui2Late && window.__ui2Late.examples) || ['js/examples.js?v=47', 'js/basic.js?v=41'];
           for (const src of list) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
           if (window.__ui2Late) window.__ui2Late.examples = null;
         }

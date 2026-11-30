@@ -1,8 +1,8 @@
 /* Raspberry Pi Pico / Pico W, behind a flag that defaults off.
  *
- * The page loads this file only when the flag is on (?pico=1 or SIM_PICO=1).
- * Until then nothing here is registered: the palette, examples, and blank
- * projects stay exactly as they are for ESP32.
+ * The page loads this file when the flag is on (?pico=1 or SIM_PICO=1), and
+ * also when a saved project or example already contains a Pico. An ESP32-only
+ * visit does not load it. Until it loads, nothing here is registered.
  *
  * Pin numbers follow the arduino-pico core. The sketch is the existing
  * JavaScript runtime (pinMode, digitalWrite, digitalRead, analogRead, delay,
@@ -23,10 +23,19 @@
   const LED_GPIO = 25;
   const LED_W = 64;
   const ADC = { 26: 0, 27: 1, 28: 2 };
-  // USB on the left. Top row is pins 1–20, bottom row is pins 40–21.
+  // Official pinout (datasheet Figure 2, USB at the top): pin 1 / GP0 is the
+  // upper-left corner, pins 1–20 run down the left edge, pin 21 / GP16 is the
+  // lower-right, and pin 40 / VBUS is the upper-right.
+  // Rotated 90° counter-clockwise so the USB connector is on the left:
+  //   upper-left  (top row, USB end)  = VBUS, pin 40
+  //   lower-left  (bottom row, USB end) = GP0, pin 1
+  //   upper-right = GP16, pin 21
+  //   lower-right = GP15, pin 20
+  //   pin 3 GND is the third bottom pin from the USB
+  //   GP28 is the seventh top pin from the USB
   // The two rows are 0.7" (70 px) apart so the board straddles the breadboard channel.
-  const TOP = ['GP0', 'GP1', 'GND', 'GP2', 'GP3', 'GP4', 'GP5', 'GND.2', 'GP6', 'GP7', 'GP8', 'GP9', 'GND.3', 'GP10', 'GP11', 'GP12', 'GP13', 'GND.4', 'GP14', 'GP15'];
-  const BOT = ['VBUS', 'VSYS', 'GND.5', '3V3_EN', '3V3', 'ADC_VREF', 'GP28', 'AGND', 'GP27', 'GP26', 'RUN', 'GP22', 'GND.6', 'GP21', 'GP20', 'GP19', 'GP18', 'GND.7', 'GP17', 'GP16'];
+  const TOP = ['VBUS', 'VSYS', 'GND.4', '3V3_EN', '3V3', 'ADC_VREF', 'GP28', 'AGND', 'GP27', 'GP26', 'RUN', 'GP22', 'GND.2', 'GP21', 'GP20', 'GP19', 'GP18', 'GND.3', 'GP17', 'GP16'];
+  const BOT = ['GP0', 'GP1', 'GND', 'GP2', 'GP3', 'GP4', 'GP5', 'GND.5', 'GP6', 'GP7', 'GP8', 'GP9', 'GND.6', 'GP10', 'GP11', 'GP12', 'GP13', 'GND.7', 'GP14', 'GP15'];
   const GROUNDS = ['GND', 'GND.2', 'GND.3', 'GND.4', 'GND.5', 'AGND', 'GND.6', 'GND.7'];
 
   function truthy(v) { return !!ON[String(v == null ? '' : v).trim().toLowerCase()]; }
@@ -335,14 +344,14 @@ function loop() {
       name: 'Pico analog pot', mode: 'js', board: 'pico', code: POT,
       parts: [b, pico, pot, r, led, g],
       wires: [
-        wire(pinOf(pot, '1'), pinOf(pico, '3V3'), 'red'),
-        wire(pinOf(pot, '2'), pinOf(pico, 'GND'), 'black'),
+        wire(pinOf(pot, '2'), pinOf(pico, '3V3'), 'red'),
+        wire(pinOf(pot, '1'), pinOf(pico, 'GND'), 'black'),
         wire(pinOf(pot, 'W'), pinOf(pico, 'GP26'), 'yellow'),
         wire(pinOf(pico, 'GP15'), pinOf(r, '1'), 'orange'),
         wire(pinOf(r, '2'), pinOf(led, 'A'), 'orange'),
         wire(pinOf(led, 'C'), pinOf(g, 'GND'), 'black'),
       ],
-      notes: 'The wiper is GP26 (ADC0). analogRead returns 0–1023, the arduino-pico default. analogReadResolution(12) returns the raw 12-bit code. The LED on GP15 tracks the knob.',
+      notes: 'The wiper is GP26 (ADC0). Turning the knob clockwise, to 100%, raises the reading and brightens the LED on GP15. analogRead returns 0–1023, the arduino-pico default. analogReadResolution(12) returns the raw 12-bit code.',
     };
   }
 
@@ -354,7 +363,6 @@ function loop() {
   ];
 
   function installExamples() {
-    if (!enabled()) return false;
     const E = root.Examples;
     if (!E || !E.EX || !E.LIST || !root.Parts || !root.Parts.T.pico) return false;
     for (const [key, name, group] of ROWS) {

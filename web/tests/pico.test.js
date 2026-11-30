@@ -65,6 +65,15 @@ test('the header is the 40-pin Pico pinout, 0.7 inch across the breadboard', () 
   assert.equal(world[20].y - world[0].y, 70);
   assert.equal(Pico.ledBuiltin(picoPart()), 25);
   assert.equal(Pico.ledBuiltin(picoPart({ variant: 'picow' })), 64);
+  // Datasheet Figure 2 has USB at the top and GP0 at the upper-left. With the
+  // connector rotated onto the left, the corners are:
+  const at = Object.fromEntries(pins.map((p) => [p.name, p]));
+  assert.deepEqual([at.VBUS.x, at.VBUS.y], [0, 0]);
+  assert.deepEqual([at.GP0.x, at.GP0.y], [0, 70]);
+  assert.deepEqual([at.GP16.x, at.GP16.y], [190, 0]);
+  assert.deepEqual([at.GP15.x, at.GP15.y], [190, 70]);
+  assert.deepEqual([at.GND.x, at.GND.y], [20, 70]);
+  assert.deepEqual([at.GP28.x, at.GP28.y], [60, 0]);
 });
 
 test('Pico Blink toggles GP25 and the onboard LED', async () => {
@@ -99,11 +108,11 @@ test('a button on GP15 and analogRead on GP26 follow arduino-pico', async () => 
   const key = { id: 'k', type: 'key', x: 400, y: 200, rot: 0, props: {} };
   const pot = { id: 'pot', type: 'potentiometer', x: 400, y: 300, rot: 0, props: { r: 10000, pos: 0.5 } };
   const wires = [
-    { id: 'w1', a: { x: 190, y: 0 }, b: { x: 400, y: 200 }, color: 'yellow' },
-    { id: 'w2', a: { x: 20, y: 0 }, b: { x: 430, y: 200 }, color: 'black' },
-    { id: 'w3', a: { x: 40, y: 70 }, b: { x: 400, y: 300 }, color: 'red' },
-    { id: 'w4', a: { x: 90, y: 70 }, b: { x: 410, y: 300 }, color: 'yellow' },
-    { id: 'w5', a: { x: 20, y: 0 }, b: { x: 420, y: 300 }, color: 'black' },
+    { id: 'w1', a: { x: 190, y: 70 }, b: { x: 400, y: 200 }, color: 'yellow' },
+    { id: 'w2', a: { x: 20, y: 70 }, b: { x: 430, y: 200 }, color: 'black' },
+    { id: 'w3', a: { x: 40, y: 0 }, b: { x: 400, y: 300 }, color: 'red' },
+    { id: 'w4', a: { x: 90, y: 0 }, b: { x: 410, y: 300 }, color: 'yellow' },
+    { id: 'w5', a: { x: 20, y: 70 }, b: { x: 420, y: 300 }, color: 'black' },
   ];
   const sim = new Sim({ parts: [part, key, pot], wires });
   const out = [];
@@ -133,6 +142,34 @@ function loop(){
   sk.stop();
   assert.equal(globalThis.__btn, 0);
   assert.equal(sim.espRuntime(part).pins[16].level, 1);
+});
+
+test('pico-pot clockwise max reads high and drives the LED', async () => {
+  async function sample(pos) {
+    const proj = Examples.EX['pico-pot']();
+    proj.parts.find((p) => p.type === 'potentiometer').props.pos = pos;
+    const pico = proj.parts.find((p) => p.type === 'pico');
+    const sim = new Sim(proj);
+    const code = `function setup(){ pinMode(15, OUTPUT); }
+function loop(){
+  globalThis.__raw = analogRead(26);
+  analogWrite(15, globalThis.__raw >> 2);
+  delay(50);
+}`;
+    const sk = new JsSketch(code, { sim, espPart: pico, serial() {} });
+    await sk.start();
+    await sk.runUntil(0.12, (dt) => sim.advance(dt));
+    const raw = globalThis.__raw;
+    const pwm = sim.espRuntime(pico).pins[15].pwm;
+    sk.stop();
+    return { raw, pwm };
+  }
+  const hi = await sample(1);
+  const lo = await sample(0);
+  assert.ok(hi.raw > 1000, 'clockwise max ' + hi.raw);
+  assert.ok(hi.pwm > 0.95, 'LED drive ' + hi.pwm);
+  assert.ok(lo.raw < 20, 'counter-clockwise ' + lo.raw);
+  assert.ok(lo.pwm < 0.05, 'LED off ' + lo.pwm);
 });
 
 test('Pico W lights pin 64 and leaves GP25 dark', async () => {

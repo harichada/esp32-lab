@@ -256,11 +256,25 @@
     }
     // Palette click and the command palette. Empty strips, same rule as placeNewPart.seatOk.
     // ui2 drops the part in free space beside what is already placed, inside the view.
+    // Studio Dark fits the board into the clear area, so a phone tap's view centre
+    // can miss the holes. A board-sized part is seated from the channel instead.
     addPartInView(type) {
       const r = this.svg.getBoundingClientRect();
       const x = this.view.x + r.width / this.view.s / 2, y = this.view.y + r.height / this.view.s / 2;
-      const seat = ui2On() ? this.freeSeat(type, x, y) : ui3On() ? this._snapXY(x, y) : (P.placeOnEmptyStrips ? P.placeOnEmptyStrips(this.proj.parts, type, x, y, 0) : { x, y });
+      const seat = ui2On() ? this.freeSeat(type, x, y) : this._clickSeat(type, x, y);
       return this.addPart(type, seat.x, seat.y);
+    }
+    _clickSeat(type, x, y) {
+      if (!P.placeOnEmptyStrips) return ui3On() ? this._snapXY(x, y) : { x, y };
+      const parts = (this.proj && this.proj.parts) || [];
+      const seat = P.placeOnEmptyStrips(parts, type, x, y, 0);
+      if (!ui3On() || !P.seating) return seat;
+      if (P.seating(parts).clear(type, seat.x, seat.y, 0)) return seat;
+      const bb = parts.find((p) => p && p.type === 'breadboard');
+      if (!bb) return seat;
+      const alt = P.placeOnEmptyStrips(parts, type, (bb.x || 0) + 200, (bb.y || 0) + 95, 0);
+      if (P.seating(parts).clear(type, alt.x, alt.y, 0)) return alt;
+      return seat;
     }
     freeSeat(type, x, y) {
       const parts = (this.proj && this.proj.parts) || [];

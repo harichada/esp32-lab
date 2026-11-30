@@ -101,7 +101,7 @@
       <div class="ui3-crumb"><button type="button" id="ui3Name" aria-haspopup="menu" aria-expanded="false">No project</button><span id="ui3Save"></span></div>
       <button type="button" id="ui3Search" aria-keyshortcuts="Control+K">${ic('i-search')}<span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
       <button type="button" id="ui3Code" aria-pressed="false" aria-keyshortcuts="Control+J">Code</button>
-      <div class="ui3-chip" id="ui3ModeDesk"><span>ESP32 DevKit V1</span> <select id="ui3Mode" aria-label="Run as"></select></div>
+      <div class="ui3-chip" id="ui3ModeDesk"><span id="ui3Board">ESP32 DevKit V1</span> <select id="ui3Mode" aria-label="Run as"></select></div>
       <div class="ui3-run"><button type="button" id="ui3Run">Run</button><button type="button" id="ui3RunMore" aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true">▾</span><span class="sr-only">Run options</span></button></div>
       <span id="ui3SwitchSlot"></span>
       <button type="button" id="ui3Help" aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true">?</span><span class="sr-only">Help</span></button>
@@ -519,7 +519,7 @@
       recent.innerHTML = rows.length ? rows.map((p) => `<button type="button" data-proj="${esc(p.id)}">${esc(p.name || 'Untitled')}</button>`).join('') : '<p class="ui3-lede">No saved projects yet.</p>';
       recent.onclick = (e) => {
         const b = e.target.closest('[data-proj]'); if (!b) return;
-        if (app().openProject(b.dataset.proj)) { forceSch = !requestedView; setHome(false); }
+        Promise.resolve(app().openProject(b.dataset.proj)).then((ok) => { if (ok) { forceSch = !requestedView; setHome(false); } });
       };
     }
   }
@@ -771,8 +771,11 @@
   }
   function placeMode() {
     const sel = document.getElementById('ui3Mode'); if (!sel) return;
+    const label = document.getElementById('ui3Board');
     const slot = document.getElementById(phone() ? 'ui3ModePhone' : 'ui3ModeDesk');
-    if (slot && sel.parentNode !== slot) slot.appendChild(sel);
+    if (!slot) return;
+    if (label && label.parentNode !== slot) slot.insertBefore(label, slot.firstChild);
+    if (sel.parentNode !== slot) slot.appendChild(sel);
   }
   function closeMore() {
     document.body.classList.remove('ui3-more');
@@ -899,6 +902,12 @@
     if (saved == null && mm && !mm.classList.contains('off')) click('bMap');
   }
 
+  function boardTitle(p) {
+    if (!p || !p.parts) return 'ESP32 DevKit V1';
+    const pico = p.parts.find((q) => q && q.type === 'pico');
+    if (!pico) return 'ESP32 DevKit V1';
+    return pico.props && pico.props.variant === 'picow' ? 'Pico W' : 'Raspberry Pi Pico';
+  }
   function projectLabel() {
     const p = app() && app().proj;
     if (!p) return 'No project';
@@ -913,6 +922,8 @@
     const p = app() && app().proj;
     const label = projectLabel();
     if (name) name.textContent = label;
+    const board = document.getElementById('ui3Board');
+    if (board) board.textContent = boardTitle(p);
     if (save) save.textContent = !p ? '' : app().readOnly ? 'Example' : app().saveState === 'unsaved' ? 'Not saved' : 'Saved locally';
     const moreName = document.getElementById('ui3moreProj');
     if (moreName && moreName.textContent !== label) moreName.textContent = label;
