@@ -214,6 +214,71 @@ test.describe('classic workbench at phone width', () => {
   });
 });
 
+test.describe('phone code close stays clear of More', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('a tap on the close X closes the sheet and More still opens', async ({ page }) => {
+    const errors = await install(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    async function showStaging() {
+      await page.evaluate(() => { document.documentElement.dataset.clEnv = 'staging'; });
+      await expect.poll(() => page.evaluate(() => getComputedStyle(document.getElementById('stageBanner')!).display)).toBe('flex');
+    }
+    async function boxesClear() {
+      await expect.poll(() => page.locator('#dock').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+      const hit = await page.evaluate(() => {
+        const close = document.querySelector('#dock .m-x') as HTMLElement;
+        const menu = document.getElementById('mMenu') as HTMLElement;
+        const a = close.getBoundingClientRect();
+        const b = menu.getBoundingClientRect();
+        const overlaps = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const at = (x: number, y: number) => {
+          const el = document.elementFromPoint(x, y);
+          const button = el && el.closest ? el.closest('button') : null;
+          return button ? (button.id || button.getAttribute('aria-label') || '') : '';
+        };
+        return {
+          overlaps,
+          close: at(a.left + a.width / 2, a.top + a.height / 2),
+          menu: at(b.left + b.width / 2, b.top + b.height / 2),
+        };
+      });
+      expect(hit.overlaps).toBe(false);
+      expect(hit.close).toBe('Close');
+      expect(hit.menu).toBe('mMenu');
+    }
+
+    await page.goto('/?ui=2&ex=blank&resume=0');
+    await ready(page);
+    await showStaging();
+    await expect(page.locator('html')).toHaveAttribute('data-ui', '2');
+    await expect(page.locator('body')).toHaveClass(/\bm\b/);
+    await page.locator('#ui2Phone [data-a="code"]').tap();
+    await expect(page.locator('body')).toHaveAttribute('data-msheet', 'dock');
+    await expect(page.locator('.canvas-tools')).toBeHidden();
+    await boxesClear();
+    await page.locator('#dock .m-x').tap();
+    await expect(page.locator('body')).toHaveAttribute('data-msheet', '');
+    await page.locator('#mMenu').tap();
+    await expect(page.locator('body')).toHaveAttribute('data-msheet', 'more');
+
+    await page.goto('/?ex=blank&resume=0');
+    await ready(page);
+    await showStaging();
+    await expect(page.locator('body')).toHaveClass(/\bm\b/);
+    await page.locator('#mMenu').tap();
+    await page.locator('#mMore [data-d="code"]').tap();
+    await expect(page.locator('body')).toHaveAttribute('data-msheet', 'code');
+    await boxesClear();
+    await page.locator('#dock .m-x').tap();
+    await expect(page.locator('body')).toHaveAttribute('data-msheet', '');
+    await page.locator('#mMenu').tap();
+    await expect(page.locator('#mMore')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
 test('Studio Dark shows the panel at 390px and a guest cannot open the sensor', async ({ page }) => {
   const errors = await install(page);
   await page.setViewportSize({ width: 390, height: 844 });

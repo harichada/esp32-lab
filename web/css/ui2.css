@@ -413,10 +413,13 @@ html[data-ui="2"] body.m #ui2top{
   padding:var(--sai-t) 56px 0 8px;gap:8px;box-sizing:border-box;z-index:62;
 }
 html[data-ui="2"] body.m header#top{z-index:64!important}
+/* header#top has a backdrop-filter, so this fixed button is positioned inside the
+   header, not the viewport. Keep it in the bar; a viewport offset lands on the code sheet's close button once the staging banner pushes the header down. */
 html[data-ui="2"] body.m #mMenu{
   visibility:visible!important;pointer-events:auto!important;position:fixed;z-index:2;
-  right:8px;top:calc(var(--ui2-topbar) - 48px);width:44px;height:44px;margin:0
+  right:8px;top:calc(4px + var(--sai-t));width:44px;height:44px;margin:0
 }
+html[data-ui="2"][data-cl-env=staging] body.m #mMenu{top:4px}
 html[data-ui="2"][data-cl-env=staging] body.m #ui2top{
   top:calc(var(--ui2-vv-top) + var(--stage-offset, 56px));padding-top:0;height:52px;
 }
