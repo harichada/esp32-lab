@@ -14,7 +14,7 @@
     pico: {
       id: 'pico',
       title: 'Raspberry Pi Pico',
-      line: 'RP2040 sketches in the browser. Pico Blink uses the onboard LED on GP25.',
+      line: 'RP2040 sketches in the browser. Pico Blink lights an LED on GP15 and the onboard LED.',
       starter: 'pico-blink',
     },
   };
@@ -174,7 +174,7 @@
       const info = INFO[choice.board] || INFO.esp32;
       if (lead) lead.textContent = info.line;
       const starter = choice.board === 'pico'
-        ? '<button type="button" class="board-choice board-primary" data-ex="pico-blink"><strong>Open Pico Blink</strong><span class="board-line">The starter sketch. It blinks the onboard LED on GP25.</span></button>'
+        ? '<button type="button" class="board-choice board-primary" data-ex="pico-blink"><strong>Open Pico Blink</strong><span class="board-line">The starter sketch. It blinks an LED on GP15 and the onboard LED on GP25.</span></button>'
         : '<button type="button" class="board-choice board-primary" data-ex="blink"><strong>Open Blink</strong><span class="board-line">The starter sketch. It blinks the LED on GPIO 2.</span></button>';
       const change = choice.single ? '' : '<button type="button" data-change="1">Change board</button>';
       body.innerHTML = '<div class="board-actions">' + starter +

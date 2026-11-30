@@ -250,7 +250,7 @@ async function fetchRetry(u, o, n = 4) {
       return Promise.resolve(true);
     }
     if (!picoModule) {
-      picoModule = loadScriptOnce('js/parts/pico.js?v=3').then(() => {
+      picoModule = loadScriptOnce('js/parts/pico.js?v=4').then(() => {
         if (!window.PicoBoards) throw new Error('pico.js did not register');
         const prev = PicoBoards._force;
         PicoBoards._force = true;

@@ -471,7 +471,7 @@
         <ol class="ui3-steps"><li>See the GPIO 2 wire to the LED.</li><li>Read pinMode, digitalWrite HIGH, digitalWrite LOW, and delay in the editor.</li><li>Change delay(1000) to delay(100), then run.</li></ol>
         <button type="button" id="ui3StartTour">Start the Blink tour</button></article>
       <article class="ui3-card" id="ui3PicoCard" hidden><h2>Pico Blink</h2>
-        <p class="ui3-lede">Start on a Raspberry Pi Pico. The sketch blinks the onboard LED on GP25 and runs in the browser.</p>
+        <p class="ui3-lede">Start on a Raspberry Pi Pico. The sketch blinks an LED on GP15 and the onboard LED on GP25.</p>
         <button type="button" id="ui3StartPico">Open Pico Blink</button></article>
       <article class="ui3-card" id="ui3RecentCard"><h2>Recent projects</h2><div id="ui3Recent" class="ui3-recent"></div>
         <p><button type="button" id="ui3Back" hidden>Back to circuit</button></p>

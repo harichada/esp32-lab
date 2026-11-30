@@ -81,31 +81,138 @@ test('the header is the 40-pin Pico pinout, 0.7 inch across the breadboard', () 
   assert.deepEqual([at.GP28.x, at.GP28.y], [60, 0]);
 });
 
-test('Pico Blink toggles GP25 and the onboard LED', async () => {
-  const part = picoPart();
-  const sim = new Sim({ parts: [part], wires: [] });
-  const sk = new JsSketch(Examples.EX['pico-blink']().code, { sim, espPart: part, serial() {} });
+function holeName(proj, x, y) {
+  const board = proj.parts.find((p) => p.type === 'breadboard');
+  const hit = Parts.T.breadboard.pins(board).find((h) => {
+    const w = Parts.pinWorld(board, h);
+    return Math.round(w.x) === Math.round(x) && Math.round(w.y) === Math.round(y);
+  });
+  return hit ? hit.name : '';
+}
+function seatedPins(proj) {
+  const out = [];
+  for (const p of proj.parts) {
+    if (p.type === 'breadboard') continue;
+    for (const pin of Parts.T[p.type].pins(p)) {
+      const w = Parts.pinWorld(p, pin);
+      out.push({ id: p.id, type: p.type, pin: pin.name, x: w.x, y: w.y, hole: holeName(proj, w.x, w.y) });
+    }
+  }
+  return out;
+}
+
+test('Pico Blink toggles the external LED and GP25', async () => {
+  const proj = Examples.EX['pico-blink']();
+  const pico = proj.parts.find((p) => p.type === 'pico');
+  const led = proj.parts.find((p) => p.type === 'led');
+  const sim = new Sim(proj);
+  const sk = new JsSketch(proj.code, { sim, espPart: pico, serial() {} });
   await sk.start();
-  const pinEdges = [], ledEdges = []; let lastPin = null, lastLed = null;
-  for (let f = 0; f < 160; f++) {
+  const gp15 = [], gp25 = [], onboard = [], external = [];
+  let last15 = null, last25 = null, lastOn = null, lastEx = null;
+  for (let f = 0; f < 260; f++) {
     await sk.runUntil((f + 1) * 0.02, (dt) => sim.advance(dt));
-    const level = sim.espRuntime(part).pins[25].level;
-    const led = sim.partState(part).led ? 1 : 0;
-    if (level !== lastPin) { pinEdges.push([sk.now, level]); lastPin = level; }
-    if (led !== lastLed) { ledEdges.push([sk.now, led]); lastLed = led; }
+    const rt = sim.espRuntime(pico);
+    const level15 = rt.pins[15].level;
+    const level25 = rt.pins[25].level;
+    const on = sim.partState(pico).led ? 1 : 0;
+    const bright = sim.partState(led).bright > 0.2 ? 1 : 0;
+    if (level15 !== last15) { gp15.push([sk.now, level15]); last15 = level15; }
+    if (level25 !== last25) { gp25.push([sk.now, level25]); last25 = level25; }
+    if (on !== lastOn) { onboard.push([sk.now, on]); lastOn = on; }
+    if (bright !== lastEx) { external.push([sk.now, bright]); lastEx = bright; }
   }
   sk.stop();
-  assert.ok(pinEdges.length >= 4, 'pin edges ' + JSON.stringify(pinEdges));
-  assert.ok(ledEdges.length >= 4, 'led edges ' + JSON.stringify(ledEdges));
-  for (const edges of [pinEdges, ledEdges]) {
-    for (let i = 1; i < edges.length; i++) assert.ok(Math.abs(edges[i][0] - edges[i - 1][0] - 0.5) < 0.05, 'period ' + (edges[i][0] - edges[i - 1][0]));
+  for (const edges of [gp15, gp25, onboard, external]) {
+    assert.ok(edges.length >= 4, 'edges ' + JSON.stringify(edges));
+    for (let i = 1; i < edges.length; i++) assert.ok(Math.abs(edges[i][0] - edges[i - 1][0] - 1) < 0.05, 'period ' + (edges[i][0] - edges[i - 1][0]));
+    assert.ok(edges.some((e) => e[1] === 1) && edges.some((e) => e[1] === 0));
   }
-  assert.ok(ledEdges.some((e) => e[1] === 1) && ledEdges.some((e) => e[1] === 0));
-  const off = Parts.T.pico.svg(part, { led: 0 });
-  const on = Parts.T.pico.svg(part, { led: 1 });
+  const off = Parts.T.pico.svg(pico, { led: 0 });
+  const on = Parts.T.pico.svg(pico, { led: 1 });
   assert.match(off, /class="pico-led"/);
   assert.match(off, /data-on="0"/);
   assert.match(on, /data-on="1"/);
+});
+
+test('every Pico example seats its pins in breadboard holes and the wires conduct', async () => {
+  const picoBox = { x0: -10, y0: 52, x1: 226, y1: 138 };
+  function overlaps(p) {
+    if (p.type === 'pico' || p.type === 'breadboard') return false;
+    const pins = Parts.T[p.type].pins(p).map((pin) => Parts.pinWorld(p, pin));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const w of pins) {
+      x0 = Math.min(x0, w.x); y0 = Math.min(y0, w.y); x1 = Math.max(x1, w.x); y1 = Math.max(y1, w.y);
+    }
+    const extra = { led: [-4, -32, 4, 8], resistor: [0, -10, 0, 8], pushbutton: [-6, 0, 6, 10], potentiometer: [-8, -34, 8, 4] };
+    const pad = extra[p.type] || [0, 0, 0, 0];
+    x0 += pad[0]; y0 += pad[1]; x1 += pad[2]; y1 += pad[3];
+    return x0 < picoBox.x1 && picoBox.x0 < x1 && y0 < picoBox.y1 && picoBox.y0 < y1;
+  }
+  const expectNets = {
+    'pico-blink': [
+      ['pico', 'GP15', 'R1', '1'],
+      ['R1', '2', 'LED1', 'A'],
+      ['LED1', 'C', 'pico', 'GND'],
+    ],
+    'pico-button': [
+      ['pico', 'GP15', 'BTN1', '1.r'],
+      ['BTN1', '2.r', 'pico', 'GND'],
+      ['pico', 'GP16', 'R1', '1'],
+      ['R1', '2', 'LED1', 'A'],
+      ['LED1', 'C', 'pico', 'GND.3'],
+    ],
+    'pico-pot': [
+      ['POT1', '2', 'pico', '3V3'],
+      ['POT1', '1', 'pico', 'GND'],
+      ['POT1', 'W', 'pico', 'GP26'],
+      ['pico', 'GP15', 'R1', '1'],
+      ['R1', '2', 'LED1', 'A'],
+      ['LED1', 'C', 'pico', 'GND'],
+    ],
+  };
+  for (const key of ['pico-blink', 'pico-button', 'pico-pot']) {
+    const proj = Examples.EX[key]();
+    const pins = seatedPins(proj);
+    const seen = new Set();
+    for (const pin of pins) {
+      assert.match(pin.hole, /^[a-j]\d+$/, key + ' ' + pin.id + ' ' + pin.pin + ' at ' + pin.x + ',' + pin.y);
+      const mark = pin.hole;
+      assert.equal(seen.has(mark), false, key + ' shares ' + mark);
+      seen.add(mark);
+    }
+    assert.equal(proj.parts.some(overlaps), false, key + ' overlaps the Pico');
+    const sim = new Sim(JSON.parse(JSON.stringify(proj)));
+    sim.advance(0.01);
+    assert.equal(sim.warnings.some((w) => /did not converge|SHORT/.test(w.msg)), false, key + ' ' + sim.warnings.map((w) => w.msg).join('; '));
+    const byId = Object.fromEntries(proj.parts.map((p) => [p.id, p]));
+    const net = (id, name) => sim.pinNet.get(id + ':' + name);
+    for (const [a, ap, b, bp] of expectNets[key]) {
+      assert.equal(net(a, ap), net(b, bp), key + ' ' + a + '.' + ap + ' != ' + b + '.' + bp);
+      assert.ok(net(a, ap) >= 0, key + ' open ' + a + '.' + ap);
+    }
+    assert.ok(byId.pico);
+  }
+});
+
+test('the seated Pico button lights the LED, and a released button leaves it dark', async () => {
+  const proj = Examples.EX['pico-button']();
+  const pico = proj.parts.find((p) => p.type === 'pico');
+  const btn = proj.parts.find((p) => p.type === 'pushbutton');
+  const led = proj.parts.find((p) => p.type === 'led');
+  const sim = new Sim(proj);
+  const sk = new JsSketch(proj.code, { sim, espPart: pico, serial() {} });
+  await sk.start();
+  await sk.runUntil(0.08, (dt) => sim.advance(dt));
+  assert.equal(sim.espRuntime(pico).pins[16].level, 0);
+  assert.ok((sim.partState(led).bright || 0) < 0.05, 'dark ' + sim.partState(led).bright);
+  sim.partState(btn).pressed = true;
+  sim.dirty = true;
+  await sk.runUntil(0.2, (dt) => sim.advance(dt));
+  sk.stop();
+  assert.equal(sim.espRuntime(pico).pins[15].level, 0);
+  assert.equal(sim.espRuntime(pico).pins[16].level, 1);
+  assert.ok(sim.partState(led).bright > 0.2, 'lit ' + sim.partState(led).bright);
 });
 
 test('a button on GP15 and analogRead on GP26 follow arduino-pico', async () => {

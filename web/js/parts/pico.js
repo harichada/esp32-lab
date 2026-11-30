@@ -245,21 +245,35 @@
     },
   };
 
-  const BLINK = `// Pico Blink. LED_BUILTIN is GP25 on the Pico (the green LED on the board).
-// On Pico W, LED_BUILTIN is pin 64: the LED on the wireless chip, not GP25.
-// JavaScript with arduino-pico pin numbers. Not MicroPython, and not QEMU.
+  const BLINK = `// Pico Blink
+// LED_PIN is GP15, physical pin 20 (bottom-right header pin). The yellow wire
+// on that column goes through the 220 Ω resistor to the external LED. The LED
+// cathode returns to the bottom GND rail. Physical pin 18 (GND, with GP14
+// between it and GP15) ties the Pico ground to that rail.
+// LED_BUILTIN is GP25, the green LED on the Pico. It is not a header pin.
+// On Pico W, LED_BUILTIN is pin 64: the wireless-chip LED, not GP25.
+// Both LEDs blink together, one second on and one second off.
+const LED_PIN = 15;
+
 function setup() {
+  pinMode(LED_PIN, OUTPUT);
   pinMode(LED_BUILTIN, OUTPUT);
 }
 function loop() {
-  digitalWrite(LED_BUILTIN, HIGH);
-  delay(500);
+  digitalWrite(LED_PIN, HIGH);       // external LED on, through the 220 Ω resistor
+  digitalWrite(LED_BUILTIN, HIGH);   // onboard LED on GP25
+  delay(1000);
+  digitalWrite(LED_PIN, LOW);
   digitalWrite(LED_BUILTIN, LOW);
-  delay(500);
+  delay(1000);
 }
 `;
-  const BUTTON = `// Button on GP15 to GND, internal pull-up. LED on GP16 through 220 Ω to GND.
-// Hold the button (or the B key): the LED lights while it is pressed.
+  const BUTTON = `// Button between GP15 (physical pin 20) and the bottom GND rail.
+// The Pico ground on physical pin 18 holds that rail at 0 V. GP15 uses the
+// internal pull-up, so it reads HIGH until the button closes to GND.
+// GP16 (physical pin 21, top-right) drives the LED through 220 Ω. The LED
+// cathode uses the top GND rail, tied by physical pin 23.
+// Hold the button, or press B: the LED lights while it is pressed.
 function setup() {
   pinMode(15, INPUT_PULLUP);
   pinMode(16, OUTPUT);
@@ -269,16 +283,19 @@ function loop() {
   delay(20);
 }
 `;
-  const POT = `// Pot from 3V3 to GND, wiper on GP26 (ADC0).
-// analogRead is 10-bit by default: the RP2040 measures 12 bits and arduino-pico shifts.
-// The LED on GP15 gets brighter as the reading rises.
+  const POT = `// Potentiometer across 3V3 (physical pin 36) and the bottom GND rail. Pico
+// ground on physical pin 18 holds that rail at 0 V. The wiper is GP26,
+// physical pin 31, ADC0.
+// Pin 2 of the pot is the clockwise end, wired to 3V3, so a full clockwise
+// turn reads high. analogRead is 10-bit by default.
+// GP15 (physical pin 20) drives the LED through 220 Ω. Brighter means higher.
 function setup() {
   pinMode(15, OUTPUT);
   Serial.begin(115200);
 }
 function loop() {
-  const raw = analogRead(26);
-  analogWrite(15, raw >> 2);
+  const raw = analogRead(26);       // 0..1023, higher as the knob turns clockwise
+  analogWrite(15, raw >> 2);        // 0..255 PWM on the external LED
   Serial.println(raw);
   delay(100);
 }
@@ -291,13 +308,20 @@ function loop() {
     const pico = { id: 'pico', type: 'pico', x: 20, y: 60, rot: 0, props: Object.assign({}, base, { power: 'usb', variant: 'pico' }) };
     return { b, pico };
   }
-  function pinOf(p, name) {
-    const q = root.Parts.T[p.type].pins(p).find((z) => z.name === name);
-    if (!q) throw new Error('no pin ' + name + ' on ' + p.type);
-    return root.Parts.pinWorld(p, q);
+  let wid = 0;
+  function bb(b, row, col) {
+    const h = root.Parts.T.breadboard.pins(b).find((z) => z.name === row + col);
+    if (!h) throw new Error('no hole ' + row + col);
+    return { x: b.x + h.x, y: b.y + h.y };
   }
-  function wire(a, b, color) {
-    return { id: 'w' + Math.random().toString(36).slice(2, 8), a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, pts: [], color: color || 'green' };
+  function path(color, ...pts) {
+    const a = pts[0], z = pts[pts.length - 1];
+    return {
+      id: 'w' + (++wid),
+      a: { x: a.x, y: a.y }, b: { x: z.x, y: z.y },
+      pts: pts.slice(1, -1).map((q) => ({ x: q.x, y: q.y })),
+      color: color || 'green',
+    };
   }
   function chip(type, x, y, props, id) {
     const d = root.Parts.T[type];
@@ -315,55 +339,69 @@ function loop() {
   }
   function exBlink() {
     const { b, pico } = placed();
+    // GP15 is physical pin 20, seated in h21. The resistor and LED sit on the
+    // rows below the Pico, to the right of the header, so they clear the board.
+    const r = chip('resistor', bb(b, 'j', 25).x, bb(b, 'j', 25).y, { r: 220 }, 'R1');
+    const led = chip('led', bb(b, 'i', 29).x, bb(b, 'i', 29).y, { color: 'red' }, 'LED1');
     return {
-      name: 'Pico Blink (GP25)', mode: 'js', board: 'pico', code: BLINK,
-      parts: [b, pico], wires: [],
-      notes: 'Blinks the Pico LED on GP25. LED_BUILTIN is 25 here. On a Pico W the same sketch lights the wireless-chip LED (pin 64) instead, because GP25 is not that LED. JavaScript in the browser, not MicroPython and not QEMU.',
+      name: 'Pico Blink', mode: 'js', board: 'pico', code: BLINK,
+      parts: [b, pico, r, led],
+      wires: [
+        path('yellow', bb(b, 'j', 21), { x: bb(b, 'j', 21).x, y: 163 }, { x: bb(b, 'j', 25).x, y: 163 }, bb(b, 'j', 25)),
+        path('black', bb(b, 'j', 30), bb(b, 'bn', 31)),
+        path('black', bb(b, 'j', 19), bb(b, 'bn', 19)),
+      ],
+      notes: 'GP15 (physical pin 20) drives an external LED through 220 Ω. The cathode and the Pico ground on physical pin 18 share the bottom GND rail. LED_BUILTIN blinks GP25, the onboard LED, on the same one-second cycle. On a Pico W that onboard LED is pin 64. JavaScript in the browser, not MicroPython and not QEMU.',
     };
   }
   function exButton() {
     const { b, pico } = placed();
-    const key = chip('key', 280, 200, { key: 'b', label: 'BTN' }, 'BTN1');
-    const r = chip('resistor', 360, 200, { r: 220 }, 'R1');
-    const led = chip('led', 430, 200, { color: 'green' }, 'LED1');
-    const g = chip('ground', 490, 240, {}, 'G1');
+    // The button straddles the channel to the right of the Pico: one side on
+    // GP15's column strip, the other on the bottom GND rail. The LED is on the
+    // top half, driven by GP16 (physical pin 21).
+    const btn = chip('pushbutton', bb(b, 'e', 28).x, bb(b, 'e', 28).y, { key: 'b', label: 'BTN (b)' }, 'BTN1');
+    const r = chip('resistor', bb(b, 'a', 32).x, bb(b, 'a', 32).y, { r: 220 }, 'R1');
+    const led = chip('led', bb(b, 'b', 36).x, bb(b, 'b', 36).y, { color: 'green' }, 'LED1');
     return {
       name: 'Pico button + LED', mode: 'js', board: 'pico', code: BUTTON,
-      parts: [b, pico, key, r, led, g],
+      parts: [b, pico, btn, r, led],
       wires: [
-        wire(pinOf(pico, 'GP15'), pinOf(key, '1'), 'yellow'),
-        wire(pinOf(key, '2'), pinOf(pico, 'GND'), 'black'),
-        wire(pinOf(pico, 'GP16'), pinOf(r, '1'), 'orange'),
-        wire(pinOf(r, '2'), pinOf(led, 'A'), 'orange'),
-        wire(pinOf(led, 'C'), pinOf(g, 'GND'), 'black'),
+        path('yellow', bb(b, 'j', 21), bb(b, 'j', 28)),
+        path('black', bb(b, 'j', 30), bb(b, 'bn', 31)),
+        path('black', bb(b, 'j', 19), bb(b, 'bn', 19)),
+        path('orange', bb(b, 'a', 21), { x: bb(b, 'a', 21).x, y: 25 }, { x: bb(b, 'a', 32).x, y: 25 }, bb(b, 'a', 32)),
+        path('black', bb(b, 'a', 37), bb(b, 'tn', 37)),
+        path('black', bb(b, 'a', 19), bb(b, 'tn', 19)),
       ],
-      notes: 'GP15 is the button to GND with the internal pull-up. GP16 drives an LED through 220 Ω. Hold the button, or press B, and the LED lights.',
+      notes: 'The button sits across the channel from GP15 (physical pin 20) to the bottom GND rail, with the internal pull-up. GP16 (physical pin 21) drives the LED through 220 Ω to the top GND rail. Hold the button, or press B, and the LED lights.',
     };
   }
   function exPot() {
     const { b, pico } = placed();
-    const pot = chip('potentiometer', 280, 80, { r: 10000, pos: 0.5 }, 'POT1');
-    const r = chip('resistor', 400, 180, { r: 220 }, 'R1');
-    const led = chip('led', 470, 180, { color: 'red' }, 'LED1');
-    const g = chip('ground', 530, 230, {}, 'G1');
+    // Pin 2 is the clockwise end. It is the right-hand pin, wired to 3V3, so
+    // pos = 1 reads high. The wiper is the middle pin, on GP26 (ADC0).
+    const pot = chip('potentiometer', bb(b, 'j', 28).x, bb(b, 'j', 28).y, { r: 10000, pos: 0.5 }, 'POT1');
+    const r = chip('resistor', bb(b, 'j', 38).x, bb(b, 'j', 38).y, { r: 220 }, 'R1');
+    const led = chip('led', bb(b, 'i', 42).x, bb(b, 'i', 42).y, { color: 'red' }, 'LED1');
+    const j30 = bb(b, 'j', 30), j29 = bb(b, 'j', 29), a6 = bb(b, 'a', 6), a11 = bb(b, 'a', 11);
     return {
       name: 'Pico analog pot', mode: 'js', board: 'pico', code: POT,
-      parts: [b, pico, pot, r, led, g],
+      parts: [b, pico, pot, r, led],
       wires: [
-        wire(pinOf(pot, '2'), pinOf(pico, '3V3'), 'red'),
-        wire(pinOf(pot, '1'), pinOf(pico, 'GND'), 'black'),
-        wire(pinOf(pot, 'W'), pinOf(pico, 'GP26'), 'yellow'),
-        wire(pinOf(pico, 'GP15'), pinOf(r, '1'), 'orange'),
-        wire(pinOf(r, '2'), pinOf(led, 'A'), 'orange'),
-        wire(pinOf(led, 'C'), pinOf(g, 'GND'), 'black'),
+        path('red', a6, { x: a6.x, y: 25 }, { x: 450, y: 25 }, { x: 450, y: 176 }, { x: j30.x, y: 176 }, j30),
+        path('black', bb(b, 'j', 28), bb(b, 'bn', 28)),
+        path('black', bb(b, 'j', 19), bb(b, 'bn', 19)),
+        path('yellow', a11, { x: a11.x, y: 32 }, { x: 330, y: 32 }, { x: 330, y: 170 }, { x: j29.x, y: 170 }, j29),
+        path('orange', bb(b, 'j', 21), { x: bb(b, 'j', 21).x, y: 163 }, { x: bb(b, 'j', 38).x, y: 163 }, bb(b, 'j', 38)),
+        path('black', bb(b, 'j', 43), bb(b, 'bn', 43)),
       ],
-      notes: 'The wiper is GP26 (ADC0). Turning the knob clockwise, to 100%, raises the reading and brightens the LED on GP15. analogRead returns 0–1023, the arduino-pico default. analogReadResolution(12) returns the raw 12-bit code.',
+      notes: 'The pot spans 3V3 (physical pin 36) and the GND rail (Pico ground on physical pin 18). The wiper is GP26 (physical pin 31, ADC0). Turning the knob clockwise, to 100%, raises the reading and brightens the LED on GP15. analogRead returns 0–1023. analogReadResolution(12) returns the raw 12-bit code.',
     };
   }
 
   const FACTORIES = { 'pico-blink': exBlink, 'pico-button': exButton, 'pico-pot': exPot };
   const ROWS = [
-    ['pico-blink', 'Pico Blink (GP25)', 'Raspberry Pi Pico'],
+    ['pico-blink', 'Pico Blink', 'Raspberry Pi Pico'],
     ['pico-button', 'Pico button + LED', 'Raspberry Pi Pico'],
     ['pico-pot', 'Pico analog pot', 'Raspberry Pi Pico'],
   ];
