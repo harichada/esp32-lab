@@ -1,0 +1,393 @@
+/* Raspberry Pi Pico / Pico W, behind a flag that defaults off.
+ *
+ * The page loads this file only when the flag is on (?pico=1 or SIM_PICO=1).
+ * Until then nothing here is registered: the palette, examples, and blank
+ * projects stay exactly as they are for ESP32.
+ *
+ * Pin numbers follow the arduino-pico core. The sketch is the existing
+ * JavaScript runtime (pinMode, digitalWrite, digitalRead, analogRead, delay,
+ * Serial), not MicroPython and not QEMU. analogRead is 10-bit by default:
+ * the RP2040 measures 12 bits and the core shifts the result.
+ *
+ * The onboard LED is GP25 on the Pico. GP25 is not a header pin. On Pico W
+ * that GPIO is the wireless SPI, and the LED is on the CYW43439. arduino-pico
+ * calls that LED pin 64. This module lights pin 64; it does not model the radio.
+ *
+ * Raspberry Pi 4 and 5 are a later board. They are Linux computers, so they
+ * need their own 40-pin header and a Python GPIO runtime. They do not belong
+ * on this microcontroller path. */
+(function (root) {
+  const ON = { '1': 1, 'true': 1, 'yes': 1, 'on': 1 };
+  const OFF = { '0': 1, 'false': 1, 'no': 1, 'off': 1 };
+  const G = 10;
+  const LED_GPIO = 25;
+  const LED_W = 64;
+  const ADC = { 26: 0, 27: 1, 28: 2 };
+  // USB on the left. Top row is pins 1–20, bottom row is pins 40–21.
+  // The two rows are 0.7" (70 px) apart so the board straddles the breadboard channel.
+  const TOP = ['GP0', 'GP1', 'GND', 'GP2', 'GP3', 'GP4', 'GP5', 'GND.2', 'GP6', 'GP7', 'GP8', 'GP9', 'GND.3', 'GP10', 'GP11', 'GP12', 'GP13', 'GND.4', 'GP14', 'GP15'];
+  const BOT = ['VBUS', 'VSYS', 'GND.5', '3V3_EN', '3V3', 'ADC_VREF', 'GP28', 'AGND', 'GP27', 'GP26', 'RUN', 'GP22', 'GND.6', 'GP21', 'GP20', 'GP19', 'GP18', 'GND.7', 'GP17', 'GP16'];
+  const GROUNDS = ['GND', 'GND.2', 'GND.3', 'GND.4', 'GND.5', 'AGND', 'GND.6', 'GND.7'];
+
+  function truthy(v) { return !!ON[String(v == null ? '' : v).trim().toLowerCase()]; }
+  function falsy(v) { return !!OFF[String(v == null ? '' : v).trim().toLowerCase()]; }
+
+  function enabled(doc, search) {
+    if (api._force === true) return true;
+    if (api._force === false) return false;
+    let q = search;
+    if (q == null) {
+      try { q = (typeof location !== 'undefined' && location && location.search) || ''; } catch (e) { q = ''; }
+    }
+    let param = '';
+    try { param = new URLSearchParams(String(q || '')).get('pico') || ''; } catch (e) { param = ''; }
+    if (truthy(param)) return true;
+    if (falsy(param)) return false;
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || !d.querySelector) return false;
+    const meta = d.querySelector('meta[name="pico"]');
+    return !!(meta && truthy(meta.getAttribute('content')));
+  }
+
+  function gpioOf(name) { const m = /^GP(\d+)$/.exec(name || ''); return m ? +m[1] : -1; }
+  function isPicow(p) { return !!(p && p.props && p.props.variant === 'picow'); }
+  function isWlPin(p, g) { return isPicow(p) && (+g === LED_W); }
+  function ledBuiltin(p) { return isPicow(p) ? LED_W : LED_GPIO; }
+  function headerPins() {
+    return [...TOP.map((n, i) => ({ name: n, x: i * G, y: 0 })), ...BOT.map((n, i) => ({ name: n, x: i * G, y: 70 }))];
+  }
+  function silk(name) {
+    if (name === 'GND' || name.indexOf('GND.') === 0) return 'GND';
+    if (name === 'ADC_VREF') return 'VREF';
+    if (name === '3V3_EN') return '3V3EN';
+    return name;
+  }
+  function adcBits(rt) {
+    const b = rt && rt.adcBits;
+    if (b === undefined || b === null || !isFinite(+b)) return 10;
+    return Math.max(1, Math.min(12, b | 0));
+  }
+
+  function writeLed(p, rt, g, v) {
+    if (!isWlPin(p, g)) return false;
+    const level = v ? 1 : 0;
+    if (rt.wlLed !== level) { rt.wlLed = level; rt.version++; }
+    return true;
+  }
+  function modeLed(p, rt, g, m) {
+    if (!isWlPin(p, g)) return false;
+    rt.wlOut = m === 'OUTPUT' || m === 1 || m === 3;
+    rt.version++;
+    return true;
+  }
+  function readLed(rt) { return rt && rt.wlLed ? 1 : 0; }
+  function setReadResolution(rt, bits) {
+    if (!rt) return;
+    let b = bits | 0;
+    if (b < 1) b = 1;
+    if (b > 12) b = 12;
+    rt.adcBits = b;
+  }
+  function analogRead(sim, p, g) {
+    const gpio = +g;
+    if (ADC[gpio] === undefined) return 0;
+    const v = Math.max(0, Math.min(3.3, sim.pinVoltageGpio(p, gpio) || 0));
+    const raw = Math.round(v / 3.3 * 4095);
+    const shift = 12 - adcBits(sim.espRuntime(p));
+    return shift > 0 ? (raw >> shift) : raw;
+  }
+  function analogMilliVolts(sim, p, g) {
+    const gpio = +g;
+    if (ADC[gpio] === undefined) return 0;
+    const v = Math.max(0, Math.min(3.3, sim.pinVoltageGpio(p, gpio) || 0));
+    return Math.round(v * 1000);
+  }
+
+  function sample(sim, p) {
+    const rt = sim.espRuntime(p);
+    const C = sim.circuit;
+    rt.pinV = rt.pinV || [];
+    for (const pin of headerPins()) {
+      const g = gpioOf(pin.name);
+      if (g < 0) continue;
+      const n = sim.pinNet.get(p.id + ':' + pin.name);
+      const v = n > 0 && C ? C.v(n) : 0;
+      const prev = rt.pinInput[g];
+      rt.pinInput[g] = v > 2.0 ? 1 : v < 1.3 ? 0 : prev;
+      const ps = rt.pins[g];
+      rt.pinLevel[g] = ps && ps.out ? (ps.pwm !== undefined ? ps.pwm : ps.level) : 0;
+      rt.pinV[g] = v;
+    }
+    const ledPin = rt.pins[LED_GPIO];
+    rt.pinLevel[LED_GPIO] = ledPin && ledPin.out ? (ledPin.pwm !== undefined ? ledPin.pwm : ledPin.level) : 0;
+    const bright = isPicow(p) ? (rt.wlLed ? 1 : 0) : (rt.pinLevel[LED_GPIO] || 0);
+    const st = sim.partState(p);
+    st.led = bright > 0.05 ? 1 : 0;
+    st.ledBright = bright;
+    st.pinLevel = rt.pinLevel;
+  }
+
+  function svg(p, st) {
+    const on = st && st.led ? 1 : 0;
+    const glow = on ? '#39ff6a' : '#14381c';
+    let s = `<rect x="-16" y="-8" width="222" height="86" rx="5" fill="#1f7a3a" stroke="#0d3d1c" stroke-width="1.2"/>`;
+    s += `<rect x="-12" y="-4" width="214" height="78" rx="3" fill="#249143" stroke="#176b30" stroke-width=".6"/>`;
+    s += `<rect x="-30" y="22" width="18" height="26" rx="2" fill="#c0c6ce" stroke="#6a727c" stroke-width=".6"/>`;
+    s += `<rect x="-30" y="28" width="8" height="14" rx="1" fill="#8d96a1"/>`;
+    s += `<rect x="78" y="22" width="42" height="26" rx="2" fill="#111814" stroke="#2a3a30" stroke-width=".5"/>`;
+    s += `<text x="99" y="38" text-anchor="middle" fill="#d5e8d8" font-size="5" font-family="sans-serif">RP2040</text>`;
+    s += `<text x="36" y="20" fill="#e9fff0" font-size="7" font-family="sans-serif" font-weight="700">Raspberry Pi Pico</text>`;
+    if (isPicow(p)) s += `<text x="168" y="18" fill="#e9fff0" font-size="6" font-family="sans-serif">W</text>`;
+    s += `<circle class="pico-led" data-led="1" data-on="${on}" cx="36" cy="40" r="3.4" fill="${glow}" stroke="#06210e" stroke-width=".5"/>`;
+    s += `<text x="36" y="52" text-anchor="middle" fill="#e9fff0" font-size="4.5" font-family="sans-serif">LED</text>`;
+    const row = (names, y, ty, anchor) => names.forEach((n, i) => {
+      s += `<rect x="${i * G - 3.2}" y="${y - 3.2}" width="6.4" height="6.4" rx="1" fill="#d7b15a" stroke="#7a6230" stroke-width=".4" class="pin" data-pin="${n}"/>`;
+      s += `<text x="${i * G}" y="${ty}" text-anchor="${anchor}" fill="#f4fff6" font-size="4.2" font-family="sans-serif" transform="rotate(-90 ${i * G} ${ty})">${silk(n)}</text>`;
+    });
+    row(TOP, 0, 12, 'end');
+    row(BOT, 70, 58, 'start');
+    return s;
+  }
+
+  function info(name) {
+    const g = gpioOf(name);
+    if (g >= 0) {
+      const t = ['GP' + g];
+      if (ADC[g] !== undefined) t.push('ADC' + ADC[g] + ' (12-bit, analogRead defaults to 10-bit)');
+      return t.join(' · ');
+    }
+    if (name === 'GND' || String(name).indexOf('GND') === 0 || name === 'AGND') return name === 'AGND' ? 'Analog ground, tied to GND' : 'Ground';
+    const notes = {
+      '3V3': '3.3 V from the on-board regulator',
+      VBUS: '5 V from the USB connector',
+      VSYS: 'System supply, about 4.6 V from USB through the Schottky diode',
+      RUN: 'Reset, pulled up to 3V3. This model does not halt the sketch.',
+      '3V3_EN': 'Regulator enable, pulled up to VSYS',
+      ADC_VREF: 'ADC reference, tied to 3V3 on this board',
+    };
+    return notes[name] || name;
+  }
+
+  const part = {
+    type: 'pico',
+    label: 'Raspberry Pi Pico',
+    cat: 'Boards',
+    layer: 1,
+    keywords: 'raspberry pi pico w rp2040 picow',
+    props: { power: 'usb', variant: 'pico' },
+    edit: [
+      { k: 'power', label: 'Power', t: 'sel', opts: ['usb', 'ext'] },
+      { k: 'variant', label: 'Variant', t: 'sel', opts: ['pico', 'picow'] },
+    ],
+    groundPins: [['GND', 3]],
+    pins: headerPins,
+    size: () => ({ w: 200, h: 78 }),
+    groups() { return [GROUNDS.slice()]; },
+    svg, info,
+    warn(p, cx) {
+      const rt = cx.esp(p), out = [];
+      for (const pin of headerPins()) {
+        const g = gpioOf(pin.name); if (g < 0) continue;
+        const ps = rt.pin(g); if (!ps || !ps.out) continue;
+        const v = ps.pwm !== undefined ? 3.3 * ps.pwm : (ps.level ? 3.3 : 0);
+        const i = (v - cx.pinV(p, pin.name)) / 40;
+        if (Math.abs(i) > 0.04) out.push(`${pin.name} ${Math.abs(i) > 0.06 ? 'SHORT CIRCUIT' : 'over-current'}: ${Math.abs(i * 1000).toFixed(0)} mA`);
+      }
+      if (p.props.power === 'usb' && cx.pinV(p, '3V3') < 2.7) out.push('3V3 rail collapsed — short circuit on 3V3?');
+      return out.join('; ');
+    },
+    stamp(p, cx) {
+      const gnd = cx.node(p, 'GND');
+      for (let i = 1; i < GROUNDS.length; i++) cx.join(gnd, cx.node(p, GROUNDS[i]));
+      cx.markGround(gnd);
+      const v33 = cx.node(p, '3V3');
+      const vbus = cx.node(p, 'VBUS');
+      const vsys = cx.node(p, 'VSYS');
+      if (p.props.power !== 'ext') {
+        cx.add({ kind: 'V', a: vbus, b: gnd, v: 5, rs: 0.2, tag: 'picovbus' }, p);
+        cx.add({ kind: 'V', a: vsys, b: gnd, v: 4.65, rs: 0.3, tag: 'picovsys' }, p);
+        cx.add({ kind: 'V', a: v33, b: gnd, v: 3.3, rs: 0.3, tag: 'pico3v3' }, p);
+      } else {
+        cx.add({ kind: 'R', a: v33, b: gnd, r: 3.3 / 0.04, tag: 'picoload' }, p);
+      }
+      cx.add({ kind: 'R', a: cx.node(p, 'RUN'), b: v33, r: 50e3 }, p);
+      cx.add({ kind: 'R', a: cx.node(p, '3V3_EN'), b: vsys, r: 100e3 }, p);
+      cx.add({ kind: 'R', a: cx.node(p, 'ADC_VREF'), b: v33, r: 100 }, p);
+      const rt = cx.esp(p);
+      for (const pin of headerPins()) {
+        const g = gpioOf(pin.name); if (g < 0) continue;
+        const nd = cx.node(p, pin.name), ps = rt.pin(g);
+        if (ps.out) {
+          const v = ps.pwm !== undefined ? 3.3 * ps.pwm : (ps.level ? 3.3 : 0);
+          cx.add({ kind: 'G', a: nd, b: gnd, g: 1 / 40 }, p);
+          cx.add({ kind: 'I', a: gnd, b: nd, i: v / 40, tag: 'drv' + g }, p);
+        } else {
+          if (ps.pu) { cx.add({ kind: 'G', a: nd, b: gnd, g: 1 / 45e3 }, p); cx.add({ kind: 'I', a: gnd, b: nd, i: 3.3 / 45e3 }, p); }
+          if (ps.pd) cx.add({ kind: 'G', a: nd, b: gnd, g: 1 / 45e3 }, p);
+          cx.add({ kind: 'G', a: nd, b: gnd, g: 1e-9 }, p);
+        }
+      }
+    },
+  };
+
+  const BLINK = `// Pico Blink. LED_BUILTIN is GP25 on the Pico (the green LED on the board).
+// On Pico W, LED_BUILTIN is pin 64: the LED on the wireless chip, not GP25.
+// JavaScript with arduino-pico pin numbers. Not MicroPython, and not QEMU.
+function setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+function loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  delay(500);
+  digitalWrite(LED_BUILTIN, LOW);
+  delay(500);
+}
+`;
+  const BUTTON = `// Button on GP15 to GND, internal pull-up. LED on GP16 through 220 Ω to GND.
+// Hold the button (or the B key): the LED lights while it is pressed.
+function setup() {
+  pinMode(15, INPUT_PULLUP);
+  pinMode(16, OUTPUT);
+}
+function loop() {
+  digitalWrite(16, digitalRead(15) === 0 ? HIGH : LOW);
+  delay(20);
+}
+`;
+  const POT = `// Pot from 3V3 to GND, wiper on GP26 (ADC0).
+// analogRead is 10-bit by default: the RP2040 measures 12 bits and arduino-pico shifts.
+// The LED on GP15 gets brighter as the reading rises.
+function setup() {
+  pinMode(15, OUTPUT);
+  Serial.begin(115200);
+}
+function loop() {
+  const raw = analogRead(26);
+  analogWrite(15, raw >> 2);
+  Serial.println(raw);
+  delay(100);
+}
+`;
+
+  function placed() {
+    const P = root.Parts;
+    const base = (P.T.pico && P.T.pico.props) || part.props;
+    const b = { id: 'bb1', type: 'breadboard', x: 0, y: 0, rot: 0, props: Object.assign({}, P.T.breadboard.props, { cols: 63 }) };
+    const pico = { id: 'pico', type: 'pico', x: 20, y: 60, rot: 0, props: Object.assign({}, base, { power: 'usb', variant: 'pico' }) };
+    return { b, pico };
+  }
+  function pinOf(p, name) {
+    const q = root.Parts.T[p.type].pins(p).find((z) => z.name === name);
+    if (!q) throw new Error('no pin ' + name + ' on ' + p.type);
+    return root.Parts.pinWorld(p, q);
+  }
+  function wire(a, b, color) {
+    return { id: 'w' + Math.random().toString(36).slice(2, 8), a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, pts: [], color: color || 'green' };
+  }
+  function chip(type, x, y, props, id) {
+    const d = root.Parts.T[type];
+    return { id, type, x, y, rot: 0, props: Object.assign({}, d.props, props || {}) };
+  }
+
+  function blank() {
+    const { b, pico } = placed();
+    return {
+      name: 'New Pico project', mode: 'js', board: 'pico',
+      code: 'function setup() {\n}\n\nfunction loop() {\n}\n',
+      parts: [b, pico], wires: [],
+      notes: 'Raspberry Pi Pico on a breadboard. The sketch is JavaScript with arduino-pico pin numbers (GP0–GP28). QEMU stays ESP32-only.',
+    };
+  }
+  function exBlink() {
+    const { b, pico } = placed();
+    return {
+      name: 'Pico Blink (GP25)', mode: 'js', board: 'pico', code: BLINK,
+      parts: [b, pico], wires: [],
+      notes: 'Blinks the Pico LED on GP25. LED_BUILTIN is 25 here. On a Pico W the same sketch lights the wireless-chip LED (pin 64) instead, because GP25 is not that LED. JavaScript in the browser, not MicroPython and not QEMU.',
+    };
+  }
+  function exButton() {
+    const { b, pico } = placed();
+    const key = chip('key', 280, 200, { key: 'b', label: 'BTN' }, 'BTN1');
+    const r = chip('resistor', 360, 200, { r: 220 }, 'R1');
+    const led = chip('led', 430, 200, { color: 'green' }, 'LED1');
+    const g = chip('ground', 490, 240, {}, 'G1');
+    return {
+      name: 'Pico button + LED', mode: 'js', board: 'pico', code: BUTTON,
+      parts: [b, pico, key, r, led, g],
+      wires: [
+        wire(pinOf(pico, 'GP15'), pinOf(key, '1'), 'yellow'),
+        wire(pinOf(key, '2'), pinOf(pico, 'GND'), 'black'),
+        wire(pinOf(pico, 'GP16'), pinOf(r, '1'), 'orange'),
+        wire(pinOf(r, '2'), pinOf(led, 'A'), 'orange'),
+        wire(pinOf(led, 'C'), pinOf(g, 'GND'), 'black'),
+      ],
+      notes: 'GP15 is the button to GND with the internal pull-up. GP16 drives an LED through 220 Ω. Hold the button, or press B, and the LED lights.',
+    };
+  }
+  function exPot() {
+    const { b, pico } = placed();
+    const pot = chip('potentiometer', 280, 80, { r: 10000, pos: 0.5 }, 'POT1');
+    const r = chip('resistor', 400, 180, { r: 220 }, 'R1');
+    const led = chip('led', 470, 180, { color: 'red' }, 'LED1');
+    const g = chip('ground', 530, 230, {}, 'G1');
+    return {
+      name: 'Pico analog pot', mode: 'js', board: 'pico', code: POT,
+      parts: [b, pico, pot, r, led, g],
+      wires: [
+        wire(pinOf(pot, '1'), pinOf(pico, '3V3'), 'red'),
+        wire(pinOf(pot, '2'), pinOf(pico, 'GND'), 'black'),
+        wire(pinOf(pot, 'W'), pinOf(pico, 'GP26'), 'yellow'),
+        wire(pinOf(pico, 'GP15'), pinOf(r, '1'), 'orange'),
+        wire(pinOf(r, '2'), pinOf(led, 'A'), 'orange'),
+        wire(pinOf(led, 'C'), pinOf(g, 'GND'), 'black'),
+      ],
+      notes: 'The wiper is GP26 (ADC0). analogRead returns 0–1023, the arduino-pico default. analogReadResolution(12) returns the raw 12-bit code. The LED on GP15 tracks the knob.',
+    };
+  }
+
+  const FACTORIES = { 'pico-blink': exBlink, 'pico-button': exButton, 'pico-pot': exPot };
+  const ROWS = [
+    ['pico-blink', 'Pico Blink (GP25)', 'Raspberry Pi Pico'],
+    ['pico-button', 'Pico button + LED', 'Raspberry Pi Pico'],
+    ['pico-pot', 'Pico analog pot', 'Raspberry Pi Pico'],
+  ];
+
+  function installExamples() {
+    if (!enabled()) return false;
+    const E = root.Examples;
+    if (!E || !E.EX || !E.LIST || !root.Parts || !root.Parts.T.pico) return false;
+    for (const [key, name, group] of ROWS) {
+      if (!E.EX[key]) E.EX[key] = FACTORIES[key];
+      if (!E.LIST.some((row) => row[0] === key)) {
+        const at = E.LIST.findIndex((row) => row[0] === 'blank');
+        const row = [key, name, group];
+        if (at >= 0) E.LIST.splice(at, 0, row); else E.LIST.push(row);
+      }
+    }
+    return true;
+  }
+  function registerBom() {
+    const B = root.Bom;
+    if (!B || !B.CATALOG || B.CATALOG.pico) return;
+    B.CATALOG.pico = () => ({ key: 'pico', name: 'Raspberry Pi Pico (RP2040)', q: 'Raspberry Pi Pico RP2040', note: 'Pico W is the same footprint; its onboard LED is on the wireless chip' });
+  }
+  function install() {
+    if (!enabled()) return false;
+    if (root.Parts && root.Parts.T && !root.Parts.T.pico) root.Parts.T.pico = part;
+    registerBom();
+    installExamples();
+    return true;
+  }
+
+  const api = {
+    enabled, install, installExamples, blank,
+    gpioOf, ledBuiltin, isWlPin, writeLed, modeLed, readLed,
+    analogRead, analogMilliVolts, setReadResolution, sample,
+    TOP, BOT, GROUNDS, ADC, LED_GPIO, LED_W,
+    _force: undefined,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.PicoBoards = api;
+  if (enabled()) install();
+})(typeof window !== 'undefined' ? window : globalThis);

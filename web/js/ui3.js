@@ -794,7 +794,9 @@
     const cat = document.createElement('div'); cat.className = 'pcat'; cat.dataset.cat = 'Starter'; cat.textContent = 'Starter';
     const grid = document.createElement('div'); grid.className = 'pgrid'; grid.dataset.cat = 'Starter';
     list.prepend(grid); list.prepend(cat);
-    STARTER.forEach((t) => { const it = list.querySelector(`.pitem[data-type="${t}"]`); if (it) { it.dataset.cat = 'Starter'; grid.appendChild(it); } });
+    const starter = STARTER.slice();
+    if (window.PicoBoards && PicoBoards.enabled()) starter.push('pico');
+    starter.forEach((t) => { const it = list.querySelector(`.pitem[data-type="${t}"]`); if (it) { it.dataset.cat = 'Starter'; grid.appendChild(it); } });
     document.querySelectorAll('.pitem').forEach((it) => {
       if (it.querySelector('.ui3-spec') || !window.Parts) return;
       const d = Parts.T[it.dataset.type]; if (!d) return;

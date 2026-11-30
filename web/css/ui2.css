@@ -579,3 +579,4 @@ html[data-ui="2"] button:focus-visible,html[data-ui="2"] select:focus-visible,ht
   }
   html[data-ui="2"] #stage.flow.live .w-flow{animation:none!important;filter:none;opacity:.4}
 }
+html[data-ui="2"][data-studio="dark"] .ui2-studio{margin-left:10px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);font-weight:650}

@@ -20,13 +20,18 @@
     }
     api() {
       const S = this, sim = this.env.sim, esp = this.env.espPart, rt = sim.espRuntime(esp);
+      const pico = !!(esp && esp.type === 'pico' && root.PicoBoards);
       const read = (g) => { sim.settle(); return rt.pinInput[g] ? 1 : 0; };
       const fmtf = (f, ...a) => { let i = 0; return String(f).replace(/%(-?\d*)(?:\.(\d+))?([dfsuxXc%])/g, (m, w, p, c) => { if (c === '%') return '%'; const v = a[i++]; let s = c === 'f' ? Number(v).toFixed(p === undefined ? 6 : +p) : c === 'x' ? (v >>> 0).toString(16) : c === 'X' ? (v >>> 0).toString(16).toUpperCase() : c === 'c' ? String.fromCharCode(v) : (c === 'd' || c === 'u') ? String(Math.trunc(v)) : String(v); if (w) s = +w < 0 ? s.padEnd(-w) : s.padStart(+w); return s; }); };
       const Serial = { begin() {}, print: (x, b) => S.env.serial(b === 16 ? (x >>> 0).toString(16).toUpperCase() : typeof x === 'number' && b === undefined && !Number.isInteger(x) ? x.toFixed(2) : String(x)), println: (x = '', b) => { Serial.print(x, b); S.env.serial('\r\n'); }, printf: (f, ...a) => S.env.serial(fmtf(f, ...a)), available: () => 0, read: () => -1 };
       return {
-        HIGH: 1, LOW: 0, INPUT: 'INPUT', OUTPUT: 'OUTPUT', INPUT_PULLUP: 'INPUT_PULLUP', INPUT_PULLDOWN: 'INPUT_PULLDOWN', LED_BUILTIN: 2,
-        pinMode: (g, m) => rt.pinMode(g, m), digitalWrite: (g, v) => rt.write(g, v), digitalRead: read,
-        analogRead: (g) => { sim.settle(); return sim.analogRead(esp, g); }, analogReadMilliVolts: (g) => { sim.settle(); return sim.analogMilliVolts(esp, g); },
+        HIGH: 1, LOW: 0, INPUT: 'INPUT', OUTPUT: 'OUTPUT', INPUT_PULLUP: 'INPUT_PULLUP', INPUT_PULLDOWN: 'INPUT_PULLDOWN', LED_BUILTIN: pico ? root.PicoBoards.ledBuiltin(esp) : 2,
+        pinMode: (g, m) => { if (pico && root.PicoBoards.modeLed(esp, rt, g, m)) return; rt.pinMode(g, m); },
+        digitalWrite: (g, v) => { if (pico && root.PicoBoards.writeLed(esp, rt, g, v)) return; rt.write(g, v); },
+        digitalRead: (g) => (pico && root.PicoBoards.isWlPin(esp, g) ? root.PicoBoards.readLed(rt) : read(g)),
+        analogRead: (g) => { sim.settle(); return pico ? root.PicoBoards.analogRead(sim, esp, g) : sim.analogRead(esp, g); },
+        analogReadMilliVolts: (g) => { sim.settle(); return pico ? root.PicoBoards.analogMilliVolts(sim, esp, g) : sim.analogMilliVolts(esp, g); },
+        analogReadResolution: (bits) => { if (pico) root.PicoBoards.setReadResolution(rt, bits); },
         analogWrite: (g, v) => rt.pwm(g, Math.max(0, Math.min(255, v)) / 255),
         ledcAttach: (g, f, res) => { S.ledc[g] = res || 8; return true; }, ledcWrite: (g, d) => rt.pwm(g, d / ((1 << (S.ledc[g] || 8)) - 1)),
         millis: () => Math.floor(S.now * 1000), micros: () => Math.floor(S.now * 1e6),

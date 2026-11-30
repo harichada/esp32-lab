@@ -67,6 +67,7 @@
     for (const p of proj.parts || []) {
       if (p.type === 'ground') gk.push(pinKey.get(p.id + ':GND'));
       if (p.type === 'esp32') gk.push(pinKey.get(p.id + ':GND.1'));
+      if (p.type === 'pico') gk.push(pinKey.get(p.id + ':GND'));
     }
     for (let i = 1; i < gk.length; i++) uf.union(gk[0], gk[i]);
     let gbest = null, gprio = -1;
@@ -1615,6 +1616,25 @@
       const right = P.ESP_TOP.map((n) => s.terms.find((t) => t.name === n)).filter(Boolean);
       const n = Math.max(left.length, right.length, 1);
       s.w = 160; s.h = 20 + n * 20;
+      const put = (list, dir) => list.forEach((t, i) => { t.dir = dir; t.lx = dir === 'l' ? 0 : s.w; t.ly = 20 + i * 20; });
+      put(left, 'l'); put(right, 'r');
+      return;
+    }
+    if (s.part && s.part.type === 'pico' && P.T.pico && P.T.pico.pins) {
+      let pins = []; try { pins = P.T.pico.pins(s.part) || []; } catch (e) { pins = []; }
+      const left = [], right = [], seen = new Set();
+      const take = (pin, dest) => {
+        const name = pin.name === 'AGND' || pin.name === 'GND' || String(pin.name).indexOf('GND.') === 0 ? 'GND' : pin.name;
+        if (seen.has(name)) return;
+        const t = s.terms.find((q) => q.name === name); if (!t) return;
+        seen.add(name); dest.push(t);
+      };
+      for (const pin of pins) take(pin, pin.y === 0 ? left : right);
+      for (const t of s.terms) if (!seen.has(t.name)) right.push(t);
+      const n = Math.max(left.length, right.length, 1);
+      const sideW = (list) => list.reduce((m, t) => Math.max(m, textWidth(t.name, 9.5)), 0);
+      s.w = Math.max(180, sideW(left) + sideW(right) + 72);
+      s.h = 20 + n * 20;
       const put = (list, dir) => list.forEach((t, i) => { t.dir = dir; t.lx = dir === 'l' ? 0 : s.w; t.ly = 20 + i * 20; });
       put(left, 'l'); put(right, 'r');
       return;
@@ -3852,7 +3872,7 @@
         const name = pin.dataset.pin;
         let v = '';
         if (part && this.hooks.voltage) { try { v = P.fmt(this.hooks.voltage(part, name), 'V'); } catch (e) { v = ''; } }
-        const info = part && part.type === 'esp32' && P.T.esp32.info ? P.T.esp32.info(name) : '';
+        const info = part && part.type === 'esp32' && P.T.esp32.info ? P.T.esp32.info(name) : (part && part.type === 'pico' && P.T.pico && P.T.pico.info ? P.T.pico.info(name) : '');
         html = `<b>${esc(part ? part.id : '')}.${esc(name)}</b>${info ? ' · ' + esc(info) : ''}${v ? '<br>' + v : ''}`;
       } else if (sym) {
         const part = this.proj && this.proj.parts.find((q) => q.id === sym.dataset.pid);

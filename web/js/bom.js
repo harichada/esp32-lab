@@ -57,7 +57,7 @@
     let hasEsp = false, hasBb = false;
     for (const p of parts) {
       if (!p || PROBE.has(p.id)) continue;
-      if (p.type === 'esp32') hasEsp = true;
+      if (p.type === 'esp32' || p.type === 'pico') hasEsp = true;
       if (p.type === 'breadboard') hasBb = true;
       if (p.id && seen.has(p.id)) continue;
       if (p.id) seen.add(p.id);

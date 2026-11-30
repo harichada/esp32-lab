@@ -77,7 +77,7 @@
     bar.innerHTML = `<h1 class="sr-only">Circuit Lab</h1>
       <div class="ui2-id"><button type="button" id="ui2Menu" aria-label="Menu">${ic('i-more')}</button>
         <span class="ui2-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg></span>
-        <button type="button" id="ui2Name" class="ui2-name">No project</button><span id="ui2Save" class="ui2-save"></span></div>
+        <button type="button" id="ui2Name" class="ui2-name">No project</button><span id="ui2Save" class="ui2-save"></span>${document.documentElement.dataset.studio === 'dark' ? '<span class="ui2-studio">Studio</span>' : ''}</div>
       <div class="ui2-views" role="radiogroup" aria-label="View">
         <button type="button" role="radio" data-view="2d" aria-checked="true">Breadboard</button>
         <button type="button" role="radio" data-view="schematic" aria-checked="false">Schematic</button>
@@ -471,7 +471,10 @@
     const q = (($('#palSearch') && $('#palSearch').value) || '').trim().toLowerCase();
     document.querySelectorAll('.pitem').forEach((it) => {
       let show = true;
-      if (setName === 'starter' && !starterSet.has(it.dataset.type)) show = false;
+      if (setName === 'starter' && !starterSet.has(it.dataset.type)) {
+        const picoOn = it.dataset.type === 'pico' && window.PicoBoards && PicoBoards.enabled();
+        if (!picoOn) show = false;
+      }
       if (chip !== 'All' && it.dataset.cat !== chip) show = false;
       if (q && !(it.dataset.q || '').includes(q)) show = false;
       it.hidden = !show;
@@ -868,7 +871,7 @@
       <p>Build a virtual ESP32 circuit. No hardware needed. New here? Follow a five-step LED build, including the code.</p>
       <button type="button" class="ui2-choice primary" data-go="guide">Start guided Blink</button>
       <button type="button" class="ui2-choice" data-go="blink">Open Blink example</button>
-      <button type="button" class="ui2-choice" data-go="new">New blank ESP32</button>
+      <button type="button" class="ui2-choice" data-go="new">${(window.PicoBoards && PicoBoards.enabled()) ? 'New blank board…' : 'New blank ESP32'}</button>
       <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>
       <button type="button" data-go="close">Close</button>
     </div>`;
@@ -898,6 +901,17 @@
       if (!window.Examples) { app().cmd.toast('Starter circuits are unavailable. Reload this page to try again.', true); return; }
       if (go === 'blink') {
         if (await app().cmd.loadExample('blink')) { d.hidden = true; window.__ui2NeedStart = false; syncId(); }
+        return;
+      }
+      if (go === 'new' && window.PicoBoards && PicoBoards.enabled() && app().newBlankDialog) {
+        d.hidden = true;
+        window.__ui2NeedStart = false;
+        app().newBlankDialog(b, (kind) => {
+          const picked = window.Examples.newBlank(kind);
+          try { if (!app().importProject(picked)) return; }
+          catch (err) { console.warn('Could not start the circuit', err); app().cmd.toast('Could not start the circuit. Free up browser storage and try again.', true); return; }
+          syncId();
+        });
         return;
       }
       const raw = window.Examples.newBlank('esp32');

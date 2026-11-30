@@ -300,6 +300,10 @@ async function fetchRetry(u, o, n = 4) {
   // Cancel / ✕ / Esc / backdrop close it without touching the current project. Focus is trapped while open.
   function newBlankDialog(opener, onPick) {
     let d = $('#newBlankDlg'); if (!d) { d = document.createElement('div'); d.id = 'newBlankDlg'; d.className = 'modal nb-modal'; document.body.appendChild(d); }
+    const picoOpt = (window.PicoBoards && PicoBoards.enabled())
+      ? `<button class="nb-opt" data-k="pico"><span class="nb-t">Raspberry Pi Pico</span><span class="nb-tag">JS sketch</span>
+          <span class="nb-d">A Pico on a breadboard with an empty JavaScript sketch. pinMode, digitalWrite and analogRead follow the arduino-pico core. QEMU stays ESP32-only.</span></button>`
+      : '';
     d.innerHTML = `<div class="modal-box nb-box" role="dialog" aria-modal="true" aria-labelledby="nbTitle" aria-describedby="nbSub">
       <div class="row"><h3 id="nbTitle" style="flex:1;margin:0">New blank project</h3><button data-a="cancel" aria-label="Close">✕</button></div>
       <p id="nbSub" class="muted nb-sub">What are you building?</p>
@@ -308,6 +312,7 @@ async function fetchRetry(u, o, n = 4) {
           <span class="nb-d">An empty breadboard with no microcontroller. Add batteries, resistors, LEDs, switches and meters. The circuit is solved live, with nothing to compile.</span></button>
         <button class="nb-opt" data-k="esp32"><span class="nb-t">ESP32</span><span class="nb-tag">Real firmware</span>
           <span class="nb-d">An ESP32 DevKit V1 on a breadboard with an empty sketch. Your Arduino code is compiled and run on an emulated ESP32 (QEMU).</span></button>
+        ${picoOpt}
       </div>
       <div class="row nb-foot"><button data-a="cancel">Cancel</button></div></div>`;
     const prevFocus = opener || document.activeElement;
@@ -390,7 +395,17 @@ async function fetchRetry(u, o, n = 4) {
     if (app.codeview && typeof app.codeview.refresh === 'function') app.codeview.refresh(true);
   }
   app.openCodeFile = openCodeFile;
+  function picoOnly() {
+    return !!(window.PicoBoards && PicoBoards.enabled() && app.proj && app.proj.parts
+      && app.proj.parts.some((q) => q.type === 'pico') && !app.proj.parts.some((q) => q.type === 'esp32'));
+  }
   function modeNote() {
+    if (picoOnly()) {
+      const hint = $('#executionHint');
+      if (hint) hint.textContent = 'JavaScript runs in this browser with Raspberry Pi Pico pin numbers (arduino-pico). No compile step.';
+      $('#modeNote').innerHTML = '<b>Raspberry Pi Pico.</b> pinMode, digitalWrite, digitalRead, analogRead and delay run in the browser. analogRead is 10-bit by default (the RP2040 measures 12 bits). The onboard LED is GP25; on Pico W it is the wireless-chip LED (pin 64). <span class="warn">Not emulated: MicroPython, PIO, the CYW43439 radio, and QEMU.</span>';
+      return;
+    }
     const hint = $('#executionHint');
     if (hint) hint.textContent = app.proj.mode === 'qemu'
       ? 'Arduino C++ is compiled on the server and runs on a virtual ESP32. No physical board needed.'
@@ -448,6 +463,12 @@ async function fetchRetry(u, o, n = 4) {
   // ---------------- runtimes ----------------
   function sendRun(m) { if (app.run && app.run.ws && app.run.ws.readyState === 1) app.run.ws.send(JSON.stringify(m)); }
   function espPart() { return app.proj.parts.find((q) => q.type === 'esp32'); }
+  function sketchPart() {
+    const esp = espPart();
+    if (esp) return esp;
+    if (window.PicoBoards && PicoBoards.enabled()) return app.proj.parts.find((q) => q.type === 'pico') || null;
+    return null;
+  }
   const OFFLINE = "Can't reach the simulator right now. Your work is saved on this device. Try again in a moment.";
   function statusFace(kind, text) {
     const t = String(text || '').trim();
@@ -857,14 +878,17 @@ async function fetchRetry(u, o, n = 4) {
     if (compileBusy) return;
     syncCode(); stopRun(); app.proj.defines = $('#inDefines').value.split(',').map((s) => s.trim()).filter(Boolean);
     const esp = espPart();
-    if (!esp || app.proj.mode === 'circuit') {   // basic circuit (no ESP32): nothing to compile — the MNA solver already runs live; Run just (re)starts it from t=0
+    const mcu = sketchPart();
+    if (!mcu || app.proj.mode === 'circuit') {   // basic circuit (no ESP32): nothing to compile — the MNA solver already runs live; Run just (re)starts it from t=0
       app.sim.resetState(); app.run = { kind: 'circuit', t0: performance.now() }; setStatus('run', 'running (circuit — no ESP32, no compile)');
       serialAppend('\n[circuit simulation started — no ESP32 in this circuit, so there is no firmware to compile]\n'); return;
     }
     app.sim.resetState(); uartBuf = ''; app.lastBits = null; app.i2c = {}; app.i2cCur = null; app.spi = {}; app.spiMask = -1;
-    if (app.proj.mode === 'js') {
-      const sk = new JsSketchMod.JsSketch(app.proj.code, { sim: app.sim, espPart: esp, serial: serialAppend, onError: (e) => { serialAppend('\n[JS error] ' + e.message + '\n'); setStatus('err', 'error'); } });
-      app.run = { kind: 'js', sketch: sk, t0: performance.now() }; setStatus('run', 'running (JS sketch)');
+    if (app.proj.mode === 'js' || (mcu.type === 'pico' && !esp)) {
+      const sk = new JsSketchMod.JsSketch(app.proj.code, { sim: app.sim, espPart: mcu, serial: serialAppend, onError: (e) => { serialAppend('\n[JS error] ' + e.message + '\n'); setStatus('err', 'error'); } });
+      app.run = { kind: 'js', sketch: sk, t0: performance.now() };
+      setStatus('run', mcu.type === 'pico' ? 'running (Pico JS sketch)' : 'running (JS sketch)');
+      if (mcu.type === 'pico' && app.proj.mode !== 'js') serialAppend('\n[Raspberry Pi Pico runs in the browser. QEMU is ESP32-only.]\n');
       try { await sk.start(); } catch (e) { return; }
       return;
     }
@@ -2481,6 +2505,7 @@ async function fetchRetry(u, o, n = 4) {
     return app.schematic;
   }
   function flushAddonExamples() {
+    if (window.PicoBoards && PicoBoards.installExamples) PicoBoards.installExamples();
     const reg = window.PartsReg, E = window.Examples;
     if (!reg || !reg.EXS || !E || !E.EX || !E.LIST) return;
     for (const [key, name, factory, group] of reg.EXS) {
@@ -2494,7 +2519,7 @@ async function fetchRetry(u, o, n = 4) {
     if (!examplesReady) {
       examplesReady = (async () => {
         if (!(window.Examples && Examples.LIST)) {
-          const list = (window.__ui2Late && window.__ui2Late.examples) || ['js/examples.js?v=45', 'js/basic.js?v=41'];
+          const list = (window.__ui2Late && window.__ui2Late.examples) || ['js/examples.js?v=46', 'js/basic.js?v=41'];
           for (const src of list) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
           if (window.__ui2Late) window.__ui2Late.examples = null;
         }
@@ -2529,7 +2554,7 @@ async function fetchRetry(u, o, n = 4) {
   }
   async function ensureSchematic() {
     if (app.schematic) return app.schematic;
-    const src = (window.__ui2Late && window.__ui2Late.schematic) || 'js/schematic.js?v=77';
+    const src = (window.__ui2Late && window.__ui2Late.schematic) || 'js/schematic.js?v=78';
     if (!window.Schematic) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); return null; } }
     return mountSchematic();
   }

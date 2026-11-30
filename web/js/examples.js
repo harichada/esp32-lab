@@ -442,6 +442,11 @@ void loop() {
     esp32: { label: 'ESP32', build: () => ({ name: 'New ESP32 project', mode: 'qemu', code: EMPTY_INO, parts: Object.values(espOnBoard()), wires: [] }) },
   };
   function newBlank(kind) {
+    if (kind === 'pico') {
+      const B = root.PicoBoards;
+      if (!B || !B.enabled()) throw new Error('unknown blank kind: ' + kind);
+      return B.blank();
+    }
     const k = BLANK_KINDS[kind]; if (!k) throw new Error('unknown blank kind: ' + kind);
     return k.build();
   }

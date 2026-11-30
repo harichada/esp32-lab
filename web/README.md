@@ -19,6 +19,8 @@ A successful compile also returns `net_blocked_notice` (boolean). It is true whe
 
 `?ex=blink|button|pot|potjs|rc|transistor|remote|blank` opens an example directly.
 
+Raspberry Pi Pico is off unless you ask for it. `?pico=1` loads the board (add `?pico=0` to force it off). `SIM_PICO=1` (also `true`, `yes`, or `on`) puts `<meta name="pico" content="1">` on the lab page so every visit loads it; unset or `0` serves the page without that tag. `?ui=3` is Studio Dark. It does not enable Pico by itself. With the flag on, the Pico is in the classic palette and in the Studio Dark palette, including the phone parts sheet, and a Pico schematic opens in the Tidy arrangement. `?ex=pico-blink`, `pico-button`, or `pico-pot` open a Pico project. The sketch is JavaScript with arduino-pico pin numbers: the LED is GP25 (pin 64 on Pico W), and `analogRead` is 10-bit by default. It is not MicroPython, and QEMU stays ESP32-only. ESP32 projects are unchanged while the flag is off.
+
 ## What is emulated
 | Stage | Status |
 |---|---|
