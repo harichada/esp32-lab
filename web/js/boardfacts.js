@@ -21,7 +21,10 @@
  * - Raspberry Pi, Pico datasheet: 2 MB QSPI flash, BOOTSEL at the USB end, onboard
  *   LED on GP25. On Pico W, GP25 is the CYW43439 SPI and the LED is the wireless
  *   GPIO that arduino-pico calls pin 64 (see parts/pico.js).
- * - Prices are typical 2026 shop ranges for a bare board, not a datasheet figure.
+ * - Raspberry Pi list prices, raspberrypi.com: Pico $4, Pico W $6. Shop prices vary by seller.
+ * Pin positions follow the same tables as the breadboard parts:
+ * pico.js TOP/BOT (Pico datasheet Figure 2, rotated so USB is on the left)
+ * and parts.js ESP_TOP/ESP_BOT (30-pin DevKit V1, USB on the left).
  */
 (function (root) {
   function esc(s) {
@@ -64,22 +67,28 @@
       ['esp-button', 'Button lights an LED'],
       ['esp-serial', 'Serial hello'],
     ],
-    viewBox: '0 0 360 360',
-    art: '<rect x="78" y="28" width="250" height="200" rx="10" fill="#243044"/>' +
-      '<rect x="168" y="48" width="140" height="70" rx="4" fill="#11161c"/>' +
-      '<text x="238" y="88" text-anchor="middle" fill="#d5dbe3" font-size="13" font-family="sans-serif">ESP32-WROOM-32</text>' +
-      '<text x="150" y="250" fill="#9aa6b2" font-size="12" font-family="sans-serif">USB on the left, as on the breadboard</text>',
+    viewBox: '0 0 400 300',
+    // 30-pin DevKit V1, USB on the left, matching parts.js ESP_TOP / ESP_BOT.
+    // Bottom from the USB: 3V3, GND, D15, D2 (GPIO2), ...
+    // Top from the USB: VIN, GND, D13, ... D34 is the 12th pin (index 11).
+    board: { x: 8, y: 8, w: 384, h: 284 },
+    fill: '#243044',
+    span: { x0: 32, pitch: 22, topY: 20, botY: 276 },
+    pinCount: 15,
+    decal: '<rect x="210" y="108" width="160" height="92" rx="4" fill="#11161c"/>' +
+      '<text x="290" y="152" text-anchor="middle" fill="#d5dbe3" font-size="13" font-family="sans-serif">ESP32-WROOM-32</text>' +
+      '<text x="290" y="172" text-anchor="middle" fill="#9aa6b2" font-size="11" font-family="sans-serif">USB on the left</text>',
     spots: [
-      { id: 'usb', x: 16, y: 100, w: 56, h: 48, label: 'USB', groups: [] },
-      { id: 'en', x: 96, y: 150, w: 64, h: 48, label: 'EN', groups: [] },
-      { id: 'boot', x: 176, y: 150, w: 72, h: 48, label: 'BOOT', groups: ['gpio'] },
-      { id: 'gpio2', x: 96, y: 48, w: 80, h: 48, label: 'GPIO2', groups: ['gpio', 'adc', 'pwm'] },
-      { id: 'gnd', x: 188, y: 48, w: 64, h: 48, label: 'GND', groups: ['power'] },
-      { id: 'v33', x: 264, y: 48, w: 64, h: 48, label: '3V3', groups: ['power'] },
-      { id: 'gpio34', x: 264, y: 150, w: 80, h: 48, label: 'GPIO34', groups: ['gpio', 'adc'] },
-      { id: 'i2c', x: 16, y: 280, w: 100, h: 48, label: 'I2C', groups: ['i2c'] },
-      { id: 'spi', x: 128, y: 280, w: 100, h: 48, label: 'SPI', groups: ['spi'] },
-      { id: 'uart', x: 240, y: 280, w: 100, h: 48, label: 'UART', groups: ['uart'] },
+      { id: 'i2c', x: 16, y: 28, w: 64, h: 50, label: 'I2C', groups: ['i2c'], pointsAt: { header: 'bottom', index: 10, gpio: 21 } },
+      { id: 'spi', x: 88, y: 28, w: 64, h: 50, label: 'SPI', groups: ['spi'], pointsAt: { header: 'bottom', index: 14, gpio: 23 } },
+      { id: 'uart', x: 160, y: 28, w: 70, h: 50, label: 'UART', groups: ['uart'], pointsAt: { header: 'bottom', index: 12, gpio: 1 } },
+      { id: 'gpio34', x: 246, y: 28, w: 84, h: 50, label: 'GPIO34', groups: ['gpio', 'adc'], header: 'top', index: 11, gpio: 34 },
+      { id: 'en', x: 16, y: 96, w: 58, h: 50, label: 'EN', groups: [] },
+      { id: 'boot', x: 86, y: 96, w: 72, h: 50, label: 'BOOT', groups: ['gpio'], gpio: 0 },
+      { id: 'usb', x: 16, y: 156, w: 58, h: 50, label: 'USB', groups: [] },
+      { id: 'v33', x: 16, y: 214, w: 58, h: 50, label: '3V3', groups: ['power'], header: 'bottom', index: 0 },
+      { id: 'gnd', x: 82, y: 214, w: 58, h: 50, label: 'GND', groups: ['power'], header: 'bottom', index: 1 },
+      { id: 'gpio2', x: 148, y: 214, w: 76, h: 50, label: 'GPIO2', groups: ['gpio', 'adc', 'pwm'], header: 'bottom', index: 3, gpio: 2 },
     ],
     groups: [
       { id: 'power', name: 'Power', text: '3V3 is the regulated 3.3 V output. VIN is the 5 V USB input after the diode. GND is the two ground pins on the headers.' },
@@ -92,11 +101,11 @@
     ],
     quiz: [
       { prompt: 'Click the BOOT button', accept: ['boot'], hint: 'BOOT is the button on the lower edge of the module, marked BOOT. It is GPIO0.' },
-      { prompt: 'Click GPIO2', accept: ['gpio2'], hint: 'GPIO2 is the D2 pin, and it is also the blue onboard LED.' },
-      { prompt: 'Click a GND pin', accept: ['gnd'], hint: 'GND is a ground pin. This DevKit has one on each header.' },
-      { prompt: 'Click the EN button', accept: ['en'], hint: 'EN resets the chip. It sits to the left of BOOT.' },
-      { prompt: 'Click the 3V3 pin', accept: ['v33'], hint: '3V3 is the 3.3 V output, on the bottom header next to GND.' },
-      { prompt: 'Click GPIO34', accept: ['gpio34'], hint: 'GPIO34 is input-only and it is ADC1 channel 6. The pot mission uses it.' },
+      { prompt: 'Click GPIO2', accept: ['gpio2'], hint: 'GPIO2 is D2, the fourth pin on the bottom header counting from the USB. It is also the blue onboard LED.' },
+      { prompt: 'Click a GND pin', accept: ['gnd'], hint: 'The bottom GND is the pin after 3V3, still at the USB end. The top header has another GND after VIN.' },
+      { prompt: 'Click the EN button', accept: ['en'], hint: 'The EN button resets the chip. It sits to the left of BOOT, near the USB. The EN pin is the far top-header pin.' },
+      { prompt: 'Click the 3V3 pin', accept: ['v33'], hint: '3V3 is the bottom-header pin closest to the USB.' },
+      { prompt: 'Click GPIO34', accept: ['gpio34'], hint: 'GPIO34 is D34, the 12th pin on the top header from the USB. It is input-only and ADC1 channel 6.' },
     ],
   };
 
@@ -115,7 +124,7 @@
       ['PWM', '16 channels (8 slices)'],
       ['Wireless', 'None on Pico. Pico W adds Wi-Fi 4'],
       ['Logic level', '3.3 V, not 5 V tolerant'],
-      ['Typical price', 'About $4 for Pico, about $7 for Pico W'],
+      ['Typical price', 'List price about $4 for Pico and about $6 for Pico W. Prices vary by seller.'],
     ],
     pick: 'Pick the Pico when you want a small board and you do not need Wi-Fi. Pick Pico W when you do.',
     pitfalls: [
@@ -136,38 +145,67 @@
       ['pico-button', 'Button on GP15'],
       ['pico-ldr', 'Light sensor on GP26'],
     ],
-    viewBox: '0 0 360 360',
-    art: '<rect x="78" y="36" width="250" height="190" rx="12" fill="#1f7a3a"/>' +
-      '<text x="150" y="250" fill="#9aa6b2" font-size="12" font-family="sans-serif">USB on the left, GP0 at the lower left</text>',
+    viewBox: '0 0 400 300',
+    // Pico datasheet Figure 2, rotated so the USB is on the left (pico.js TOP/BOT).
+    // Bottom from the USB: pin 1 GP0, pin 2 GP1, pin 3 GND.
+    // Top from the USB: pin 40 VBUS, then VSYS, GND, 3V3_EN, pin 36 3V3(OUT). Pin 31 GP26 is further along.
+    board: { x: 8, y: 8, w: 384, h: 284 },
+    fill: '#1f7a3a',
+    span: { x0: 30, pitch: 17, topY: 20, botY: 276 },
+    pinCount: 20,
+    decal: '',
     spots: [
-      { id: 'usb', x: 16, y: 108, w: 56, h: 48, label: 'USB', groups: [] },
-      { id: 'bootsel', x: 96, y: 52, w: 88, h: 48, label: 'BOOTSEL', groups: [] },
-      { id: 'rp2040', x: 200, y: 88, w: 100, h: 56, label: 'RP2040', groups: [] },
-      { id: 'led', x: 96, y: 120, w: 72, h: 48, label: 'GP25', groups: ['gpio', 'pwm'] },
-      { id: 'gnd', x: 96, y: 184, w: 64, h: 48, label: 'GND', groups: ['power'] },
-      { id: 'gp0', x: 176, y: 184, w: 64, h: 48, label: 'GP0', groups: ['gpio', 'pwm', 'uart', 'i2c'] },
-      { id: 'v33', x: 256, y: 52, w: 64, h: 48, label: '3V3', groups: ['power'] },
-      { id: 'adc', x: 256, y: 120, w: 72, h: 48, label: 'GP26', groups: ['gpio', 'adc'] },
-      { id: 'spi', x: 128, y: 280, w: 100, h: 48, label: 'SPI', groups: ['spi'] },
+      { id: 'v33', x: 70, y: 28, w: 70, h: 50, label: '3V3', groups: ['power'], header: 'top', index: 4, pin: 36 },
+      { id: 'adc', x: 160, y: 28, w: 70, h: 50, label: 'GP26', groups: ['gpio', 'adc'], header: 'top', index: 9, pin: 31 },
+      { id: 'usb', x: 16, y: 88, w: 58, h: 50, label: 'USB', groups: [] },
+      { id: 'bootsel', x: 86, y: 88, w: 100, h: 50, label: 'BOOTSEL', groups: [] },
+      { id: 'rp2040', x: 200, y: 96, w: 110, h: 56, label: 'RP2040', groups: [] },
+      { id: 'spi', x: 318, y: 96, w: 62, h: 50, label: 'SPI', groups: ['spi'], pointsAt: { header: 'top', index: 15, pin: 25 } },
+      { id: 'uart', x: 16, y: 156, w: 62, h: 50, label: 'UART', groups: ['uart'], pointsAt: { header: 'bottom', index: 0, pin: 1 } },
+      { id: 'led', x: 86, y: 156, w: 72, h: 50, label: 'GP25', groups: ['gpio', 'pwm'], gpio: 25 },
+      { id: 'gp0', x: 16, y: 214, w: 58, h: 50, label: 'GP0', groups: ['gpio', 'pwm', 'uart'], header: 'bottom', index: 0, pin: 1 },
+      { id: 'gp1', x: 82, y: 214, w: 58, h: 50, label: 'GP1', groups: ['gpio', 'uart'], header: 'bottom', index: 1, pin: 2 },
+      { id: 'gnd', x: 148, y: 214, w: 58, h: 50, label: 'GND', groups: ['power'], header: 'bottom', index: 2, pin: 3 },
+      { id: 'i2c', x: 214, y: 214, w: 70, h: 50, label: 'I2C', groups: ['i2c'], pointsAt: { header: 'bottom', index: 4, pin: 6 } },
     ],
     groups: [
       { id: 'power', name: 'Power', text: 'VBUS is 5 V from USB. VSYS is about 4.6 V after the diode. 3V3 is the regulator output, physical pin 36. Several GND pins share one ground, including AGND.' },
       { id: 'gpio', name: 'GPIO', text: 'GP0 is physical pin 1. GP15 is physical pin 20. GP16 is physical pin 21. The headers skip GP23–GP25; GP25 is the onboard LED.' },
       { id: 'adc', name: 'ADC', text: 'GP26, GP27, and GP28 are ADC0, ADC1, and ADC2. The chip measures 12 bits. analogRead in this lab returns 10 bits (0–1023).' },
       { id: 'pwm', name: 'PWM', text: 'Any GPIO can be a PWM output. There are 16 channels. The blink sketch pulses GP15 and the onboard LED as plain on and off.' },
-      { id: 'i2c', name: 'I2C', text: 'The RP2040 has two I2C blocks, and they can be routed to most GPIO. A common pair is GP0 (SDA) and GP1 (SCL). I2C is labeled here and not simulated.' },
-      { id: 'spi', name: 'SPI', text: 'Two SPI blocks, also routable. A common set is GP19 TX, GP16 RX, and GP18 SCK. SPI is not simulated.' },
-      { id: 'uart', name: 'UART', text: 'Two UART blocks. GP0 and GP1 are the usual TX and RX. UART is not simulated.' },
+      { id: 'i2c', name: 'I2C', text: 'In the arduino-pico core the default Wire pins are GP4 (SDA) and GP5 (SCL), physical pins 6 and 7. The RP2040 can route I2C to other GPIO. I2C is labeled here and not simulated.' },
+      { id: 'spi', name: 'SPI', text: 'arduino-pico’s default SPI pins are GP19 (MOSI), GP16 (MISO), and GP18 (SCK). SPI is not simulated.' },
+      { id: 'uart', name: 'UART', text: 'arduino-pico’s default Serial1 pins are GP0 (TX, physical pin 1) and GP1 (RX, physical pin 2). UART is not simulated.' },
     ],
     quiz: [
       { prompt: 'Click the BOOTSEL button', accept: ['bootsel'], hint: 'BOOTSEL is the button at the USB end of the Pico. Hold it while plugging in USB to mount the drive.' },
       { prompt: 'Click the RP2040', accept: ['rp2040'], hint: 'The RP2040 is the black chip in the middle of the green board.' },
-      { prompt: 'Click a GND pin', accept: ['gnd'], hint: 'GND is a ground pin. Physical pin 3, next to GP1, is one of them.' },
-      { prompt: 'Click GP0', accept: ['gp0'], hint: 'GP0 is physical pin 1, the lower-left header pin when USB is on the left.' },
+      { prompt: 'Click a GND pin', accept: ['gnd'], hint: 'Physical pin 3 is GND. On the bottom header it comes after GP0 (pin 1) and GP1 (pin 2).' },
+      { prompt: 'Click GP0', accept: ['gp0'], hint: 'GP0 is physical pin 1, the bottom pin closest to the USB.' },
       { prompt: 'Click the onboard LED', accept: ['led'], hint: 'The onboard LED is GP25 on the Pico. It is not a header pin. On Pico W the LED is pin 64.' },
-      { prompt: 'Click an ADC pin', accept: ['adc'], hint: 'GP26 is ADC0, physical pin 31. GP27 and GP28 are the other two ADC pins.' },
+      { prompt: 'Click an ADC pin', accept: ['adc'], hint: 'GP26 is ADC0, physical pin 31, on the top header. 3V3 (pin 36) is closer to the USB than GP26 is.' },
     ],
   };
+
+  function anchor(board) {
+    const span = board.span;
+    const b = board.board;
+    let dots = '';
+    for (let i = 0; i < board.pinCount; i++) {
+      const x = span.x0 + i * span.pitch;
+      dots += '<circle class="learn-pin" cx="' + x + '" cy="' + span.topY + '" r="2.4"/>';
+      dots += '<circle class="learn-pin" cx="' + x + '" cy="' + span.botY + '" r="2.4"/>';
+    }
+    board.art = '<rect class="learn-board" x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" rx="12" fill="' + board.fill + '"/>' + (board.decal || '') + dots;
+    for (const spot of board.spots) {
+      const at = spot.header ? spot : spot.pointsAt;
+      if (!at || at.index == null || !at.header) continue;
+      spot.pinX = span.x0 + at.index * span.pitch;
+      spot.pinY = at.header === 'top' ? span.topY : span.botY;
+    }
+  }
+  anchor(ESP);
+  anchor(PICO);
 
   const BY_ID = { esp32: ESP, pico: PICO };
 
@@ -189,7 +227,13 @@
     let s = '<svg class="learn-svg" viewBox="' + board.viewBox + '" role="img" aria-label="' + esc(board.title) + '">';
     s += board.art;
     for (const spot of board.spots) {
-      s += '<g class="learn-spot" data-spot="' + esc(spot.id) + '" data-groups="' + esc((spot.groups || []).join(' ')) + '" tabindex="0" role="button" aria-label="' + esc(spot.label) + '">';
+      if (spot.pinX != null) {
+        const ax = spot.x + spot.w / 2;
+        const ay = spot.y + (spot.pinY < spot.y ? spot.y : spot.y + spot.h);
+        s += '<line class="learn-leader" x1="' + ax + '" y1="' + ay + '" x2="' + spot.pinX + '" y2="' + spot.pinY + '"/>';
+      }
+      const pinAttr = spot.pin != null ? ' data-pin="' + spot.pin + '"' : '';
+      s += '<g class="learn-spot" data-spot="' + esc(spot.id) + '"' + pinAttr + ' data-groups="' + esc((spot.groups || []).join(' ')) + '" tabindex="0" role="button" aria-label="' + esc(spot.label) + '">';
       s += '<rect x="' + spot.x + '" y="' + spot.y + '" width="' + spot.w + '" height="' + spot.h + '" rx="8"/>';
       s += '<text x="' + (spot.x + spot.w / 2) + '" y="' + (spot.y + spot.h / 2 + 4) + '" text-anchor="middle" font-size="12" font-family="sans-serif">' + esc(spot.label) + '</text>';
       s += '</g>';

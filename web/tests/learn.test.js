@@ -46,3 +46,80 @@ test('every quiz answer is a spot on that board, and the facts cover both boards
   assert.match(pico, /GP25/);
   assert.match(pico, /64/);
 });
+
+function box(spot) {
+  return { id: spot.id, x: spot.x, y: spot.y, r: spot.x + spot.w, b: spot.y + spot.h };
+}
+function hits(a, b) {
+  return a.x < b.r && a.r > b.x && a.y < b.b && a.b > b.y;
+}
+
+test('each label maps to its official pin, and the boxes stay on the board', () => {
+  const pico = Facts.get('pico');
+  const p = (id) => pico.spots.find((s) => s.id === id);
+  assert.equal(p('gp0').pin, 1);
+  assert.equal(p('gp1').pin, 2);
+  assert.equal(p('gnd').pin, 3);
+  assert.equal(p('v33').pin, 36);
+  assert.equal(p('adc').pin, 31);
+  assert.equal(p('i2c').pointsAt.pin, 6);
+  assert.equal(p('gp0').header, 'bottom');
+  assert.equal(p('gp1').header, 'bottom');
+  assert.equal(p('gnd').header, 'bottom');
+  assert.ok(p('gp0').index < p('gp1').index && p('gp1').index < p('gnd').index);
+  assert.equal(p('v33').header, 'top');
+  assert.equal(p('adc').header, 'top');
+  assert.ok(p('v33').index < p('adc').index);
+  assert.ok(p('v33').pinX < pico.board.x + pico.board.w / 2);
+  assert.ok(p('v33').pinX < p('adc').pinX);
+  assert.ok(p('gp0').x < p('gp1').x && p('gp1').x < p('gnd').x);
+  assert.equal(p('gp0').pinX, pico.span.x0 + p('gp0').index * pico.span.pitch);
+  assert.equal(p('v33').pinY, pico.span.topY);
+  assert.equal(p('gnd').pinY, pico.span.botY);
+
+  const esp = Facts.get('esp32');
+  const e = (id) => esp.spots.find((s) => s.id === id);
+  assert.equal(e('v33').header, 'bottom');
+  assert.equal(e('v33').index, 0);
+  assert.equal(e('gnd').header, 'bottom');
+  assert.equal(e('gnd').index, 1);
+  assert.equal(e('gpio2').header, 'bottom');
+  assert.equal(e('gpio2').index, 3);
+  assert.equal(e('gpio2').gpio, 2);
+  assert.equal(e('gpio34').header, 'top');
+  assert.equal(e('gpio34').index, 11);
+  assert.equal(e('gpio34').gpio, 34);
+  assert.ok(e('v33').x < e('gnd').x && e('gnd').x < e('gpio2').x);
+  assert.equal(e('gpio2').pinX, esp.span.x0 + 3 * esp.span.pitch);
+  assert.equal(e('gpio34').pinY, esp.span.topY);
+
+  const i2c = pico.groups.find((g) => g.id === 'i2c').text;
+  assert.match(i2c, /GP4 \(SDA\)/);
+  assert.match(i2c, /GP5 \(SCL\)/);
+  assert.equal(/GP0 \(SDA\)/.test(i2c), false);
+  const price = pico.specs.find((row) => row[0] === 'Typical price')[1];
+  assert.match(price, /\$4/);
+  assert.match(price, /\$6/);
+  assert.match(price, /vary by seller/);
+
+  for (const board of [pico, esp]) {
+    const boxes = board.spots.map(box);
+    const edge = board.board;
+    for (const spot of boxes) {
+      assert.ok(spot.x >= edge.x, board.id + ' ' + spot.id + ' left');
+      assert.ok(spot.y >= edge.y, board.id + ' ' + spot.id + ' top');
+      assert.ok(spot.r <= edge.x + edge.w, board.id + ' ' + spot.id + ' right');
+      assert.ok(spot.b <= edge.y + edge.h, board.id + ' ' + spot.id + ' bottom');
+    }
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        assert.equal(hits(boxes[i], boxes[j]), false, board.id + ' ' + boxes[i].id + ' overlaps ' + boxes[j].id);
+      }
+    }
+    const svg = Facts.diagram(board.id);
+    for (const spot of board.spots) {
+      if (spot.pin == null) continue;
+      assert.ok(svg.includes('data-pin="' + spot.pin + '"'), spot.id);
+    }
+  }
+});

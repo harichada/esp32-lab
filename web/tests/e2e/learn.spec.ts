@@ -21,8 +21,22 @@ async function ready(page: Page) {
 }
 
 async function fits(page: Page) {
-  const ok = await page.locator('#learnPanel').evaluate((el) => el.scrollWidth <= el.clientWidth + 2);
-  expect(ok).toBe(true);
+  const box = await page.locator('#learnPanel').evaluate((el) => {
+    const style = getComputedStyle(el);
+    const color = style.backgroundColor;
+    const parts = color.replace(/rgba?\(/, '').replace(')', '').split(',').map((s) => Number(s.trim()));
+    const pick = el.querySelector('.learn-compare button[data-pick="pico"]');
+    const panel = el.getBoundingClientRect();
+    const button = pick ? pick.getBoundingClientRect() : null;
+    return {
+      overflow: el.scrollWidth - el.clientWidth,
+      alpha: parts.length === 4 ? parts[3] : 1,
+      inset: button ? panel.right - button.right : null,
+    };
+  });
+  expect(box.overflow).toBeLessThanOrEqual(1);
+  expect(box.alpha).toBe(1);
+  if (box.inset != null) expect(box.inset).toBeGreaterThanOrEqual(8);
 }
 
 async function openLesson(page: Page, board: string) {
