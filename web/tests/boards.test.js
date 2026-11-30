@@ -52,6 +52,23 @@ test('clearBoardQuery drops board and keeps the other parameters', () => {
   }
 });
 
+test('board cards count the shared list, and the run-as label follows the board', () => {
+  Pico._force = true;
+  try { Pico.install(); }
+  finally { Pico._force = undefined; }
+  assert.equal(Boards.count('esp32'), 42);
+  assert.equal(Boards.count('pico'), 3);
+  const html = Boards.cardsHtml('board-choice');
+  assert.match(html, /data-board="esp32"[\s\S]*42 examples/);
+  assert.match(html, /data-board="pico"[\s\S]*3 examples/);
+  assert.equal(Boards.runAsLabel('pico'), 'Arduino C++ (Pico)');
+  assert.equal(Boards.runAsLabel('esp32'), 'Arduino C++ (ESP32)');
+  assert.equal(Boards.boardKind({ board: 'pico', parts: [{ type: 'pico' }] }), 'pico');
+  assert.equal(Boards.boardKind({ board: 'esp32', parts: [{ type: 'esp32' }] }), 'esp32');
+  assert.equal(Boards.boardKind({ board: 'pico', parts: [{ type: 'pico' }, { type: 'esp32' }] }), 'esp32');
+  assert.equal(Boards.boardKind({ board: 'pico', parts: [] }), 'pico');
+});
+
 test('the picker is skipped when Pico is off and follows the link and the memory', () => {
   assert.deepEqual(Boards.choose({ pico: false, query: 'pico', memory: 'pico' }), { step: 'gallery', board: 'esp32', single: true });
   assert.deepEqual(Boards.choose({ pico: true, query: '', memory: '' }), { step: 'pick', board: '', single: false });

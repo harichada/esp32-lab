@@ -78,7 +78,21 @@
     }
     return groups;
   }
+  // Guests and signed-in users see the same totals. The guest allow-list locks
+  // opening an example; it does not change how many the card reports.
   function count(board) { return examplesFor(board).length; }
+  function boardKind(proj) {
+    const parts = proj && proj.parts;
+    const list = Array.isArray(parts) ? parts : [];
+    const esp = list.some((p) => p && p.type === 'esp32');
+    const pico = list.some((p) => p && p.type === 'pico');
+    if (esp) return 'esp32';
+    if (pico || (proj && proj.board === 'pico')) return 'pico';
+    return 'esp32';
+  }
+  function runAsLabel(kind) {
+    return kind === 'pico' ? 'Arduino C++ (Pico)' : 'Arduino C++ (ESP32)';
+  }
   function available() { return picoEnabled() ? ['esp32', 'pico'] : ['esp32']; }
   function box() {
     return root.clStorage && root.clStorage.local ? root.clStorage.local : null;
@@ -161,7 +175,7 @@
     const el = root.document && root.document.getElementById('boardHome');
     if (el) el.hidden = true;
   }
-  function paintHome() {
+  function paintHome(opts) {
     const el = root.document.getElementById('boardHome');
     if (!el) return;
     const choice = resolve(homeForce);
@@ -182,7 +196,12 @@
         '</div><div class="board-groups" id="boardGallery">' + galleryHtml(choice.board, 'board-ex') + '</div>';
     }
     const first = body.querySelector('button');
-    if (first) first.focus();
+    if (first && !(opts && opts.refocus === false)) first.focus();
+  }
+  function refreshHome() {
+    const el = root.document && root.document.getElementById('boardHome');
+    if (!el || el.hidden) return;
+    paintHome({ refocus: false });
   }
   function onHomeClick(e) {
     const t = e.target.closest && e.target.closest('[data-board],[data-change],[data-blank],[data-ex]');
@@ -225,9 +244,9 @@
   const api = {
     STORE: STORE, INFO: INFO, LEVEL: LEVEL,
     picoEnabled: picoEnabled, tagAll: tagAll, boardOf: boardOf, levelOf: levelOf,
-    examplesFor: examplesFor, grouped: grouped, count: count, available: available,
+    examplesFor: examplesFor, grouped: grouped, count: count, boardKind: boardKind, runAsLabel: runAsLabel, available: available,
     readStore: readStore, remember: remember, queryBoard: queryBoard, clearBoardQuery: clearBoardQuery, choose: choose, resolve: resolve,
-    art: art, cardsHtml: cardsHtml, galleryHtml: galleryHtml, mount: mount, hideHome: hideHome,
+    art: art, cardsHtml: cardsHtml, galleryHtml: galleryHtml, mount: mount, refreshHome: refreshHome, hideHome: hideHome,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Boards = api;

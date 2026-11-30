@@ -32,6 +32,8 @@ test('classic welcome: pick each board and see only its examples', async ({ page
     const home = page.locator('#boardHome');
     await expect(home.locator('[data-board="esp32"]')).toBeVisible();
     await expect(home.locator('[data-board="pico"]')).toBeVisible();
+    await expect(home.locator('[data-board="esp32"]')).toContainText('42');
+    await expect(home.locator('[data-board="pico"]')).toContainText('3 examples');
     const card = await home.locator('[data-board="esp32"]').boundingBox();
     expect(card!.height).toBeGreaterThanOrEqual(44);
     await noOverflow(page);
@@ -66,6 +68,8 @@ test('Studio Dark welcome: pick each board, including at 390 and 360', async ({ 
     }
     await expect(home.locator('#ui3Pick [data-board="esp32"]')).toBeVisible();
     await expect(home.locator('#ui3Pick [data-board="pico"]')).toBeVisible();
+    await expect(home.locator('#ui3Pick [data-board="esp32"]')).toContainText('42');
+    await expect(home.locator('#ui3Pick [data-board="pico"]')).toContainText('3 examples');
     await noOverflow(page);
     await home.locator('#ui3Pick [data-board="esp32"]').click();
     await expect(home.locator('#ui3StartTour')).toBeVisible();
@@ -92,6 +96,43 @@ test('Studio Dark welcome: pick each board, including at 390 and 360', async ({ 
     await noOverflow(page);
     await page.evaluate(() => localStorage.removeItem('esp32lab.board'));
   }
+  expect(errors).toEqual([]);
+});
+
+test('the workbench start cards count examples after the registries load', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?ui=2&resume=0');
+  await ready(page);
+  const start = page.locator('#ui2Start');
+  await expect(start.locator('[data-board="esp32"]')).toContainText('42');
+  await expect(start.locator('[data-board="pico"]')).toContainText('3 examples');
+  expect(errors).toEqual([]);
+});
+
+test('the run-as label names the open board and switches back', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?ui=3&resume=0');
+  await ready(page);
+  await page.locator('#ui3Pick [data-board="pico"]').click();
+  await page.locator('#ui3Gallery [data-ex="pico-blink"]').click();
+  await expect(page.locator('#ui3Mode')).toHaveValue('js');
+  await expect(page.locator('#ui3Mode option[value="qemu"]')).toHaveText('Arduino C++ (Pico)');
+  await expect(page.locator('#selMode option[value="qemu"]')).toHaveText('Arduino C++ (Pico)');
+  await page.evaluate(() => (window as unknown as { app: { cmd: { loadExample: (k: string) => Promise<unknown> } } }).app.cmd.loadExample('blink'));
+  await expect(page.locator('#ui3Mode')).toHaveValue('qemu');
+  await expect(page.locator('#ui3Mode option[value="qemu"]')).toHaveText('Arduino C++ (ESP32)');
+  await expect(page.locator('#selMode option[value="qemu"]')).toHaveText('Arduino C++ (ESP32)');
+  await page.goto('/?resume=0');
+  await ready(page);
+  await page.evaluate(() => localStorage.removeItem('esp32lab.board'));
+  await page.goto('/?resume=0');
+  await ready(page);
+  await page.locator('#boardHome [data-board="pico"]').click();
+  await page.locator('#boardGallery [data-ex="pico-blink"]').click();
+  await expect(page.locator('#selMode')).toHaveValue('js');
+  await expect(page.locator('#selMode option[value="qemu"]')).toHaveText('Arduino C++ (Pico)');
   expect(errors).toEqual([]);
 });
 

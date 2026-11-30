@@ -1002,7 +1002,12 @@
     paintUi2Start(d);
     try { await ensureStartExamples(); }
     catch (err) { console.warn('Could not load the starter circuits', err); }
-    if (!d.hidden) fillStartGallery(d);
+    if (d.hidden) return;
+    const choice = window.Boards ? Boards.resolve(startForce) : null;
+    // The first paint counted an empty list. Recount once the registries exist,
+    // unless the person already picked a board during the load.
+    if (choice && choice.step === 'pick') paintUi2Start(d, { refocus: false });
+    else fillStartGallery(d);
   }
   function showCoach() {
     const P = window.Parts;

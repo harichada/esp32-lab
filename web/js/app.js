@@ -457,7 +457,19 @@ async function fetchRetry(u, o, n = 4) {
     return !!(window.PicoBoards && PicoBoards.enabled() && app.proj && app.proj.parts
       && app.proj.parts.some((q) => q.type === 'pico') && !app.proj.parts.some((q) => q.type === 'esp32'));
   }
+  function syncRunAs() {
+    const sel = document.getElementById('selMode');
+    if (!sel || !window.Boards || !Boards.runAsLabel || !Boards.boardKind) return;
+    const opt = [...sel.options].find((o) => o.value === 'qemu');
+    if (opt) opt.textContent = Boards.runAsLabel(Boards.boardKind(app.proj));
+    const copy = document.getElementById('ui3Mode');
+    if (!copy) return;
+    const value = sel.value;
+    copy.innerHTML = sel.innerHTML;
+    copy.value = value;
+  }
   function modeNote() {
+    syncRunAs();
     if (picoOnly()) {
       const hint = $('#executionHint');
       if (hint) hint.textContent = 'JavaScript runs in this browser with Raspberry Pi Pico pin numbers (arduino-pico). No compile step.';
@@ -2220,6 +2232,7 @@ async function fetchRetry(u, o, n = 4) {
       changed: (topo) => {
         if (window.Netlist && app.proj) { try { Netlist.syncFromWires(app.proj); } catch (e) { /* the wires stay; the next load rebuilds the netlist */ } }
         if (topo) app.sim.topoDirty = true; app.sim.dirty = true; invalidateGpio(); autosave(); if (app.schematic) app.schematic.invalidate();
+        syncRunAs();
         if (window.Bom) Bom.sync(document.getElementById('bomView'), app.proj);
       }, beforeEdit,
       netKey: (x, y) => { app.sim.netAt(x, y); return app.sim.uf.find(Math.round(x) + ',' + Math.round(y)); },
@@ -2330,10 +2343,19 @@ async function fetchRetry(u, o, n = 4) {
     // start-up: ?p=<project> > ?ex=<example, read-only> > last open project > legacy single-slot save > Blink example
     const sp = new URLSearchParams(location.search), q = sp.get('ex'), pid = sp.get('p'), saved = clStorage.local.getItem(STORE);
     if (saved && !store.list().length) { try { const o = JSON.parse(saved); if (!o.example) { o.name = o.name || 'My saved project'; store.importJson(o); } } catch (e) { /* ignore */ } clStorage.local.removeItem(STORE); }
+    function refreshWelcomeCounts() {
+      // The first paint can run before add-on examples register. Recount from
+      // the same list Studio Dark reads, once those scripts have loaded.
+      Promise.resolve().then(async () => {
+        try { await ensureExamples(); await ensureParts(); }
+        catch (e) { /* the cards keep whatever is already registered */ }
+        if (window.Boards && Boards.refreshHome) Boards.refreshHome();
+      });
+    }
     function openWelcome() {
       if (document.documentElement.dataset.ui === '2' && window.UI2 && UI2.freshStart) UI2.freshStart();
       else if (document.documentElement.dataset.ui === '3') window.__ui3NeedWelcome = true;
-      else if (window.Boards && !Boards.resolve().single) Boards.mount();
+      else if (window.Boards && !Boards.resolve().single) { Boards.mount(); refreshWelcomeCounts(); }
       else if (window.Examples) loadExample('blink');
     }
     if (pid && store.get(pid)) openProject(pid);
