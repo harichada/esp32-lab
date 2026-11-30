@@ -152,14 +152,29 @@
     return '<svg class="board-art" viewBox="0 0 168 78" aria-hidden="true"><rect x="46" y="10" width="76" height="58" rx="4" fill="#243044"/><rect x="68" y="2" width="32" height="10" rx="2" fill="#d5dbe3"/>' +
       '<g fill="#e7edf4">' + dots(54, 16, 8, 8) + dots(54, 62, 8, 8) + '</g></svg>';
   }
+  function cardExtras(id) {
+    const host = root.LearnHost;
+    if (!host || !host.forCard) return '';
+    try { return host.forCard(id) || ''; } catch (e) { return ''; }
+  }
+  function pickerBar() {
+    const host = root.LearnHost;
+    if (!host || !host.bar) return '';
+    try { return host.bar() || ''; } catch (e) { return ''; }
+  }
   function cardsHtml(cls) {
-    return available().map((id) => {
+    const cards = available().map((id) => {
       const info = INFO[id];
       const n = count(id);
-      return '<button type="button" class="' + cls + '" data-board="' + id + '">' + art(id) +
+      const button = '<button type="button" class="' + cls + '" data-board="' + id + '">' + art(id) +
         '<span class="board-copy"><strong>' + esc(info.title) + '</strong><span class="board-line">' + esc(info.line) + '</span>' +
         '<span class="board-count">' + n + ' example' + (n === 1 ? '' : 's') + '</span></span></button>';
+      const extra = cardExtras(id);
+      if (!extra) return button;
+      return '<div class="board-slot">' + button + '<div class="learn-card-links">' + extra + '</div></div>';
     }).join('');
+    const bar = pickerBar();
+    return (bar ? '<div class="learn-bar">' + bar + '</div>' : '') + cards;
   }
   function galleryHtml(board, tileClass) {
     return grouped(board).map((group) => {
@@ -195,6 +210,7 @@
         '<button type="button" data-blank="' + choice.board + '">New blank project</button>' + change +
         '</div><div class="board-groups" id="boardGallery">' + galleryHtml(choice.board, 'board-ex') + '</div>';
     }
+    if (root.LearnHost && root.LearnHost.attach) root.LearnHost.attach(body, choice);
     const first = body.querySelector('button');
     if (first && !(opts && opts.refocus === false)) first.focus();
   }

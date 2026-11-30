@@ -576,6 +576,7 @@
       gallery.innerHTML = Boards.galleryHtml(board, 'ui3-tile');
       if (all) all.innerHTML = Boards.examplesFor(board).map((item) => `<button type="button" data-ex="${esc(item.key)}"><span>${esc(item.name)}</span></button>`).join('');
     }
+    if (window.LearnHost && LearnHost.attach) LearnHost.attach(gallery, { step: 'gallery', board: board });
     gallery.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
     if (all) all.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
     if (recent && app().store && app().store.list) {

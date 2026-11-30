@@ -902,6 +902,7 @@
         <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>`;
     }
     fillStartGallery(d);
+    if (window.LearnHost && LearnHost.attach) LearnHost.attach(body, choice);
     const focus = body.querySelector('[data-go="guide"]') || body.querySelector('[data-board]') || body.querySelector('[data-go="pico-blink"]') || body.querySelector('button');
     if (focus && !(opts && opts.refocus === false)) focus.focus();
   }

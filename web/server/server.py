@@ -2890,6 +2890,9 @@ UI2_META = b'<meta name="ui2" content="1">'
 PICO_META = b'<meta name="pico" content="1">'
 PICO_OFF_META = b'<meta name="pico" content="0">'
 MISSIONS_META = b'<meta name="missions" content="1">'
+LESSONS_META = b'<meta name="lessons" content="1">'
+QUIZ_META = b'<meta name="quiz" content="1">'
+COMPARE_META = b'<meta name="compare" content="1">'
 _PICO_OFF = {'0', 'false', 'no', 'off'}
 COMPILE_HINTS_SCRIPT = b'<script src="js/compilehints.js?v=4"></script>'
 STATUS_STRIP_SCRIPT = b'<script src="js/statusstrip.js?v=7"></script>'
@@ -2920,6 +2923,18 @@ def missions_enabled(env=None):
     """True only when SIM_MISSIONS is an explicit on value. Default off."""
     env = os.environ if env is None else env
     return str(env.get('SIM_MISSIONS', '0')).strip().lower() in _COMPILE_HINTS_ON
+def lessons_enabled(env=None):
+    """True only when SIM_LESSONS is an explicit on value. Default off."""
+    env = os.environ if env is None else env
+    return str(env.get('SIM_LESSONS', '0')).strip().lower() in _COMPILE_HINTS_ON
+def quiz_enabled(env=None):
+    """True only when SIM_QUIZ is an explicit on value. Default off."""
+    env = os.environ if env is None else env
+    return str(env.get('SIM_QUIZ', '0')).strip().lower() in _COMPILE_HINTS_ON
+def compare_enabled(env=None):
+    """True only when SIM_COMPARE is an explicit on value. Default off."""
+    env = os.environ if env is None else env
+    return str(env.get('SIM_COMPARE', '0')).strip().lower() in _COMPILE_HINTS_ON
 def lab_page(env=None):
     """Lab HTML and whether it is the file unchanged.
 
@@ -2960,6 +2975,12 @@ def lab_page(env=None):
         head.append(PICO_OFF_META)
     if missions_enabled(env) and b'<meta name="missions"' not in body:
         head.append(MISSIONS_META)
+    if lessons_enabled(env) and b'<meta name="lessons"' not in body:
+        head.append(LESSONS_META)
+    if quiz_enabled(env) and b'<meta name="quiz"' not in body:
+        head.append(QUIZ_META)
+    if compare_enabled(env) and b'<meta name="compare"' not in body:
+        head.append(COMPARE_META)
     if head:
         body = body.replace(b'<head>', b'<head>\n' + b'\n'.join(head), 1)
     scripts = []
