@@ -870,9 +870,9 @@ function loop() {
       '<div id="missionsBoard" role="radiogroup" aria-label="Board"></div>' +
       '<div id="missionsList"></div>' +
       '<div id="missionsBody" hidden><p id="missionsSummary"></p><ol id="missionsSteps"></ol><p id="missionsStepText"></p>' +
-      '<div class="missions-actions"><button type="button" id="missionWire">Wire it for me</button><button type="button" id="missionRun">Run</button><button type="button" id="missionBack">All missions</button></div>' +
+      '<div class="missions-actions"><button type="button" id="missionWire">Wire it for me</button><button type="button" id="missionRun">Run</button><button type="button" id="missionCode">Edit code</button><button type="button" id="missionBack">All missions</button><button type="button" id="missionRestart">Start over</button></div>' +
       '<p id="missionResult" role="status" data-state=""></p><h3>What the code does</h3><ul id="missionExplain"></ul>' +
-      '<p class="missions-edit">The sketch is in the Code panel. You can edit it. Wire it for me does not replace your code.</p></div>';
+      '<p class="missions-edit">Edit code opens the sketch. Closing this panel keeps the step you are on and any edits you made. Wire it for me does not replace your code.</p></div>';
     document.body.appendChild(panel);
 
     const launch = document.createElement('button');
@@ -882,8 +882,8 @@ function loop() {
     launch.setAttribute('aria-haspopup', 'dialog');
     launch.setAttribute('aria-controls', 'missionsPanel');
     launch.setAttribute('aria-expanded', 'false');
-    const fold = document.getElementById('tbFold');
-    if (fold) fold.insertBefore(launch, fold.firstChild);
+    const tools = document.querySelector('.canvas-tools');
+    if (tools) tools.insertBefore(launch, tools.firstChild);
     else document.body.appendChild(launch);
 
     const floatBtn = document.createElement('button');
@@ -909,28 +909,40 @@ function loop() {
       launch.setAttribute('aria-expanded', open ? 'true' : 'false');
       floatBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
+    function hidePanel() {
+      liveCode();
+      panel.hidden = true;
+      setExpanded(false);
+    }
     function toggle() {
-      panel.hidden = !panel.hidden;
-      setExpanded(!panel.hidden);
-      if (!panel.hidden) showList();
+      if (!panel.hidden) { hidePanel(); return; }
+      panel.hidden = false;
+      setExpanded(true);
+      const id = currentMissionId();
+      if (id) reveal(id, false);
+      else showList();
     }
     launch.addEventListener('click', toggle);
     floatBtn.addEventListener('click', toggle);
-    panel.querySelector('#missionsClose').addEventListener('click', () => { panel.hidden = true; setExpanded(false); });
+    panel.querySelector('#missionsClose').addEventListener('click', hidePanel);
     panel.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      panel.hidden = true;
-      setExpanded(false);
+      hidePanel();
     });
     panel.addEventListener('click', onClick);
     if (!state.timer) state.timer = setInterval(() => { if (!panel.hidden && state.id) paintSteps(); }, 500);
     showList();
   }
 
+  function currentMissionId() {
+    const proj = root.app && root.app.proj;
+    const id = proj && proj.mission;
+    return id && byId(id) ? id : '';
+  }
+
   function showList() {
     const panel = document.getElementById('missionsPanel');
     if (!panel) return;
-    state.id = '';
     panel.querySelector('#missionsBody').hidden = true;
     panel.querySelector('#missionsList').hidden = false;
     const board = chosenBoard();
@@ -982,6 +994,52 @@ function loop() {
     if (e.target.id === 'missionBack') showList();
     if (e.target.id === 'missionWire') wireCurrent();
     if (e.target.id === 'missionRun') runCurrent();
+    if (e.target.id === 'missionCode') editCode();
+    if (e.target.id === 'missionRestart') restartCurrent();
+  }
+
+  function reveal(id, fresh) {
+    const mission = byId(id);
+    const panel = document.getElementById('missionsPanel');
+    if (!mission || !panel) return false;
+    state.id = id;
+    state.board = mission.board;
+    panel.querySelector('#missionsList').hidden = true;
+    panel.querySelector('#missionsBody').hidden = false;
+    panel.querySelector('#missionsSummary').textContent = mission.level + ' · ' + mission.summary;
+    const explain = panel.querySelector('#missionExplain');
+    explain.innerHTML = (mission.explain || []).map((row) => '<li><code>' + esc(row.line) + '</code> ' + esc(row.why) + '</li>').join('');
+    if (fresh) {
+      const result = panel.querySelector('#missionResult');
+      result.textContent = '';
+      result.setAttribute('data-state', '');
+    }
+    paintSteps();
+    return true;
+  }
+
+  function editCode() {
+    liveCode();
+    const panel = document.getElementById('missionsPanel');
+    if (panel) panel.hidden = true;
+    const launch = document.getElementById('bMissions');
+    const floatBtn = document.getElementById('bMissionsFloat');
+    if (launch) launch.setAttribute('aria-expanded', 'false');
+    if (floatBtn) floatBtn.setAttribute('aria-expanded', 'false');
+    if (document.body && document.body.classList.contains('m') && root.Mobile && root.Mobile.setSheet) root.Mobile.setSheet('code');
+    const ta = document.getElementById('code');
+    if (ta && ta.focus) setTimeout(() => ta.focus(), 0);
+  }
+
+  function restartCurrent() {
+    const id = currentMissionId();
+    if (!id) return false;
+    const ask = root.confirm;
+    if (typeof ask === 'function' && !ask('Start this mission over from step 1? Your code edits stay.')) return false;
+    liveCode();
+    const app = root.app;
+    const code = app && app.proj ? app.proj.code : '';
+    return begin(id, code);
   }
 
   function open(id) {
@@ -996,29 +1054,28 @@ function loop() {
       else if (G && G.prompt) G.prompt('');
       return false;
     }
+    const app = root.app;
+    if (app && app.proj && app.proj.mission === id) return reveal(id, false);
+    return begin(id, null);
+  }
+
+  function begin(id, keepCode) {
+    const mission = byId(id);
+    if (!mission) return false;
     ensure(mission);
     const app = root.app;
     if (!app || !app.importProject) return false;
     const proj = projectFrom(mission, 0);
+    if (keepCode != null) proj.code = keepCode;
     const opened = app.importProject(proj);
     if (!opened) return false;
+    if (app.proj) app.proj.mission = id;
     if (root.Boards && root.Boards.hideHome) root.Boards.hideHome();
     if (root.UI3 && root.UI3.setHome) root.UI3.setHome(false);
-    state.id = id;
-    state.board = mission.board;
-    const panel = document.getElementById('missionsPanel');
-    panel.querySelector('#missionsList').hidden = true;
-    panel.querySelector('#missionsBody').hidden = false;
-    panel.querySelector('#missionsSummary').textContent = mission.level + ' · ' + mission.summary;
-    const explain = panel.querySelector('#missionExplain');
-    explain.innerHTML = (mission.explain || []).map((row) => '<li><code>' + esc(row.line) + '</code> ' + esc(row.why) + '</li>').join('');
-    const result = panel.querySelector('#missionResult');
-    result.textContent = '';
-    result.setAttribute('data-state', '');
-    paintSteps();
-    const wire = panel.querySelector('#missionWire');
+    const shown = reveal(id, true);
+    const wire = document.getElementById('missionWire');
     if (wire) wire.focus();
-    return true;
+    return shown;
   }
 
   function paintSteps() {

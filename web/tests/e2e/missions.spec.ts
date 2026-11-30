@@ -80,29 +80,88 @@ test('each mission wires itself and Run passes', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('classic at 390 opens from the floating button and Run passes', async ({ page }) => {
+async function openClassic(page: Page) {
+  const launch = page.locator('#bMissions');
+  await expect(launch).toBeVisible();
+  await expect(page.locator('#bMissionsFloat')).toBeHidden();
+  const box = await launch.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box && viewport).toBeTruthy();
+  if (!box || !viewport) return launch;
+  expect(box.height).toBeGreaterThanOrEqual(viewport.width <= 820 ? 44 : 28);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+  const header = await page.locator('header#top').boundingBox();
+  if (header && header.height > 0) {
+    const overlaps = box.y < header.y + header.height - 1 && box.y + box.height > header.y + 1;
+    expect(overlaps).toBe(false);
+  }
+  await launch.click();
+  await expect(page.locator('#missionsPanel')).toBeVisible();
+  return launch;
+}
+
+async function resumeKeepsStepAndCode(page: Page) {
+  await openClassic(page);
+  await page.locator('[data-mission="esp-blink"]').click();
+  await page.locator('#missionWire').click();
+  await expect(page.locator('#missionsSteps [aria-current="step"]')).toBeVisible();
+  const step = await page.locator('#missionsSteps [aria-current="step"]').getAttribute('data-step');
+  const before = await page.evaluate(() => {
+    const app = (window as unknown as { app: { proj: { parts: unknown[]; wires: unknown[] } } }).app;
+    return { parts: app.proj.parts.length, wires: app.proj.wires.length };
+  });
+  expect(Number(step)).toBeGreaterThan(0);
+  await page.locator('#missionsClose').click();
+  await expect(page.locator('#missionsPanel')).toBeHidden();
+  const marker = '// qa-edit';
+  if ((page.viewportSize() || { width: 1440 }).width <= 820) {
+    await page.locator('#mMenu').click();
+    await page.locator('#mMore [data-d="code"]').click();
+  }
+  const code = page.locator('#code');
+  await expect(code).toBeVisible();
+  const written = (await code.inputValue()) + '\n' + marker + '\n';
+  await code.fill(written);
+  if ((page.viewportSize() || { width: 1440 }).width <= 820) await page.locator('#dock .m-x').click();
+  await page.locator('#bMissions').click();
+  await expect(page.locator('#missionsBody')).toBeVisible();
+  await expect(page.locator('#missionsList')).toBeHidden();
+  await expect(page.locator('#missionsSteps [aria-current="step"]')).toHaveAttribute('data-step', step || '');
+  await expect(page.locator('#code')).toHaveValue(written);
+  const after = await page.evaluate(() => {
+    const app = (window as unknown as { app: { proj: { parts: unknown[]; wires: unknown[]; code: string } } }).app;
+    return { parts: app.proj.parts.length, wires: app.proj.wires.length, code: app.proj.code };
+  });
+  expect(after.parts).toBe(before.parts);
+  expect(after.wires).toBe(before.wires);
+  expect(after.code).toContain(marker);
+  await page.locator('#missionBack').click();
+  await page.locator('[data-mission="esp-blink"]').click();
+  await expect(page.locator('#missionsSteps [aria-current="step"]')).toHaveAttribute('data-step', step || '');
+  await expect(page.locator('#code')).toHaveValue(written);
+}
+
+test('classic at 1440 opens Missions from the canvas toolbar and keeps the step', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?missions=1&ex=blank&resume=0');
+  await ready(page);
+  await resumeKeepsStepAndCode(page);
+  expect(errors).toEqual([]);
+});
+
+test('classic at 390 opens Missions from the canvas toolbar and keeps the step', async ({ page }) => {
   const errors = await install(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?missions=1&ex=blank&resume=0');
   await ready(page);
   await expect(page.locator('body')).toHaveClass(/\bm\b/);
-  const launch = page.locator('#bMissionsFloat');
-  await expect(launch).toBeVisible();
-  const launchBox = await launch.boundingBox();
-  expect(launchBox && launchBox.height).toBeGreaterThanOrEqual(44);
-  await launch.click();
-  await expect(page.locator('#missionsPanel')).toBeVisible();
+  await resumeKeepsStepAndCode(page);
   const box = await page.locator('#missionsPanel').boundingBox();
   expect(box && box.width).toBeLessThanOrEqual(390);
-  await page.locator('[data-mission="esp-serial"]').click();
-  for (let n = 0; n < 8; n++) {
-    const wire = page.locator('#missionWire');
-    if (await wire.isDisabled()) break;
-    await wire.click();
-  }
-  await expect(page.locator('#missionWire')).toBeDisabled();
-  await page.locator('#missionRun').click();
-  await expect(page.locator('#missionResult')).toHaveAttribute('data-state', 'pass', { timeout: 20_000 });
   expect(errors).toEqual([]);
 });
 
@@ -144,6 +203,8 @@ test('Studio Dark shows the panel at 390px and a guest cannot open the sensor', 
   await page.addScriptTag({ url: '/js/guestparts.js?v=5' });
   await page.locator('#missionsClose').click();
   await openPanel(page);
+  await expect(page.locator('#missionsBody')).toBeVisible();
+  await page.locator('#missionBack').click();
   const locked = page.locator('[data-mission="pico-ldr"]');
   await expect(locked).toHaveAttribute('data-locked', '1');
   const before = await page.evaluate(() => ((window as unknown as { app: { proj: { parts: { type: string }[] } } }).app.proj.parts).map((p) => p.type));
