@@ -1,5 +1,5 @@
 // Places a Raspberry Pi Pico, runs Pico Blink, and watches the onboard LED.
-// The static server has no SIM_PICO meta, so the flag is the query string.
+// Pico is on unless the page uses ?pico=0. The static server adds no meta tag.
 import { test, expect, type Page } from '@playwright/test';
 
 async function install(page: Page) {
@@ -19,7 +19,7 @@ async function install(page: Page) {
 test('the Pico board stays out of the page when the flag is off', async ({ page }) => {
   const errors = await install(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/?ex=blink&resume=0');
+  await page.goto('/?pico=0&ex=blink&resume=0');
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { app?: { cmd?: unknown } }).app?.cmd)).toBe(true);
   const off = await page.evaluate(() => {
     const w = window as unknown as { PicoBoards?: unknown; Examples?: { LIST?: string[][] } };

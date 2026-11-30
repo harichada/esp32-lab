@@ -123,10 +123,16 @@ async function wireGuide(page: Page, bypass: boolean, reversed = false, pinName 
   }, { bypass, reversed, pinName });
 }
 
+async function chooseEsp(page: Page) {
+  const card = page.locator('#ui2Start [data-board="esp32"]');
+  if (await card.count() && await card.isVisible()) await card.click();
+}
+
 test('guide rejects a bypassed resistor and waits for real blinking on every run', async ({ page }) => {
   await install(page);
   await page.goto('/?ui=2&resume=0');
   await ready(page);
+  await chooseEsp(page);
   await page.getByRole('button', { name: 'Start guided Blink', exact: true }).click();
   await expect(page.locator('#ui2Start')).toBeHidden();
   await wireGuide(page, true);
@@ -168,7 +174,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 640 
     await page.setViewportSize(viewport);
     await page.goto('/?ui=2&resume=0');
     await ready(page);
-    await page.getByRole('button', { name: 'Start guided Blink', exact: true }).click();
+    await chooseEsp(page);
+  await page.getByRole('button', { name: 'Start guided Blink', exact: true }).click();
     await expect(page.locator('#ui2Start')).toBeHidden();
     const id = await page.evaluate(() => (window as WorkbenchWindow).app.proj.id);
     const starter = await page.locator('#code').inputValue();
@@ -236,7 +243,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 640 
     await page.setViewportSize(viewport);
     await page.goto('/?ui=2&resume=0');
     await ready(page);
-    await page.getByRole('button', { name: 'Start guided Blink', exact: true }).click();
+    await chooseEsp(page);
+  await page.getByRole('button', { name: 'Start guided Blink', exact: true }).click();
     await expect(page.locator('#ui2CoachGPIO')).toHaveValue('2');
     await expect(page.locator('#ui2CoachGPIO option[value="34"]')).toHaveCount(0);
     await expect(page.locator('#ui2CoachGPIO option[value="36"]')).toHaveCount(0);
@@ -346,6 +354,8 @@ test('Getting started preserves pending edits and refuses replacement when savin
   await install(page);
   await page.goto('/?ui=2&resume=0');
   await ready(page);
+  await expect(page.locator('#ui2Start [data-board="esp32"]')).toBeFocused();
+  await chooseEsp(page);
   await expect(page.locator('#ui2Start .ui2-choice').first()).toHaveText('Start guided Blink');
   await expect(page.getByRole('button', { name: 'Start guided Blink', exact: true })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
@@ -364,6 +374,7 @@ test('Getting started preserves pending edits and refuses replacement when savin
   await page.locator('#ui2More').click();
   await page.getByRole('menuitem', { name: 'Getting started', exact: true }).click();
   expect(await page.evaluate(() => (window as WorkbenchWindow).app.proj.id)).toBe(id);
+  await chooseEsp(page);
   await page.getByRole('button', { name: 'Start guided Blink', exact: true }).click();
   await expect(page.locator('#ui2Start')).toBeVisible();
   expect(await page.evaluate(() => (window as WorkbenchWindow).app.proj.id)).toBe(id);
@@ -373,6 +384,7 @@ test('Getting started preserves pending edits and refuses replacement when savin
     root.app.store.save = root.savedStoreSave!;
     root.app.cmd.save();
   });
+  await chooseEsp(page);
   await page.getByRole('button', { name: 'Start guided Blink', exact: true }).click();
   await expect(page.locator('#ui2Start')).toBeHidden();
   expect(await page.evaluate(() => (window as WorkbenchWindow).app.proj.id)).not.toBe(id);
@@ -449,6 +461,7 @@ test('first-run card, Blink in 15 clicks, copy and the lock bar', async ({ page 
     (window as unknown as { __clicks?: number }).__clicks = 0;
     document.addEventListener('click', () => { (window as unknown as { __clicks: number }).__clicks++; }, true);
   });
+  await chooseEsp(page);
   await page.getByRole('button', { name: 'Start guided Blink' }).click();
   await expect.poll(() => page.evaluate(() => {
     const parts = (window as unknown as { app: { proj?: { parts?: { type: string }[] } } }).app.proj?.parts || [];
@@ -534,6 +547,8 @@ test('desktop light and the running canvas', async ({ page }) => {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await shot(page, 'ui2-after-desk-dark.png');
   await page.locator('#ui2Examples').click();
+  const espCard = page.locator('#ui2Ex [data-board="esp32"]');
+  if (await espCard.count() && await espCard.isVisible()) await espCard.click();
   await expect(page.locator('#ui2ExGrid button').first()).toBeVisible();
   await expect(page.locator('#ui2Ex .ui2-ex-title').first()).toBeVisible();
   await shot(page, 'ui2-after-examples.png');
@@ -563,7 +578,8 @@ test.describe('phone', () => {
     await install(page);
     await page.goto('/?ui=2&resume=0');
     await ready(page);
-    await page.getByRole('button', { name: 'Start guided Blink', exact: true }).tap();
+    await chooseEsp(page);
+  await page.getByRole('button', { name: 'Start guided Blink', exact: true }).tap();
     await expect(page.locator('#ui2Start')).toBeHidden();
     await expect(page.locator('#ui2CoachNow')).toContainText('Step 1 of 5');
     const id = await page.evaluate(() => (window as WorkbenchWindow).app.proj.id);

@@ -373,6 +373,16 @@ html[data-ui="2"] .ui2-ex-notes{
 html[data-ui="2"] .ui2-ex-chips{display:flex;flex-wrap:wrap;gap:4px}
 html[data-ui="2"] .ui2-ex-chips span{font-size:12px;line-height:1.3;padding:2px 7px;border-radius:99px;background:var(--l3);color:var(--txt2);white-space:nowrap}
 @media (max-width:720px){html[data-ui="2"] .ui2-ex{grid-template-columns:minmax(0,1fr)}}
+html[data-ui="2"] .ui2-choice.board-choice{height:auto;min-height:44px;align-items:flex-start;white-space:normal;overflow-wrap:anywhere}
+html[data-ui="2"] .board-pick{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+html[data-ui="2"] .board-art{width:96px;max-width:40%;height:auto;flex:none}
+html[data-ui="2"] .board-copy{display:flex;flex-direction:column;gap:4px;min-width:0;text-align:left}
+html[data-ui="2"] .board-line{color:var(--txt2);font-size:13px;line-height:1.35;white-space:normal}
+html[data-ui="2"] .board-count{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#67e8f9}
+html[data-ui="2"][data-theme="light"] .board-count{color:#0e7490}
+html[data-ui="2"] .board-level{grid-column:1 / -1;margin:12px 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
+html[data-ui="2"] #ui2Start [data-change],html[data-ui="2"] #ui2Ex [data-change-ex]{min-height:44px}
+html[data-ui="2"] #ui2Start button:focus-visible,html[data-ui="2"] #ui2Ex button:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
 html[data-ui="2"] #cmdk .cmdk-box{border-radius:14px;border:1px solid var(--line2);box-shadow:var(--sh2);background:var(--l1)}
 html[data-ui="2"] #cmdkIn{font-size:15px}
 

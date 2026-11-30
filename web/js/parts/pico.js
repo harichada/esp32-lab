@@ -1,8 +1,8 @@
-/* Raspberry Pi Pico / Pico W, behind a flag that defaults off.
+/* Raspberry Pi Pico / Pico W. The flag defaults on.
  *
- * The page loads this file when the flag is on (?pico=1 or SIM_PICO=1), and
- * also when a saved project or example already contains a Pico. An ESP32-only
- * visit does not load it. Until it loads, nothing here is registered.
+ * No query and no meta means the board is on, and the page loads this file.
+ * ?pico=0 or <meta name="pico" content="0"> (SIM_PICO=0) is the kill switch:
+ * the script stays out, and a saved Pico project still loads it for that visit.
  *
  * Pin numbers follow the arduino-pico core. The sketch is the existing
  * JavaScript runtime (pinMode, digitalWrite, digitalRead, analogRead, delay,
@@ -53,9 +53,15 @@
     if (truthy(param)) return true;
     if (falsy(param)) return false;
     const d = doc || (typeof document !== 'undefined' ? document : null);
-    if (!d || !d.querySelector) return false;
-    const meta = d.querySelector('meta[name="pico"]');
-    return !!(meta && truthy(meta.getAttribute('content')));
+    if (d && d.querySelector) {
+      const meta = d.querySelector('meta[name="pico"]');
+      if (meta) {
+        const content = meta.getAttribute('content');
+        if (falsy(content)) return false;
+        if (truthy(content)) return true;
+      }
+    }
+    return true;
   }
 
   function gpioOf(name) { const m = /^GP(\d+)$/.exec(name || ''); return m ? +m[1] : -1; }
@@ -367,11 +373,12 @@ function loop() {
     if (!E || !E.EX || !E.LIST || !root.Parts || !root.Parts.T.pico) return false;
     for (const [key, name, group] of ROWS) {
       if (!E.EX[key]) E.EX[key] = FACTORIES[key];
-      if (!E.LIST.some((row) => row[0] === key)) {
-        const at = E.LIST.findIndex((row) => row[0] === 'blank');
-        const row = [key, name, group];
+      let row = E.LIST.find((item) => item[0] === key);
+      if (!row) {
+        row = [key, name, group, 'pico'];
+        const at = E.LIST.findIndex((item) => item[0] === 'blank');
         if (at >= 0) E.LIST.splice(at, 0, row); else E.LIST.push(row);
-      }
+      } else if (!row[3]) row[3] = 'pico';
     }
     return true;
   }
@@ -397,5 +404,5 @@ function loop() {
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PicoBoards = api;
-  if (enabled()) install();
+  if (typeof document !== 'undefined' && enabled()) install();
 })(typeof window !== 'undefined' ? window : globalThis);

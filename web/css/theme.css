@@ -509,3 +509,32 @@ body:not(.m) #tab-code.hint-on .codewrap{min-height:340px}
 html[data-theme=light] .compile-hint{background:#eceef1;color:#15181c;border-color:#3d4550}
 html[data-theme=light] .compile-hint button{background:#fff;color:#15181c;border-color:#3d4550}
 html[data-theme=light] .compile-hint-raw{background:#fff;color:#15181c}
+
+/* Board picker on the classic start page. */
+#boardHome{position:absolute;z-index:8;inset:0;overflow:auto;box-sizing:border-box;padding:16px;background:var(--bg);color:var(--txt)}
+#boardHome[hidden]{display:none!important}
+#boardHome .board-wrap{width:min(880px,100%);margin:0 auto;box-sizing:border-box}
+#boardHome h2{margin:0 0 6px;font-size:22px}
+#boardHome .board-line{margin:0 0 12px;color:var(--txt2);font-size:14px;line-height:1.4}
+.board-pick,.board-actions,.board-grid{display:grid;gap:12px;min-width:0}
+.board-pick{grid-template-columns:repeat(2,minmax(0,1fr))}
+.board-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin:0 0 16px}
+.board-choice,.board-ex,#boardHome [data-change],#boardHome [data-blank]{
+  box-sizing:border-box;width:100%;height:auto;min-height:44px;min-width:44px;text-align:left;white-space:normal;overflow-wrap:anywhere;
+  border:1px solid var(--line2);border-radius:14px;background:var(--l2);color:var(--txt);padding:12px
+}
+.board-choice{display:flex;gap:12px;align-items:flex-start}
+.board-primary,.board-ex{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+body.m #boardHome{z-index:16;padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+.board-art{width:120px;max-width:42%;height:auto;flex:none}
+.board-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.board-copy strong{font-size:16px}
+.board-count{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#67e8f9}
+html[data-theme=light] .board-count{color:#0e7490}
+.board-level{margin:16px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
+.board-actions{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:8px}
+#boardHome button:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+@media (max-width:720px){
+  .board-pick,.board-grid,.board-actions{grid-template-columns:minmax(0,1fr)}
+  #boardHome{padding:12px}
+}

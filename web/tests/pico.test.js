@@ -14,20 +14,25 @@ function picoPart(props) {
   return { id: 'pico', type: 'pico', x: 0, y: 0, rot: 0, props: Object.assign({ power: 'usb', variant: 'pico' }, props || {}) };
 }
 
-test('the flag is off until something turns it on', () => {
-  assert.equal(Pico.enabled(), false);
+test('the flag is on unless a kill switch turns it off', () => {
+  assert.equal(Pico.enabled(), true);
   assert.equal(Parts.T.pico, undefined);
   assert.equal(Examples.BLANK_KINDS.includes('pico'), false);
   assert.deepEqual(Examples.BLANK_KINDS, ['basic', 'esp32']);
   assert.ok(!Examples.LIST.some((row) => String(row[0]).startsWith('pico-')));
-  assert.throws(() => Examples.newBlank('pico'), /unknown blank kind/);
+  assert.equal(Examples.newBlank('pico').board, 'pico');
   const metaOn = { querySelector: () => ({ getAttribute: () => '1' }) };
+  const metaOff = { querySelector: () => ({ getAttribute: () => '0' }) };
   assert.equal(Pico.enabled(metaOn, '?pico=0'), false);
   assert.equal(Pico.enabled(metaOn, '?pico=off'), false);
+  assert.equal(Pico.enabled(metaOff, ''), false);
+  assert.equal(Pico.enabled(metaOff, '?pico=false'), false);
+  assert.equal(Pico.enabled(metaOff, '?pico=no'), false);
   assert.equal(Pico.enabled(null, '?pico=1'), true);
   assert.equal(Pico.enabled(null, '?pico=yes'), true);
   assert.equal(Pico.enabled(metaOn, ''), true);
-  assert.equal(Pico.enabled({ querySelector: () => null }, ''), false);
+  assert.equal(Pico.enabled(metaOff, '?pico=1'), true);
+  assert.equal(Pico.enabled({ querySelector: () => null }, ''), true);
 });
 
 test('installing the board does not change an ESP32 blank', () => {

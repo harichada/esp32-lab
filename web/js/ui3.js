@@ -14,6 +14,7 @@
   const STARTER = ['esp32', 'breadboard', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer'];
   const requestedView = new URLSearchParams(location.search).get('view');
   let chip = 'All', prefer2d = false, forceSch = false, sawProject = false, tourOn = false, tourIndex = 0, tourLine = -1, tourNeedle = '';
+  let boardForcePick = false;
   let menu = null, spark = [];
 
   function on() { return document.documentElement.getAttribute('data-ui') === '3'; }
@@ -458,11 +459,20 @@
     home.tabIndex = 0;
     home.hidden = true;
     home.setAttribute('aria-label', 'Welcome');
-    home.innerHTML = `<button type="button" id="ui3Classic">Classic UI</button><div class="ui3-bento">
-      <article class="ui3-card"><h2>Blink tour</h2>
+    home.innerHTML = `<button type="button" id="ui3Classic">Classic UI</button>
+      <div id="ui3Pick" class="ui3-pick" hidden></div>
+      <div class="ui3-bento" id="ui3Desk">
+      <div id="ui3BoardBar" class="ui3-board-bar" hidden>
+        <button type="button" id="ui3Change">Change board</button>
+        <button type="button" id="ui3Blank">New blank project</button>
+      </div>
+      <article class="ui3-card" id="ui3TourCard"><h2>Blink tour</h2>
         <p class="ui3-lede">Walk the Blink sketch on a real ESP32 DevKit. The tidy schematic stays available beside the breadboard.</p>
         <ol class="ui3-steps"><li>See the GPIO 2 wire to the LED.</li><li>Read pinMode, digitalWrite HIGH, digitalWrite LOW, and delay in the editor.</li><li>Change delay(1000) to delay(100), then run.</li></ol>
         <button type="button" id="ui3StartTour">Start the Blink tour</button></article>
+      <article class="ui3-card" id="ui3PicoCard" hidden><h2>Pico Blink</h2>
+        <p class="ui3-lede">Start on a Raspberry Pi Pico. The sketch blinks the onboard LED on GP25 and runs in the browser.</p>
+        <button type="button" id="ui3StartPico">Open Pico Blink</button></article>
       <article class="ui3-card"><h2>Recent projects</h2><div id="ui3Recent" class="ui3-recent"></div>
         <p><button type="button" id="ui3Back" hidden>Back to circuit</button></p>
         <p class="ui3-lede">Learn &amp; help</p>
@@ -474,6 +484,20 @@
     document.getElementById('main').appendChild(home);
     $('#ui3Classic').onclick = () => { const sw = document.getElementById('uiSwitch'); if (sw) sw.click(); };
     $('#ui3StartTour').onclick = () => startTour();
+    $('#ui3StartPico').onclick = () => openTemplate('pico-blink');
+    $('#ui3Change').onclick = () => { boardForcePick = true; paintWelcome(); };
+    $('#ui3Blank').onclick = () => {
+      const kind = welcomeBoard();
+      forceSch = true;
+      if (window.Examples && app().importProject(Examples.newBlank(kind))) setHome(false);
+    };
+    $('#ui3Pick').onclick = (e) => {
+      const b = e.target.closest('[data-board]');
+      if (!b || !window.Boards) return;
+      boardForcePick = false;
+      Boards.remember(b.dataset.board);
+      paintWelcome();
+    };
     $('#ui3Back').onclick = () => setHome(false);
     $('#ui3HomeKeys').onclick = () => click('bKeys');
     const tour = document.createElement('aside');
@@ -500,20 +524,50 @@
     if (back) back.hidden = !(open && app().proj);
     if (open) paintWelcome();
   }
+  function welcomeBoard() {
+    if (!window.Boards) return 'esp32';
+    return Boards.resolve(boardForcePick).board || 'esp32';
+  }
   function paintWelcome() {
     const gallery = document.getElementById('ui3Gallery');
     const all = document.getElementById('ui3AllList');
     const recent = document.getElementById('ui3Recent');
+    const pick = document.getElementById('ui3Pick');
+    const desk = document.getElementById('ui3Desk');
     if (!gallery || !window.Examples) return;
+    const choice = window.Boards ? Boards.resolve(boardForcePick) : { step: 'gallery', board: 'esp32', single: true };
+    const picking = !choice.single && choice.step === 'pick';
+    if (pick) {
+      pick.hidden = !picking;
+      if (picking) pick.innerHTML = '<h2>Pick a board</h2><p class="ui3-lede">Then you only see that board’s examples.</p><div class="ui3-pick-grid">' + Boards.cardsHtml('ui3-tile board-choice') + '</div>';
+    }
+    if (desk) desk.hidden = picking;
+    if (picking) {
+      const first = pick && pick.querySelector('button');
+      if (first) first.focus();
+      return;
+    }
+    const board = choice.board || 'esp32';
+    const tourCard = document.getElementById('ui3TourCard');
+    const picoCard = document.getElementById('ui3PicoCard');
+    const bar = document.getElementById('ui3BoardBar');
+    const more = document.getElementById('ui3AllEx');
+    if (tourCard) tourCard.hidden = !choice.single && board !== 'esp32';
+    if (picoCard) picoCard.hidden = choice.single || board !== 'pico';
+    if (bar) bar.hidden = !!choice.single;
+    if (more) more.hidden = !choice.single;
     const list = Examples.LIST || [];
     const byKey = Object.fromEntries(list.map((row) => [row[0], row[1]]));
-    gallery.innerHTML = FEATURED.filter(([k]) => byKey[k] || k === 'blank').map(([k, name, level]) =>
-      `<button type="button" class="ui3-tile" data-ex="${esc(k)}"><span class="ui3-level">${esc(level)}</span><strong>${esc(byKey[k] || name)}</strong></button>`).join('');
-    gallery.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
-    if (all) {
-      all.innerHTML = list.map(([k, name]) => `<button type="button" data-ex="${esc(k)}"><span>${esc(name)}</span></button>`).join('');
-      all.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
+    if (choice.single || !window.Boards) {
+      gallery.innerHTML = FEATURED.filter(([k]) => byKey[k] || k === 'blank').map(([k, name, level]) =>
+        `<button type="button" class="ui3-tile" data-ex="${esc(k)}"><span class="ui3-level">${esc(level)}</span><strong>${esc(byKey[k] || name)}</strong></button>`).join('');
+      if (all) all.innerHTML = list.map(([k, name]) => `<button type="button" data-ex="${esc(k)}"><span>${esc(name)}</span></button>`).join('');
+    } else {
+      gallery.innerHTML = Boards.galleryHtml(board, 'ui3-tile');
+      if (all) all.innerHTML = Boards.examplesFor(board).map((item) => `<button type="button" data-ex="${esc(item.key)}"><span>${esc(item.name)}</span></button>`).join('');
     }
+    gallery.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
+    if (all) all.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
     if (recent && app().store && app().store.list) {
       const rows = app().store.list().slice(0, 6);
       recent.innerHTML = rows.length ? rows.map((p) => `<button type="button" data-proj="${esc(p.id)}">${esc(p.name || 'Untitled')}</button>`).join('') : '<p class="ui3-lede">No saved projects yet.</p>';
@@ -526,7 +580,8 @@
   async function openTemplate(key) {
     if (key === 'blank') {
       forceSch = true;
-      if (window.Examples && app().importProject(Examples.newBlank('esp32'))) setHome(false);
+      const kind = welcomeBoard() === 'pico' ? 'pico' : 'esp32';
+      if (window.Examples && app().importProject(Examples.newBlank(kind))) setHome(false);
       return;
     }
     if (app().ensureExamples) { try { await app().ensureExamples(); } catch (e) { /* examples.js is already on the page */ } }

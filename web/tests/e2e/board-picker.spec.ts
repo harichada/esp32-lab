@@ -1,0 +1,132 @@
+// First screen: pick a board, then only that board's examples.
+import { test, expect, type Page } from '@playwright/test';
+
+async function install(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
+  });
+  await page.route('**/api/**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '{"ok":true}',
+  }));
+  await page.routeWebSocket(/\/api\//, (ws) => { ws.onMessage(() => {}); });
+  return errors;
+}
+
+async function ready(page: Page) {
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { app?: { cmd?: unknown } }).app?.cmd)).toBe(true);
+}
+
+async function noOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+}
+
+test('classic welcome: pick each board and see only its examples', async ({ page }) => {
+  const errors = await install(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+    await page.goto('/?resume=0');
+    await ready(page);
+    const home = page.locator('#boardHome');
+    await expect(home.locator('[data-board="esp32"]')).toBeVisible();
+    await expect(home.locator('[data-board="pico"]')).toBeVisible();
+    const card = await home.locator('[data-board="esp32"]').boundingBox();
+    expect(card!.height).toBeGreaterThanOrEqual(44);
+    await noOverflow(page);
+    await home.locator('[data-board="esp32"]').click();
+    await expect(home.locator('#boardGallery [data-ex="blink"]')).toBeVisible();
+    await expect(home.locator('[data-ex="pico-blink"]')).toHaveCount(0);
+    await home.locator('[data-change]').click();
+    await home.locator('[data-board="pico"]').click();
+    await expect(home.locator('#boardGallery [data-ex="pico-blink"]')).toBeVisible();
+    await expect(home.locator('#boardGallery [data-ex="pico-button"]')).toBeVisible();
+    await expect(home.locator('#boardGallery [data-ex="pico-pot"]')).toBeVisible();
+    await expect(home.locator('[data-ex="blink"]')).toHaveCount(0);
+    await noOverflow(page);
+    await page.evaluate(() => localStorage.removeItem('esp32lab.board'));
+  }
+  expect(errors).toEqual([]);
+});
+
+test('Studio Dark welcome: pick each board, including at 390', async ({ page }) => {
+  const errors = await install(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+    await page.goto('/?ui=3&resume=0');
+    await ready(page);
+    const home = page.locator('#ui3home');
+    await expect(home).toBeVisible();
+    if (width === 390) {
+      const classic = home.locator('#ui3Classic');
+      await expect(classic).toBeVisible();
+      expect((await classic.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.getElementById('ui3home')!.firstElementChild!.id)).toBe('ui3Classic');
+    }
+    await expect(home.locator('#ui3Pick [data-board="esp32"]')).toBeVisible();
+    await expect(home.locator('#ui3Pick [data-board="pico"]')).toBeVisible();
+    await noOverflow(page);
+    await home.locator('#ui3Pick [data-board="esp32"]').click();
+    await expect(home.locator('#ui3StartTour')).toBeVisible();
+    await expect(home.locator('#ui3Gallery [data-ex="blink"]')).toBeVisible();
+    await expect(home.locator('#ui3Gallery [data-ex="pico-blink"]')).toHaveCount(0);
+    await home.locator('#ui3Change').click();
+    await home.locator('#ui3Pick [data-board="pico"]').click();
+    await expect(home.locator('#ui3StartPico')).toBeVisible();
+    await expect(home.locator('#ui3StartTour')).toBeHidden();
+    await expect(home.locator('#ui3Gallery [data-ex="pico-blink"]')).toBeVisible();
+    await expect(home.locator('#ui3Gallery [data-ex="pico-button"]')).toBeVisible();
+    await expect(home.locator('#ui3Gallery [data-ex="pico-pot"]')).toBeVisible();
+    await expect(home.locator('#ui3Gallery [data-ex="blink"]')).toHaveCount(0);
+    await noOverflow(page);
+    await page.evaluate(() => localStorage.removeItem('esp32lab.board'));
+  }
+  expect(errors).toEqual([]);
+});
+
+test('?board=pico opens the Pico examples and the choice is remembered', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?board=pico&resume=0');
+  await ready(page);
+  await expect(page.locator('#boardHome [data-board="pico"]')).toHaveCount(0);
+  await expect(page.locator('#boardGallery [data-ex="pico-blink"]')).toBeVisible();
+  await expect(page.locator('#boardGallery [data-ex="blink"]')).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem('esp32lab.board', 'esp32'));
+  await page.goto('/?resume=0');
+  await ready(page);
+  await expect(page.locator('#boardGallery [data-ex="blink"]')).toBeVisible();
+  await expect(page.locator('#boardGallery [data-ex="pico-blink"]')).toHaveCount(0);
+  await page.locator('#boardHome [data-change]').click();
+  await page.locator('#boardHome [data-board="pico"]').click();
+  await page.goto('/?resume=0');
+  await ready(page);
+  await expect(page.locator('#boardGallery [data-ex="pico-blink"]')).toBeVisible();
+  await expect(page.locator('#boardHome [data-board="esp32"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the Pico kill switch hides the Pico card and keeps the ESP32 start', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?pico=0&resume=0');
+  await ready(page);
+  await expect(page.locator('#boardHome')).toHaveCount(0);
+  await expect(page.locator('[data-board="pico"]')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => {
+    const app = (window as unknown as { app?: { proj?: { example?: string } } }).app;
+    return app && app.proj ? app.proj.example : '';
+  })).toBe('blink');
+  await expect(page.locator('.pitem[data-type="pico"]')).toHaveCount(0);
+  const loaded = await page.evaluate(() => (window as unknown as { PicoBoards?: unknown }).PicoBoards == null);
+  expect(loaded).toBe(true);
+  await page.goto('/?pico=0&ui=3&resume=0');
+  await ready(page);
+  await expect(page.locator('#ui3StartTour')).toBeVisible();
+  await expect(page.locator('#ui3Pick')).toBeHidden();
+  await expect(page.locator('[data-board="pico"]')).toHaveCount(0);
+  await expect(page.locator('#ui3Gallery')).toContainText('Blink');
+  await noOverflow(page);
+  expect(errors).toEqual([]);
+});

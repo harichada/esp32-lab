@@ -1762,6 +1762,9 @@ void loop() {
   };
   // ---- END fun projects ----
   const LIST = [['blink', 'Blink'], ['button', 'Button + LED'], ['pot', 'Potentiometer → LED PWM'], ['potjs', 'Pot → PWM (JS sketch)'], ['fade', 'LED fade (LEDC)'], ['i2c', 'I2C OLED + BME280 + MPU6050'], ['spi', 'SPI TFT + MCP3008 + SD (FAT16 image)'], ['rc', 'RC charging (scope)'], ['transistor', 'Transistor switch'], ['remote', 'Wi-Fi/IR TV Remote'], ['traffic', '★ Traffic light + pedestrian button'], ['reaction', '🎮 Reaction-time game (OLED)'], ['simon', '🎮 Simon memory game'], ['weather', '★ OLED weather station (BME280)'], ['dice', '🎮 Electronic dice (OLED + shake)'], ['stopwatch', '★ OLED stopwatch with laps'], ['vumeter', '★ LED bar-graph VU meter'], ['morse', '★ Morse code transceiver'], ['snake', '🎮 Snake game (OLED)'], ['pong', '🎮 Pong vs the ESP32 (OLED + pot)'], ['level', '★ Bubble spirit level (MPU6050)'], ['servo', '★ Servo knob + radar sweep'], ['neoring', '★ NeoPixel ring light show'], ['lcdclock', '★ 16×2 LCD clock + menu'], ['thermostat', '★ DHT22 thermostat (LCD)'], ['keylock', '★ Keypad door lock (4×4 keypad + LCD + servo)'], ['blank', 'Blank']];
+  // Board lives on the row (index 3). These sketches are the ESP32 DevKit.
+  // Pico rows set "pico" when that board is installed. Boards.tagAll fills any row that is still blank.
+  for (let i = 0; i < LIST.length; i++) if (!LIST[i][3]) LIST[i][3] = 'esp32';
   const api = { EX, LIST, BLINK, BUTTON, EMPTY_INO, BLANK_KINDS: Object.keys(BLANK_KINDS), newBlank };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Examples = api;

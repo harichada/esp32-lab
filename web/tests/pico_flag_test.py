@@ -1,4 +1,4 @@
-"""SIM_PICO defaults off. 1, true, yes, or on adds one meta tag. Anything else leaves index.html unchanged."""
+"""SIM_PICO defaults on and leaves index.html unchanged. 0, false, no, or off injects one off meta tag."""
 import os
 import sys
 import unittest
@@ -12,35 +12,39 @@ import server
 
 WEB = Path(__file__).resolve().parents[1]
 PAGE = (WEB / 'index.html').read_bytes()
-META = b'<meta name="pico" content="1">'
+OFF = b'<meta name="pico" content="0">'
 
 
 class PicoFlagTests(unittest.TestCase):
     def tearDown(self):
         os.environ.pop('SIM_PICO', None)
 
-    def test_default_is_the_file(self):
-        self.assertFalse(server.pico_enabled())
+    def test_default_is_on_and_the_file_is_unchanged(self):
+        self.assertTrue(server.pico_enabled())
+        self.assertTrue(server.pico_enabled({}))
         body, plain = server.lab_page()
         self.assertTrue(plain)
         self.assertEqual(body, PAGE)
-        self.assertNotIn(META, body)
+        self.assertNotIn(b'<meta name="pico"', body)
 
-    def test_off_values_leave_the_file(self):
-        for value in ('', '0', 'false', 'no', 'off', '2'):
+    def test_kill_switch_injects_one_off_tag(self):
+        for value in ('0', 'false', 'no', 'off', 'FALSE'):
             os.environ['SIM_PICO'] = value
+            self.assertFalse(server.pico_enabled(), value)
+            body, plain = server.lab_page()
+            self.assertFalse(plain, value)
+            self.assertEqual(body.count(OFF), 1, value)
+            self.assertIn(b'<head>\n' + OFF, body)
+            self.assertNotIn(b'name="pico" content="1"', body)
+
+    def test_on_values_leave_the_file(self):
+        for value in ('', '1', 'true', 'TRUE', 'yes', 'on', '2'):
+            os.environ['SIM_PICO'] = value
+            self.assertTrue(server.pico_enabled(), value)
             body, plain = server.lab_page()
             self.assertTrue(plain, value)
             self.assertEqual(body, PAGE)
-            self.assertNotIn(META, body)
-
-    def test_on_values_inject_one_meta(self):
-        for value in ('1', 'true', 'TRUE', 'yes', 'on'):
-            os.environ['SIM_PICO'] = value
-            body, plain = server.lab_page()
-            self.assertFalse(plain, value)
-            self.assertEqual(body.count(META), 1)
-            self.assertIn(b'<head>\n' + META, body)
+            self.assertNotIn(b'<meta name="pico"', body)
 
 
 if __name__ == '__main__':

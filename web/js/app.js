@@ -233,7 +233,7 @@ async function fetchRetry(u, o, n = 4) {
       return Promise.resolve(true);
     }
     if (!picoModule) {
-      picoModule = loadScriptOnce('js/parts/pico.js?v=2').then(() => {
+      picoModule = loadScriptOnce('js/parts/pico.js?v=3').then(() => {
         if (!window.PicoBoards) throw new Error('pico.js did not register');
         const prev = PicoBoards._force;
         PicoBoards._force = true;
@@ -2318,6 +2318,7 @@ async function fetchRetry(u, o, n = 4) {
     else if (store.current() && store.get(store.current())) openProject(store.current());
     else if (document.documentElement.dataset.ui === '2' && window.UI2 && UI2.freshStart) UI2.freshStart();
     else if (document.documentElement.dataset.ui === '3') window.__ui3NeedWelcome = true;
+    else if (window.Boards && !Boards.resolve().single) Boards.mount();
     else if (window.Examples) loadExample('blink');
     try {
       const viewQ = sp.get('view');
@@ -2560,7 +2561,7 @@ async function fetchRetry(u, o, n = 4) {
     if (!examplesReady) {
       examplesReady = (async () => {
         if (!(window.Examples && Examples.LIST)) {
-          const list = (window.__ui2Late && window.__ui2Late.examples) || ['js/examples.js?v=47', 'js/basic.js?v=41'];
+          const list = (window.__ui2Late && window.__ui2Late.examples) || ['js/examples.js?v=48', 'js/basic.js?v=41'];
           for (const src of list) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
           if (window.__ui2Late) window.__ui2Late.examples = null;
         }

@@ -421,3 +421,20 @@ html[data-ui="3"] button:focus-visible,html[data-ui="3"] a:focus-visible,html[da
   html[data-ui="3"] .ui3-chip,html[data-ui="3"] #ui3Account,html[data-ui="3"] #ui3Help{display:none}
   html[data-ui="3"] #ui3Name{max-width:34vw}
 }
+html[data-ui="3"] #ui3Pick{max-width:1080px;margin:0 auto;min-width:0}
+html[data-ui="3"] #ui3Pick[hidden],html[data-ui="3"] #ui3Desk[hidden],html[data-ui="3"] #ui3PicoCard[hidden],html[data-ui="3"] #ui3TourCard[hidden],html[data-ui="3"] #ui3BoardBar[hidden]{display:none!important}
+html[data-ui="3"] .ui3-pick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+html[data-ui="3"] .board-choice{min-height:44px;width:100%;box-sizing:border-box;align-items:flex-start;gap:12px}
+html[data-ui="3"] .board-art{width:120px;max-width:46%;height:auto;flex:none}
+html[data-ui="3"] .board-copy{display:flex;flex-direction:column;gap:4px;min-width:0;text-align:left}
+html[data-ui="3"] .board-line{color:var(--txt2);font-size:14px;line-height:1.4;white-space:normal}
+html[data-ui="3"] .board-count{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#67e8f9}
+html[data-ui="3"][data-theme="light"] .board-count{color:#0e7490}
+html[data-ui="3"] #ui3Gallery .board-level,html[data-ui="3"] #ui3Gallery .board-grid{grid-column:1 / -1}
+html[data-ui="3"] #ui3Gallery .board-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+html[data-ui="3"] .ui3-board-bar{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px}
+html[data-ui="3"] .ui3-board-bar button,html[data-ui="3"] #ui3StartPico,html[data-ui="3"] #ui3StartTour{min-height:44px}
+html[data-ui="3"] #ui3home h2,html[data-ui="3"] #ui3home p,html[data-ui="3"] #ui3home button{max-width:100%}
+@media (max-width:1080px){
+  html[data-ui="3"] .ui3-pick-grid,html[data-ui="3"] #ui3Gallery .board-grid{grid-template-columns:minmax(0,1fr)}
+}

@@ -10,7 +10,7 @@
 <title>ESP32 Circuit Lab — real-firmware ESP32 + electronics simulator</title>
 <style>html,body{background:#08090b}html[data-theme=light],html[data-theme=light] body{background:#eef0f3}</style>
 <link rel="stylesheet" href="css/app.css?v=41">
-<link rel="stylesheet" href="css/theme.css?v=76">
+<link rel="stylesheet" href="css/theme.css?v=77">
 <link rel="stylesheet" href="css/mobile.css?v=77">
 <link rel="stylesheet" href="css/uitoggle.css?v=2">
 <script src="js/storage.js?v=1"></script>
@@ -20,7 +20,7 @@
 /* Workbench flag. Default off. UI2=1 injects meta name=ui2. ?ui=2 forces the workbench on.
    ?ui=3 forces Studio Dark. A saved esp32lab.ui of "3" opens Studio Dark on later visits.
    ?ui=0, ?ui=1, or ?ui=off forces the current interface for this load. ?ui=2 still wins over a saved Studio Dark choice. */
-(function(){try{var q=new URLSearchParams(location.search).get('ui');var forceOff=q==='0'||q==='1'||q==='off';var stored='';try{stored=clStorage.local.getItem('esp32lab.ui')||'';}catch(e){}var ui3=q==='3'||(!forceOff&&q!=='2'&&stored==='3');if(ui3){document.documentElement.setAttribute('data-ui','3');window.__UI3=true;document.write('<link rel="preload" href="fonts/Inter-var.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="css/ui3.css?v=9">');return;}var meta=document.querySelector('meta[name="ui2"]');var raw=meta?String(meta.getAttribute('content')||'').trim().toLowerCase():'';var server=raw==='1'||raw==='true'||raw==='yes'||raw==='on';var on=q==='2'?true:forceOff?false:server;if(!on)return;document.documentElement.setAttribute('data-ui','2');window.__UI2=true;document.write('<link rel="preload" href="fonts/Inter-var.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="css/ui2.css?v=15">');}catch(e){}})();
+(function(){try{var q=new URLSearchParams(location.search).get('ui');var forceOff=q==='0'||q==='1'||q==='off';var stored='';try{stored=clStorage.local.getItem('esp32lab.ui')||'';}catch(e){}var ui3=q==='3'||(!forceOff&&q!=='2'&&stored==='3');if(ui3){document.documentElement.setAttribute('data-ui','3');window.__UI3=true;document.write('<link rel="preload" href="fonts/Inter-var.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="css/ui3.css?v=10">');return;}var meta=document.querySelector('meta[name="ui2"]');var raw=meta?String(meta.getAttribute('content')||'').trim().toLowerCase():'';var server=raw==='1'||raw==='true'||raw==='yes'||raw==='on';var on=q==='2'?true:forceOff?false:server;if(!on)return;document.documentElement.setAttribute('data-ui','2');window.__UI2=true;document.write('<link rel="preload" href="fonts/Inter-var.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="css/ui2.css?v=16">');}catch(e){}})();
 </script>
 </head>
 <body>
@@ -199,33 +199,32 @@
 /* Examples, basic circuits, and add-on parts. The live page writes them during parse.
    Workbench (?ui=2, no ?ex= or ?p=) keeps the URLs and loads them on first use. */
 (function () {
-  var examples = ['js/examples.js?v=47', 'js/basic.js?v=41'];
+  var examples = ['js/examples.js?v=48', 'js/basic.js?v=41'];
   var parts = ['js/parts/registry.js?v=40', 'js/parts/sensors.js?v=40', 'js/parts/displays.js?v=40', 'js/parts/examples-sensors-displays.js?v=40', 'js/parts/ics.js?v=40', 'js/parts/passives.js?v=41', 'js/parts/examples-ics.js?v=40', 'js/parts/hwkit.js?v=40', 'js/parts/actuators.js?v=40', 'js/parts/power.js?v=40', 'js/parts/semis.js?v=40', 'js/parts/examples-actuators.js?v=40'];
   var q = '';
   try { q = location.search || ''; } catch (e) {}
   var wantExample = /[?&]ex=/.test(q) || /[?&]p=/.test(q);
-  var picoOn = false;
+  var picoOn = true;
   try {
     var pq = new URLSearchParams(q).get('pico');
     pq = pq ? String(pq).trim().toLowerCase() : '';
     var pmeta = document.querySelector('meta[name="pico"]');
     var praw = pmeta ? String(pmeta.getAttribute('content') || '').trim().toLowerCase() : '';
-    var pserver = praw === '1' || praw === 'true' || praw === 'yes' || praw === 'on';
-    if (pq === '1' || pq === 'true' || pq === 'yes' || pq === 'on') picoOn = true;
-    else if (pq === '0' || pq === 'false' || pq === 'no' || pq === 'off') picoOn = false;
-    else picoOn = pserver;
+    if (pq === '0' || pq === 'false' || pq === 'no' || pq === 'off') picoOn = false;
+    else if (pq === '1' || pq === 'true' || pq === 'yes' || pq === 'on') picoOn = true;
+    else if (praw === '0' || praw === 'false' || praw === 'no' || praw === 'off') picoOn = false;
   } catch (e2) {}
   function tags(list) { return list.map(function (s) { return '<script src="' + s + '"><\/script>'; }).join(''); }
   if (!window.__UI2) document.write(tags(examples.concat(parts)));
   else {
     window.__ui2Late = window.__ui2Late || {};
     var lateExamples = ['js/basic.js?v=41'];
-    if (wantExample) document.write(tags(['js/examples.js?v=47']));
-    else lateExamples.unshift('js/examples.js?v=47');
+    if (wantExample) document.write(tags(['js/examples.js?v=48']));
+    else lateExamples.unshift('js/examples.js?v=48');
     window.__ui2Late.examples = lateExamples;
     window.__ui2Late.parts = parts;
   }
-  if (picoOn) document.write(tags(['js/parts/pico.js?v=2']));
+  if (picoOn) document.write(tags(['js/parts/pico.js?v=3']));
 })();
 </script>
 <script src="js/bom.js?v=43"></script>
@@ -244,10 +243,11 @@
 })();
 </script>
 <script src="js/viewchrome.js?v=2"></script>
-<script src="js/app.js?v=116"></script>
+<script src="js/boards.js?v=1"></script>
+<script src="js/app.js?v=117"></script>
 <script src="js/mobile.js?v=73"></script>
 <script src="js/uitoggle.js?v=1"></script>
-<script>if(window.__UI2)document.write('<script src="js/ui2.js?v=17"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=10"><\/script>');</script>
+<script>if(window.__UI2)document.write('<script src="js/ui2.js?v=18"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=11"><\/script>');</script>
 <script src="js/auth.js?v=10"></script>
 <p id="mCompileToast" class="m-compile-toast" hidden aria-hidden="true"></p>
 <footer id="legalFoot"><span>Simulator for ESP32 &middot; &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. ESP32, Arduino and Wokwi are trademarks of their respective owners.</span> <a href="notices.html" target="_blank" rel="noopener">Open-source notices</a></footer>

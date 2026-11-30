@@ -6,6 +6,7 @@
   let setName = 'starter', chip = 'All', recent = [], coach = false;
   let coachTimer = 0, coachProjectId = null, coachRun = null, coachOn = false, coachOff = false, coachCodeSeen = false;
   let coachGPIO = 2, coachPins = [];
+  let startForce = false;
 
   function on() { return document.documentElement.getAttribute('data-ui') === '2'; }
   function freshStart() { window.__ui2NeedStart = true; }
@@ -862,17 +863,42 @@
     }, 0);
   }
 
-  function showStart() {
-    if ($('#ui2Start')) { $('#ui2Start').hidden = false; $('#ui2Start [data-go="guide"]').focus(); return; }
-    const d = document.createElement('div');
+  function paintUi2Start(d) {
+    const body = d.querySelector('#ui2StartBody');
+    const choice = window.Boards ? Boards.resolve(startForce) : { step: 'gallery', board: 'esp32', single: true };
+    if (!choice.single && choice.step === 'pick') {
+      body.innerHTML = '<p>Pick a board. Then you only see that board’s examples.</p><div class="board-pick">' + Boards.cardsHtml('ui2-choice board-choice') + '</div>';
+    } else if (!choice.single && choice.board === 'pico') {
+      body.innerHTML = `<p>${Boards.INFO.pico.line}</p>
+        <button type="button" class="ui2-choice primary" data-go="pico-blink">Open Pico Blink</button>
+        <button type="button" class="ui2-choice" data-go="blank" data-kind="pico">New blank project</button>
+        <button type="button" class="ui2-choice" data-change="1">Change board</button>
+        <p>Examples are read-only; editing makes your own copy.</p>`;
+    } else if (!choice.single) {
+      body.innerHTML = `<p>Build a virtual ESP32 circuit. No hardware needed. New here? Follow a five-step LED build, including the code.</p>
+        <button type="button" class="ui2-choice primary" data-go="guide">Start guided Blink</button>
+        <button type="button" class="ui2-choice" data-go="blink">Open Blink example</button>
+        <button type="button" class="ui2-choice" data-go="blank" data-kind="esp32">New blank ESP32</button>
+        <button type="button" class="ui2-choice" data-change="1">Change board</button>
+        <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>`;
+    } else {
+      body.innerHTML = `<p>Build a virtual ESP32 circuit. No hardware needed. New here? Follow a five-step LED build, including the code.</p>
+        <button type="button" class="ui2-choice primary" data-go="guide">Start guided Blink</button>
+        <button type="button" class="ui2-choice" data-go="blink">Open Blink example</button>
+        <button type="button" class="ui2-choice" data-go="new">New blank ESP32</button>
+        <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>`;
+    }
+    const focus = body.querySelector('[data-go="guide"]') || body.querySelector('[data-board]') || body.querySelector('[data-go="pico-blink"]') || body.querySelector('button');
+    if (focus) focus.focus();
+  }
+  async function showStart() {
+    let d = $('#ui2Start');
+    if (!d) {
+    d = document.createElement('div');
     d.id = 'ui2Start'; d.className = 'modal';
     d.innerHTML = `<div class="ui2-card" role="dialog" aria-modal="true" aria-labelledby="ui2StartTitle" tabindex="0">
       <h2 id="ui2StartTitle">Start a circuit</h2>
-      <p>Build a virtual ESP32 circuit. No hardware needed. New here? Follow a five-step LED build, including the code.</p>
-      <button type="button" class="ui2-choice primary" data-go="guide">Start guided Blink</button>
-      <button type="button" class="ui2-choice" data-go="blink">Open Blink example</button>
-      <button type="button" class="ui2-choice" data-go="new">${(window.PicoBoards && PicoBoards.enabled()) ? 'New blank board…' : 'New blank ESP32'}</button>
-      <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>
+      <div id="ui2StartBody"></div>
       <button type="button" data-go="close">Close</button>
     </div>`;
     document.body.appendChild(d);
@@ -885,8 +911,10 @@
       else if (!e.shiftKey && (i < 0 || i === buttons.length - 1)) { e.preventDefault(); buttons[0].focus(); }
     });
     d.onclick = async (e) => {
-      const b = e.target.closest('[data-go]'); if (!b && e.target === d) { d.hidden = true; return; }
+      const b = e.target.closest('[data-go],[data-board],[data-change]'); if (!b && e.target === d) { d.hidden = true; return; }
       if (!b) return;
+      if (b.hasAttribute('data-change')) { startForce = true; paintUi2Start(d); return; }
+      if (b.dataset.board) { startForce = false; if (window.Boards) Boards.remember(b.dataset.board); paintUi2Start(d); return; }
       const go = b.dataset.go;
       if (go === 'close') { d.hidden = true; return; }
       if (app().ensureExamples) {
@@ -899,8 +927,17 @@
       }
       if (d.hidden) return;
       if (!window.Examples) { app().cmd.toast('Starter circuits are unavailable. Reload this page to try again.', true); return; }
-      if (go === 'blink') {
-        if (await app().cmd.loadExample('blink')) { d.hidden = true; window.__ui2NeedStart = false; syncId(); }
+      if (go === 'blink' || go === 'pico-blink') {
+        if (await app().cmd.loadExample(go)) { d.hidden = true; window.__ui2NeedStart = false; syncId(); }
+        return;
+      }
+      if (go === 'blank') {
+        const raw = window.Examples.newBlank(b.dataset.kind || 'esp32');
+        try { if (!app().importProject(raw)) return; }
+        catch (err) { console.warn('Could not start the circuit', err); app().cmd.toast('Could not start the circuit. Free up browser storage and try again.', true); return; }
+        d.hidden = true;
+        window.__ui2NeedStart = false;
+        syncId();
         return;
       }
       if (go === 'new' && window.PicoBoards && PicoBoards.enabled() && app().newBlankDialog) {
@@ -928,7 +965,14 @@
         coachTimer = setInterval(() => scoreCoach(), 100);
       }
     };
-    const first = d.querySelector('[data-go="guide"]'); if (first) first.focus();
+    }
+    d.hidden = false;
+    paintUi2Start(d);
+    if (app() && app().ensureExamples) {
+      try { await app().ensureExamples(); }
+      catch (err) { console.warn('Could not load the starter circuits', err); }
+    }
+    if (!d.hidden) paintUi2Start(d);
   }
   function showCoach() {
     const P = window.Parts;
@@ -1141,13 +1185,40 @@ void loop() {
     }
     const grid = $('#ui2ExGrid');
     const list = (window.Examples && Examples.LIST) || [];
-    grid.innerHTML = list.map(([key, name]) => {
-      let notes = '', chips = '', thumb = '', level = 'Beginner';
+    const choice = window.Boards ? Boards.resolve() : { single: true, step: 'gallery', board: 'esp32' };
+    if (!choice.single && choice.step === 'pick') {
+      grid.innerHTML = '<p>Pick a board to see its examples.</p>' + Boards.cardsHtml('ui2-choice board-choice');
+      grid.onclick = (e) => {
+        const card = e.target.closest('[data-board]');
+        if (!card) return;
+        Boards.remember(card.dataset.board);
+        showExamples();
+      };
+      d.hidden = false;
+      const first = grid.querySelector('[data-board]');
+      if (first) first.focus();
+      return;
+    }
+    const rows = (!choice.single) ? list.filter((row) => Boards.boardOf(row[0], row) === choice.board) : list;
+    const title = $('#ui2ExTitle');
+    if (title) title.textContent = choice.single ? 'Examples' : ((Boards.INFO[choice.board] && Boards.INFO[choice.board].title) || 'Examples');
+    let change = d.querySelector('[data-change-ex]');
+    if (!choice.single && !change) {
+      change = document.createElement('button');
+      change.type = 'button';
+      change.dataset.changeEx = '1';
+      change.textContent = 'Change board';
+      title.parentNode.appendChild(change);
+      change.onclick = () => { startForce = true; d.hidden = true; showStart(); };
+    }
+    if (change) change.hidden = !!choice.single;
+    const built = rows.map(([key, name]) => {
+      let notes = '', chips = '', thumb = '', level = 'Beginner', parts = null;
       try {
         const ex = Examples.EX[key]();
         notes = String(ex.notes || '').replace(/\s+/g, ' ').slice(0, 120);
         const labels = [];
-        const parts = ex.parts || [];
+        parts = ex.parts || [];
         level = exampleDifficulty(parts);
         parts.forEach((p) => {
           if (!p || p.type === 'breadboard' || p.type === 'label') return;
@@ -1158,9 +1229,17 @@ void loop() {
         const hero = parts.find((p) => p && p.type && p.type !== 'breadboard' && p.type !== 'label' && p.type !== 'esp32') || parts.find((p) => p && p.type === 'esp32');
         thumb = partThumb(hero);
       } catch (err) { notes = ''; }
+      if (window.Boards) level = Boards.levelOf(key, parts);
       const locked = window.GuestParts && GuestParts.exampleLocked && GuestParts.exampleLocked(key);
-      return `<button type="button" data-ex="${esc(key)}"><span class="ui2-ex-top">${thumb ? `<span class="ui2-ex-thumb">${thumb}</span>` : ''}<span class="ui2-ex-copy"><span class="ui2-ex-title">${esc(name)}</span><span class="ui2-ex-meta"><span class="ui2-diff">${level}</span>${locked ? '<span class="ui2-badge">Locked</span>' : ''}</span></span></span>${notes ? `<span class="ui2-ex-notes">${esc(notes)}</span>` : ''}${chips ? `<span class="ui2-ex-chips">${chips}</span>` : ''}</button>`;
-    }).join('');
+      return { level: level, html: `<button type="button" data-ex="${esc(key)}"><span class="ui2-ex-top">${thumb ? `<span class="ui2-ex-thumb">${thumb}</span>` : ''}<span class="ui2-ex-copy"><span class="ui2-ex-title">${esc(name)}</span><span class="ui2-ex-meta"><span class="ui2-diff">${level}</span>${locked ? '<span class="ui2-badge">Locked</span>' : ''}</span></span></span>${notes ? `<span class="ui2-ex-notes">${esc(notes)}</span>` : ''}${chips ? `<span class="ui2-ex-chips">${chips}</span>` : ''}</button>` };
+    });
+    if (choice.single) grid.innerHTML = built.map((card) => card.html).join('');
+    else {
+      grid.innerHTML = ['Start', 'Beginner', 'Intermediate', 'Advanced'].map((level) => {
+        const html = built.filter((card) => card.level === level).map((card) => card.html).join('');
+        return html ? `<h3 class="board-level">${level}</h3>${html}` : '';
+      }).join('');
+    }
     grid.onclick = (e) => {
       const b = e.target.closest('[data-ex]'); if (!b) return;
       const key = b.dataset.ex;
