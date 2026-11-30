@@ -9,7 +9,11 @@
   let startForce = false;
 
   function on() { return document.documentElement.getAttribute('data-ui') === '2'; }
-  function freshStart() { window.__ui2NeedStart = true; }
+  function freshStart() {
+    window.__ui2NeedStart = true;
+    // app.js may decide to open this dialog after boot, once a deferred example script has failed to load.
+    if (document.body && document.body.dataset.ui2 === '1' && window.app && !window.app.proj) showStart();
+  }
   window.UI2 = { on: on, freshStart: freshStart };
 
   function ic(id) { return `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`; }
@@ -863,7 +867,13 @@
     }, 0);
   }
 
-  function paintUi2Start(d) {
+  function fillStartGallery(d) {
+    const gallery = d.querySelector('#ui2StartGallery');
+    if (!gallery || !window.Boards) return;
+    const choice = Boards.resolve(startForce);
+    gallery.innerHTML = choice.step === 'gallery' && choice.board ? Boards.galleryHtml(choice.board, 'ui2-choice board-ex') : '';
+  }
+  function paintUi2Start(d, opts) {
     const body = d.querySelector('#ui2StartBody');
     const choice = window.Boards ? Boards.resolve(startForce) : { step: 'gallery', board: 'esp32', single: true };
     if (!choice.single && choice.step === 'pick') {
@@ -873,14 +883,16 @@
         <button type="button" class="ui2-choice primary" data-go="pico-blink">Open Pico Blink</button>
         <button type="button" class="ui2-choice" data-go="blank" data-kind="pico">New blank project</button>
         <button type="button" class="ui2-choice" data-change="1">Change board</button>
-        <p>Examples are read-only; editing makes your own copy.</p>`;
+        <p>Examples are read-only; editing makes your own copy.</p>
+        <div class="board-groups" id="ui2StartGallery"></div>`;
     } else if (!choice.single) {
       body.innerHTML = `<p>Build a virtual ESP32 circuit. No hardware needed. New here? Follow a five-step LED build, including the code.</p>
         <button type="button" class="ui2-choice primary" data-go="guide">Start guided Blink</button>
         <button type="button" class="ui2-choice" data-go="blink">Open Blink example</button>
         <button type="button" class="ui2-choice" data-go="blank" data-kind="esp32">New blank ESP32</button>
         <button type="button" class="ui2-choice" data-change="1">Change board</button>
-        <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>`;
+        <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>
+        <div class="board-groups" id="ui2StartGallery"></div>`;
     } else {
       body.innerHTML = `<p>Build a virtual ESP32 circuit. No hardware needed. New here? Follow a five-step LED build, including the code.</p>
         <button type="button" class="ui2-choice primary" data-go="guide">Start guided Blink</button>
@@ -888,8 +900,14 @@
         <button type="button" class="ui2-choice" data-go="new">New blank ESP32</button>
         <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>`;
     }
+    fillStartGallery(d);
     const focus = body.querySelector('[data-go="guide"]') || body.querySelector('[data-board]') || body.querySelector('[data-go="pico-blink"]') || body.querySelector('button');
-    if (focus) focus.focus();
+    if (focus && !(opts && opts.refocus === false)) focus.focus();
+  }
+  async function ensureStartExamples() {
+    const live = app();
+    if (live && live.ensureParts) { try { await live.ensureParts(); } catch (e) { console.warn(e); } }
+    if (live && live.ensureArt) { try { await live.ensureArt(); } catch (e) { console.warn(e); } }
   }
   async function showStart() {
     let d = $('#ui2Start');
@@ -911,19 +929,33 @@
       else if (!e.shiftKey && (i < 0 || i === buttons.length - 1)) { e.preventDefault(); buttons[0].focus(); }
     });
     d.onclick = async (e) => {
-      const b = e.target.closest('[data-go],[data-board],[data-change]'); if (!b && e.target === d) { d.hidden = true; return; }
+      const b = e.target.closest('[data-go],[data-board],[data-change],[data-ex]'); if (!b && e.target === d) { d.hidden = true; return; }
       if (!b) return;
-      if (b.hasAttribute('data-change')) { startForce = true; paintUi2Start(d); return; }
-      if (b.dataset.board) { startForce = false; if (window.Boards) Boards.remember(b.dataset.board); paintUi2Start(d); return; }
+      if (b.hasAttribute('data-change')) {
+        if (window.Boards) Boards.clearBoardQuery();
+        startForce = true; paintUi2Start(d); return;
+      }
+      if (b.dataset.board) {
+        startForce = false;
+        if (window.Boards) { Boards.clearBoardQuery(); Boards.remember(b.dataset.board); }
+        paintUi2Start(d);
+        await ensureStartExamples();
+        if (!d.hidden) fillStartGallery(d);
+        return;
+      }
       const go = b.dataset.go;
       if (go === 'close') { d.hidden = true; return; }
-      if (app().ensureExamples) {
+      {
         const choices = d.querySelectorAll('.ui2-choice');
         choices.forEach((choice) => { choice.disabled = true; });
         d.setAttribute('aria-busy', 'true');
-        try { await app().ensureExamples(); }
+        try { await ensureStartExamples(); }
         catch (err) { console.warn('Could not load the starter circuits', err); app().cmd.toast('Could not load starter circuits. Please try again.'); return; }
         finally { choices.forEach((choice) => { choice.disabled = false; }); d.removeAttribute('aria-busy'); }
+      }
+      if (b.dataset.ex) {
+        if (await app().cmd.loadExample(b.dataset.ex)) { d.hidden = true; window.__ui2NeedStart = false; syncId(); }
+        return;
       }
       if (d.hidden) return;
       if (!window.Examples) { app().cmd.toast('Starter circuits are unavailable. Reload this page to try again.', true); return; }
@@ -968,11 +1000,9 @@
     }
     d.hidden = false;
     paintUi2Start(d);
-    if (app() && app().ensureExamples) {
-      try { await app().ensureExamples(); }
-      catch (err) { console.warn('Could not load the starter circuits', err); }
-    }
-    if (!d.hidden) paintUi2Start(d);
+    try { await ensureStartExamples(); }
+    catch (err) { console.warn('Could not load the starter circuits', err); }
+    if (!d.hidden) fillStartGallery(d);
   }
   function showCoach() {
     const P = window.Parts;
@@ -1170,19 +1200,22 @@ void loop() {
     if (extra.length || types.length >= 5) return 'Intermediate';
     return 'Beginner';
   }
-  async function showExamples() {
-    if (app() && app().ensureExamples) { try { await app().ensureExamples(); } catch (e) { /* the grid shows what is already registered */ } }
+  let examplePaintSeq = 0;
+  function ensureExampleDialog() {
     let d = $('#ui2Ex');
-    if (!d) {
-      d = document.createElement('div');
-      d.id = 'ui2Ex'; d.className = 'modal';
-      d.innerHTML = `<div class="ui2-card" role="dialog" aria-modal="true" aria-labelledby="ui2ExTitle" tabindex="0">
-        <div class="row"><h2 id="ui2ExTitle" style="flex:1;margin:0">Examples</h2><button type="button" data-x="1" aria-label="Close">${ic('i-x')}</button></div>
-        <p>Open a circuit to read it. Editing makes a copy in My Projects.</p>
-        <div class="ui2-ex" id="ui2ExGrid"></div></div>`;
-      document.body.appendChild(d);
-      d.onclick = (e) => { if (e.target === d || e.target.closest('[data-x]')) { d.hidden = true; return; } };
-    }
+    if (d) return d;
+    d = document.createElement('div');
+    d.id = 'ui2Ex'; d.className = 'modal';
+    d.innerHTML = `<div class="ui2-card" role="dialog" aria-modal="true" aria-labelledby="ui2ExTitle" tabindex="0">
+      <div class="row"><h2 id="ui2ExTitle" style="flex:1;margin:0">Examples</h2><button type="button" data-x="1" aria-label="Close">${ic('i-x')}</button></div>
+      <p>Open a circuit to read it. Editing makes a copy in My Projects.</p>
+      <div class="ui2-ex" id="ui2ExGrid"></div></div>`;
+    d.hidden = true;
+    document.body.appendChild(d);
+    d.onclick = (e) => { if (e.target === d || e.target.closest('[data-x]')) { d.hidden = true; return; } };
+    return d;
+  }
+  function paintExampleGrid(d, focusNow) {
     const grid = $('#ui2ExGrid');
     const list = (window.Examples && Examples.LIST) || [];
     const choice = window.Boards ? Boards.resolve() : { single: true, step: 'gallery', board: 'esp32' };
@@ -1191,12 +1224,14 @@ void loop() {
       grid.onclick = (e) => {
         const card = e.target.closest('[data-board]');
         if (!card) return;
+        Boards.clearBoardQuery();
         Boards.remember(card.dataset.board);
         showExamples();
       };
-      d.hidden = false;
-      const first = grid.querySelector('[data-board]');
-      if (first) first.focus();
+      if (focusNow) {
+        const first = grid.querySelector('[data-board]');
+        if (first) first.focus();
+      }
       return;
     }
     const rows = (!choice.single) ? list.filter((row) => Boards.boardOf(row[0], row) === choice.board) : list;
@@ -1209,7 +1244,7 @@ void loop() {
       change.dataset.changeEx = '1';
       change.textContent = 'Change board';
       title.parentNode.appendChild(change);
-      change.onclick = () => { startForce = true; d.hidden = true; showStart(); };
+      change.onclick = () => { if (window.Boards) Boards.clearBoardQuery(); startForce = true; d.hidden = true; showStart(); };
     }
     if (change) change.hidden = !!choice.single;
     const built = rows.map(([key, name]) => {
@@ -1260,8 +1295,20 @@ void loop() {
       app().cmd.loadExample(key);
       syncId();
     };
+    if (focusNow) { const close = d.querySelector('[data-x]'); if (close) close.focus(); }
+  }
+  async function showExamples() {
+    const seq = ++examplePaintSeq;
+    const d = ensureExampleDialog();
+    const focusNow = !!d.hidden;
+    // Paint before the part scripts load. The dialog has to be on screen as soon
+    // as Examples is clicked, and a board card has to switch the list in the
+    // same turn. A later paint fills in examples those scripts register.
+    paintExampleGrid(d, focusNow);
     d.hidden = false;
-    const close = d.querySelector('[data-x]'); if (close) close.focus();
+    try { await ensureStartExamples(); } catch (e) { /* the grid shows what is already registered */ }
+    if (seq !== examplePaintSeq || d.hidden) return;
+    paintExampleGrid(d, false);
   }
 
   function openConnect(start) {

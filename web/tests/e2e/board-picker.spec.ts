@@ -50,15 +50,15 @@ test('classic welcome: pick each board and see only its examples', async ({ page
   expect(errors).toEqual([]);
 });
 
-test('Studio Dark welcome: pick each board, including at 390', async ({ page }) => {
+test('Studio Dark welcome: pick each board, including at 390 and 360', async ({ page }) => {
   const errors = await install(page);
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+  for (const width of [1280, 390, 360]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 800 : width === 360 ? 740 : 844 });
     await page.goto('/?ui=3&resume=0');
     await ready(page);
     const home = page.locator('#ui3home');
     await expect(home).toBeVisible();
-    if (width === 390) {
+    if (width <= 390) {
       const classic = home.locator('#ui3Classic');
       await expect(classic).toBeVisible();
       expect((await classic.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -71,9 +71,19 @@ test('Studio Dark welcome: pick each board, including at 390', async ({ page }) 
     await expect(home.locator('#ui3StartTour')).toBeVisible();
     await expect(home.locator('#ui3Gallery [data-ex="blink"]')).toBeVisible();
     await expect(home.locator('#ui3Gallery [data-ex="pico-blink"]')).toHaveCount(0);
+    await expect(home.locator('#ui3Legal')).toContainText('Simulator for ESP32');
+    if (width < 800) {
+      const top = await home.locator('#ui3Gallery [data-ex="blink"]').evaluate((el) => el.getBoundingClientRect().top);
+      const vh = await page.evaluate(() => window.innerHeight);
+      expect(top).toBeGreaterThan(0);
+      expect(top).toBeLessThan(vh);
+    }
     await home.locator('#ui3Change').click();
     await home.locator('#ui3Pick [data-board="pico"]').click();
     await expect(home.locator('#ui3StartPico')).toBeVisible();
+    await expect(home.locator('#ui3Legal')).toContainText('Raspberry Pi Pico');
+    await expect(home.locator('#ui3Legal')).not.toContainText('Simulator for ESP32');
+    await expect(page.locator('#ui3MoreLegal')).toContainText('Raspberry Pi Pico');
     await expect(home.locator('#ui3StartTour')).toBeHidden();
     await expect(home.locator('#ui3Gallery [data-ex="pico-blink"]')).toBeVisible();
     await expect(home.locator('#ui3Gallery [data-ex="pico-button"]')).toBeVisible();
@@ -104,6 +114,31 @@ test('?board=pico opens the Pico examples and the choice is remembered', async (
   await ready(page);
   await expect(page.locator('#boardGallery [data-ex="pico-blink"]')).toBeVisible();
   await expect(page.locator('#boardHome [data-board="esp32"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Change board drops ?board= so the next card is the one that stays', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?board=esp32&resume=0');
+  await ready(page);
+  await expect(page.locator('#boardGallery [data-ex="blink"]')).toBeVisible();
+  await page.locator('#boardHome [data-change]').click();
+  expect(new URL(page.url()).searchParams.has('board')).toBe(false);
+  await page.locator('#boardHome [data-board="pico"]').click();
+  expect(new URL(page.url()).searchParams.has('board')).toBe(false);
+  await expect(page.locator('#boardGallery [data-ex="pico-blink"]')).toBeVisible();
+  await expect(page.locator('#boardGallery [data-ex="blink"]')).toHaveCount(0);
+
+  await page.goto('/?ui=3&board=pico&resume=0');
+  await ready(page);
+  await expect(page.locator('#ui3Gallery [data-ex="pico-blink"]')).toBeVisible();
+  await page.locator('#ui3Change').click();
+  expect(new URL(page.url()).searchParams.has('board')).toBe(false);
+  await page.locator('#ui3Pick [data-board="esp32"]').click();
+  expect(new URL(page.url()).searchParams.has('board')).toBe(false);
+  await expect(page.locator('#ui3Gallery [data-ex="blink"]')).toBeVisible();
+  await expect(page.locator('#ui3Gallery [data-ex="pico-blink"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

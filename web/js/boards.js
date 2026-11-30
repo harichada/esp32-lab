@@ -99,6 +99,18 @@
       return b === 'pico' || b === 'esp32' ? b : '';
     } catch (e) { return ''; }
   }
+  // A shared link's ?board= wins over the remembered choice. Drop it once the
+  // person picks a card or presses Change board, so the next pick is the one
+  // that stays. Other query keys (ex, ui, resume) are left alone.
+  function clearBoardQuery() {
+    try {
+      if (!root.location || !root.history || !root.history.replaceState) return;
+      const u = new URL(root.location.href);
+      if (!u.searchParams.has('board')) return;
+      u.searchParams.delete('board');
+      root.history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) { /* the address can stay; memory is still written */ }
+  }
   function choose(opts) {
     const o = opts || {};
     if (!o.pico) return { step: 'gallery', board: 'esp32', single: true };
@@ -175,8 +187,8 @@
   function onHomeClick(e) {
     const t = e.target.closest && e.target.closest('[data-board],[data-change],[data-blank],[data-ex]');
     if (!t) return;
-    if (t.hasAttribute('data-change')) { homeForce = true; paintHome(); return; }
-    if (t.dataset.board) { homeForce = false; remember(t.dataset.board); paintHome(); return; }
+    if (t.hasAttribute('data-change')) { clearBoardQuery(); homeForce = true; paintHome(); return; }
+    if (t.dataset.board) { clearBoardQuery(); homeForce = false; remember(t.dataset.board); paintHome(); return; }
     const board = resolve(false).board || 'esp32';
     if (t.dataset.blank) {
       remember(t.dataset.blank);
@@ -214,7 +226,7 @@
     STORE: STORE, INFO: INFO, LEVEL: LEVEL,
     picoEnabled: picoEnabled, tagAll: tagAll, boardOf: boardOf, levelOf: levelOf,
     examplesFor: examplesFor, grouped: grouped, count: count, available: available,
-    readStore: readStore, remember: remember, queryBoard: queryBoard, choose: choose, resolve: resolve,
+    readStore: readStore, remember: remember, queryBoard: queryBoard, clearBoardQuery: clearBoardQuery, choose: choose, resolve: resolve,
     art: art, cardsHtml: cardsHtml, galleryHtml: galleryHtml, mount: mount, hideHome: hideHome,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

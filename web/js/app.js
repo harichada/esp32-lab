@@ -88,8 +88,25 @@ async function fetchRetry(u, o, n = 4) {
       try { await ensurePicoModule(); }
       catch (e) { console.warn(e); return picoMissing(); }
     }
+    if (!window.Examples || !Examples.EX || !Examples.EX[k]) {
+      // Workbench keeps the add-on part scripts (and the examples they register)
+      // until first use. Load them before deciding the example does not exist,
+      // or a link such as ?ex=sensorsjs falls through to "Start a circuit".
+      try { await ensureParts(); }
+      catch (e) { console.warn(e); }
+    }
     if (!window.Examples || !Examples.EX || !Examples.EX[k]) return false;
-    const ex = Examples.EX[k](); ex.example = k;
+    let ex;
+    try { ex = Examples.EX[k](); }
+    catch (err) {
+      // keylock builds a keypad. That part lives in parts-art.js, which the
+      // workbench also defers, so the first call throws until the artwork loads.
+      try { await ensureParts(); } catch (e) { console.warn(e); }
+      try { await ensureArt(); } catch (e) { console.warn(e); }
+      try { ex = Examples.EX[k](); }
+      catch (err2) { console.warn(err2); return false; }
+    }
+    ex.example = k;
     if (ex.fetch) {
       for (const [name, url] of Object.entries(ex.fetch)) {
         try { const t = await (await fetch(url)).text(); if (name === 'sketch') ex.code = t; else ex.files[name] = t; }
@@ -2313,13 +2330,24 @@ async function fetchRetry(u, o, n = 4) {
     // start-up: ?p=<project> > ?ex=<example, read-only> > last open project > legacy single-slot save > Blink example
     const sp = new URLSearchParams(location.search), q = sp.get('ex'), pid = sp.get('p'), saved = clStorage.local.getItem(STORE);
     if (saved && !store.list().length) { try { const o = JSON.parse(saved); if (!o.example) { o.name = o.name || 'My saved project'; store.importJson(o); } } catch (e) { /* ignore */ } clStorage.local.removeItem(STORE); }
+    function openWelcome() {
+      if (document.documentElement.dataset.ui === '2' && window.UI2 && UI2.freshStart) UI2.freshStart();
+      else if (document.documentElement.dataset.ui === '3') window.__ui3NeedWelcome = true;
+      else if (window.Boards && !Boards.resolve().single) Boards.mount();
+      else if (window.Examples) loadExample('blink');
+    }
     if (pid && store.get(pid)) openProject(pid);
-    else if (q && window.Examples && (Examples.EX[q] || projectNeedsPico({ example: q }))) loadExample(q, { keepLocked: true });
+    else if (q) {
+      // ?ex= still wins. Wait for a deferred example script before giving up,
+      // or the missing factory shows "Start a circuit" instead of the circuit.
+      Promise.resolve(loadExample(q, { keepLocked: true })).then((ok) => {
+        if (ok) return;
+        if (store.current() && store.get(store.current())) openProject(store.current());
+        else openWelcome();
+      });
+    }
     else if (store.current() && store.get(store.current())) openProject(store.current());
-    else if (document.documentElement.dataset.ui === '2' && window.UI2 && UI2.freshStart) UI2.freshStart();
-    else if (document.documentElement.dataset.ui === '3') window.__ui3NeedWelcome = true;
-    else if (window.Boards && !Boards.resolve().single) Boards.mount();
-    else if (window.Examples) loadExample('blink');
+    else openWelcome();
     try {
       const viewQ = sp.get('view');
       if (viewQ === '2d' || viewQ === 'schematic' || viewQ === '3d') {
@@ -2560,10 +2588,17 @@ async function fetchRetry(u, o, n = 4) {
   function ensureExamples() {
     if (!examplesReady) {
       examplesReady = (async () => {
+        const late = window.__ui2Late;
+        const pending = (late && late.examples) || [];
         if (!(window.Examples && Examples.LIST)) {
-          const list = (window.__ui2Late && window.__ui2Late.examples) || ['js/examples.js?v=48', 'js/basic.js?v=41'];
+          const list = pending.length ? pending : ['js/examples.js?v=48', 'js/basic.js?v=41'];
           for (const src of list) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
-          if (window.__ui2Late) window.__ui2Late.examples = null;
+          if (late) late.examples = null;
+        } else if (pending.length) {
+          // ?ex= writes examples.js during parse and leaves basic.js for later.
+          // Those nine circuits, including b_led, are still part of the 42.
+          for (const src of pending) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
+          late.examples = null;
         }
         if (window.Examples && Examples.EX && typeof Examples.EX.remote === 'function' && !Examples.EX.remote.__ui2wrap) {
           const remoteFactory = Examples.EX.remote;

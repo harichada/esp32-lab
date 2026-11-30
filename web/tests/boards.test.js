@@ -33,6 +33,25 @@ test('the three Pico sketches are the only pico examples', () => {
   assert.equal(Boards.grouped('pico')[0].items.length, 3);
 });
 
+test('clearBoardQuery drops board and keeps the other parameters', () => {
+  const prevLoc = global.location, prevHist = global.history, seen = [];
+  global.location = { href: 'http://lab.test/lab/?board=esp32&resume=0', search: '?board=esp32&resume=0' };
+  global.history = { replaceState: (_a, _b, url) => {
+    seen.push(String(url));
+    global.location.href = 'http://lab.test' + url;
+    global.location.search = String(url).includes('?') ? String(url).slice(String(url).indexOf('?')) : '';
+  } };
+  try {
+    Boards.clearBoardQuery();
+    assert.deepEqual(seen, ['/lab/?resume=0']);
+    Boards.clearBoardQuery();
+    assert.equal(seen.length, 1);
+  } finally {
+    if (prevLoc === undefined) delete global.location; else global.location = prevLoc;
+    if (prevHist === undefined) delete global.history; else global.history = prevHist;
+  }
+});
+
 test('the picker is skipped when Pico is off and follows the link and the memory', () => {
   assert.deepEqual(Boards.choose({ pico: false, query: 'pico', memory: 'pico' }), { step: 'gallery', board: 'esp32', single: true });
   assert.deepEqual(Boards.choose({ pico: true, query: '', memory: '' }), { step: 'pick', board: '', single: false });

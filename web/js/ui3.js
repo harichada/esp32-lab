@@ -473,11 +473,11 @@
       <article class="ui3-card" id="ui3PicoCard" hidden><h2>Pico Blink</h2>
         <p class="ui3-lede">Start on a Raspberry Pi Pico. The sketch blinks the onboard LED on GP25 and runs in the browser.</p>
         <button type="button" id="ui3StartPico">Open Pico Blink</button></article>
-      <article class="ui3-card"><h2>Recent projects</h2><div id="ui3Recent" class="ui3-recent"></div>
+      <article class="ui3-card" id="ui3RecentCard"><h2>Recent projects</h2><div id="ui3Recent" class="ui3-recent"></div>
         <p><button type="button" id="ui3Back" hidden>Back to circuit</button></p>
         <p class="ui3-lede">Learn &amp; help</p>
         <p><button type="button" id="ui3HomeKeys">Keyboard shortcuts</button> <a href="notices.html">Open-source notices</a></p>
-        <p class="ui3-lede">Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.</p></article>
+        <p class="ui3-lede" id="ui3Legal">Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.</p></article>
       <div id="ui3Gallery" class="ui3-gallery"></div>
       <div id="ui3AllEx" class="ui3-card ui3-more-ex"><h2>All examples</h2><div id="ui3AllList"></div></div>
     </div>`;
@@ -485,7 +485,7 @@
     $('#ui3Classic').onclick = () => { const sw = document.getElementById('uiSwitch'); if (sw) sw.click(); };
     $('#ui3StartTour').onclick = () => startTour();
     $('#ui3StartPico').onclick = () => openTemplate('pico-blink');
-    $('#ui3Change').onclick = () => { boardForcePick = true; paintWelcome(); };
+    $('#ui3Change').onclick = () => { if (window.Boards) Boards.clearBoardQuery(); boardForcePick = true; paintWelcome(); };
     $('#ui3Blank').onclick = () => {
       const kind = welcomeBoard();
       forceSch = true;
@@ -495,6 +495,7 @@
       const b = e.target.closest('[data-board]');
       if (!b || !window.Boards) return;
       boardForcePick = false;
+      Boards.clearBoardQuery();
       Boards.remember(b.dataset.board);
       paintWelcome();
     };
@@ -536,6 +537,15 @@
     const desk = document.getElementById('ui3Desk');
     if (!gallery || !window.Examples) return;
     const choice = window.Boards ? Boards.resolve(boardForcePick) : { step: 'gallery', board: 'esp32', single: true };
+    const legalText = (!choice.single && choice.board === 'pico')
+      ? 'Simulator for Raspberry Pi Pico. Not affiliated with Raspberry Pi, Arduino, or Wokwi.'
+      : (choice.single || choice.board === 'esp32')
+        ? 'Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.'
+        : 'Circuit simulator. Not affiliated with Espressif, Raspberry Pi, Arduino, or Wokwi.';
+    const legal = document.getElementById('ui3Legal');
+    const moreLegal = document.getElementById('ui3MoreLegal');
+    if (legal) legal.textContent = legalText;
+    if (moreLegal) moreLegal.textContent = legalText;
     const picking = !choice.single && choice.step === 'pick';
     if (pick) {
       pick.hidden = !picking;
@@ -793,7 +803,7 @@
     more.setAttribute('role', 'dialog');
     more.setAttribute('aria-modal', 'true');
     more.setAttribute('aria-label', 'More');
-    more.innerHTML = `<h2>Interface</h2><button type="button" data-go="classic">Classic UI</button><h2>Project</h2><p id="ui3moreProj"></p><button type="button" data-go="home">Home</button><h2>Simulation</h2><div id="ui3ModePhone"></div><button type="button" data-go="restart">Restart</button><button type="button" data-go="reset">Reset</button><button type="button" data-go="flags">Build flags</button><h2>View</h2><button type="button" data-go="sch">Schematic</button><button type="button" data-go="2d">Breadboard</button><button type="button" data-go="3d">3D</button><button type="button" data-go="tidy">Tidy layout</button><button type="button" data-go="board">Board layout</button><button type="button" data-go="props">Properties</button><button type="button" data-go="theme">Theme</button><button type="button" data-go="map">Minimap</button><button type="button" data-go="ortho">Right-angle wires</button><button type="button" data-go="flow">Animate current</button><h2>Account</h2><button type="button" data-go="account">Sign in</button><button type="button" data-go="about">About</button><button type="button" data-go="keys">Keyboard shortcuts</button><h2>Legal</h2><a href="notices.html">Open-source notices</a><p>Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.</p><button type="button" data-go="close">Close</button>`;
+    more.innerHTML = `<h2>Interface</h2><button type="button" data-go="classic">Classic UI</button><h2>Project</h2><p id="ui3moreProj"></p><button type="button" data-go="home">Home</button><h2>Simulation</h2><div id="ui3ModePhone"></div><button type="button" data-go="restart">Restart</button><button type="button" data-go="reset">Reset</button><button type="button" data-go="flags">Build flags</button><h2>View</h2><button type="button" data-go="sch">Schematic</button><button type="button" data-go="2d">Breadboard</button><button type="button" data-go="3d">3D</button><button type="button" data-go="tidy">Tidy layout</button><button type="button" data-go="board">Board layout</button><button type="button" data-go="props">Properties</button><button type="button" data-go="theme">Theme</button><button type="button" data-go="map">Minimap</button><button type="button" data-go="ortho">Right-angle wires</button><button type="button" data-go="flow">Animate current</button><h2>Account</h2><button type="button" data-go="account">Sign in</button><button type="button" data-go="about">About</button><button type="button" data-go="keys">Keyboard shortcuts</button><h2>Legal</h2><a href="notices.html">Open-source notices</a><p id="ui3MoreLegal">Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.</p><button type="button" data-go="close">Close</button>`;
     document.body.appendChild(more);
     more.onclick = (e) => {
       const b = e.target.closest('[data-go]'); if (!b) return;

@@ -378,6 +378,14 @@ html[data-ui="3"] #ui3more{display:none}
     border:0;background:transparent;color:inherit;text-decoration:none
   }
   html[data-ui="3"] .ui3-bento,html[data-ui="3"] .ui3-gallery{grid-template-columns:minmax(0,1fr);min-width:0}
+  html[data-ui="3"] #ui3BoardBar{order:1}
+  html[data-ui="3"] #ui3TourCard,html[data-ui="3"] #ui3PicoCard{order:2}
+  html[data-ui="3"] #ui3Gallery{order:3}
+  html[data-ui="3"] #ui3RecentCard{order:4}
+  html[data-ui="3"] #ui3AllEx{order:5}
+  html[data-ui="3"] #ui3TourCard .ui3-steps,html[data-ui="3"] #ui3TourCard .ui3-lede,html[data-ui="3"] #ui3PicoCard .ui3-lede{display:none}
+  html[data-ui="3"] #ui3TourCard,html[data-ui="3"] #ui3PicoCard{padding:12px}
+  html[data-ui="3"] #ui3TourCard h2,html[data-ui="3"] #ui3PicoCard h2{margin-bottom:8px}
   html[data-ui="3"] .ui3-bento>*,html[data-ui="3"] .ui3-gallery>*{min-width:0;max-width:100%}
   html[data-ui="3"] #ui3home button,html[data-ui="3"] #ui3home p,html[data-ui="3"] #ui3home h2,
   html[data-ui="3"] #ui3home li,html[data-ui="3"] #ui3home a,html[data-ui="3"] #ui3home strong{
