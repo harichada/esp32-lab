@@ -1,0 +1,156 @@
+// Missions panel. The static server adds no meta tag, so ?missions=1 is the switch.
+// Wire it for me must build a circuit the mission accepts, and Run must pass.
+import { test, expect, type Page } from '@playwright/test';
+
+async function install(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
+  });
+  await page.route('**/api/**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '{"ok":true}',
+  }));
+  await page.routeWebSocket(/\/api\//, (ws) => { ws.onMessage(() => {}); });
+  return errors;
+}
+
+async function ready(page: Page) {
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { app?: { cmd?: unknown } }).app?.cmd)).toBe(true);
+}
+
+async function openPanel(page: Page) {
+  const button = page.locator('#bMissions:visible, #bMissionsFloat:visible, #ui3Mission:visible').first();
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(page.locator('#missionsPanel')).toBeVisible();
+}
+
+test('the panel stays out when the flag is off', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?ex=blink&resume=0');
+  await ready(page);
+  await expect(page.locator('#bMissions, #bMissionsFloat, #ui3Mission, #missionsPanel')).toHaveCount(0);
+  const loaded = await page.evaluate(() => (window as unknown as { Missions?: unknown }).Missions != null);
+  expect(loaded).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('each mission wires itself and Run passes', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?missions=1&ex=blank&resume=0');
+  await ready(page);
+  await openPanel(page);
+  const ids = await page.locator('#missionsList [data-mission]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-mission')));
+  expect(ids).toEqual(['esp-blink', 'esp-button', 'esp-pot', 'esp-serial', 'esp-buzzer']);
+  await page.locator('[data-missions-board="pico"]').click();
+  const pico = await page.locator('#missionsList [data-mission]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-mission')));
+  expect(pico).toEqual(['pico-blink', 'pico-button', 'pico-ldr']);
+  const all = ['esp-blink', 'esp-button', 'esp-pot', 'esp-serial', 'esp-buzzer', ...pico];
+  for (const id of all) {
+    const board = String(id).startsWith('pico-') ? 'pico' : 'esp32';
+    await page.locator(`[data-missions-board="${board}"]`).click();
+    await page.locator(`[data-mission="${id}"]`).click();
+    const codeBefore = await page.locator('#code').inputValue();
+    await page.locator('#code').fill(codeBefore + '\n// still editable\n');
+    for (let n = 0; n < 8; n++) {
+      const wire = page.locator('#missionWire');
+      if (await wire.isDisabled()) break;
+      await wire.click();
+    }
+    await expect(page.locator('#missionWire')).toBeDisabled();
+    const kept = await page.locator('#code').inputValue();
+    expect(kept).toContain('// still editable');
+    const seated = await page.evaluate(() => {
+      const M = (window as unknown as { Missions: { holeProblems: (p: unknown) => string[]; assess: (p: unknown, id: string) => { done: boolean } } }).Missions;
+      const app = (window as unknown as { app: { proj: { mission?: string } } }).app;
+      return { holes: M.holeProblems(app.proj), done: M.assess(app.proj, app.proj.mission || '').done };
+    });
+    expect(seated.holes, id || '').toEqual([]);
+    expect(seated.done, id || '').toBe(true);
+    await page.locator('#missionRun').click();
+    await expect(page.locator('#missionResult')).toHaveAttribute('data-state', 'pass', { timeout: 20_000 });
+    await page.locator('#missionBack').click();
+  }
+  await expect(page.locator('#schLayTidy')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('classic at 390 opens from the floating button and Run passes', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?missions=1&ex=blank&resume=0');
+  await ready(page);
+  await expect(page.locator('body')).toHaveClass(/\bm\b/);
+  const launch = page.locator('#bMissionsFloat');
+  await expect(launch).toBeVisible();
+  const launchBox = await launch.boundingBox();
+  expect(launchBox && launchBox.height).toBeGreaterThanOrEqual(44);
+  await launch.click();
+  await expect(page.locator('#missionsPanel')).toBeVisible();
+  const box = await page.locator('#missionsPanel').boundingBox();
+  expect(box && box.width).toBeLessThanOrEqual(390);
+  await page.locator('[data-mission="esp-serial"]').click();
+  for (let n = 0; n < 8; n++) {
+    const wire = page.locator('#missionWire');
+    if (await wire.isDisabled()) break;
+    await wire.click();
+  }
+  await expect(page.locator('#missionWire')).toBeDisabled();
+  await page.locator('#missionRun').click();
+  await expect(page.locator('#missionResult')).toHaveAttribute('data-state', 'pass', { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});
+
+test('Studio Dark shows the panel at 390px and a guest cannot open the sensor', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?ui=3&missions=1&board=pico&resume=0&ex=pico-blink');
+  await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('data-ui', '3');
+  await openPanel(page);
+  const box = await page.locator('#missionsPanel').boundingBox();
+  expect(box && box.width).toBeLessThanOrEqual(390);
+  const item = page.locator('#missionsList button').first();
+  const itemBox = await item.boundingBox();
+  expect(itemBox && itemBox.height).toBeGreaterThanOrEqual(44);
+  const overflow = await page.evaluate(() => {
+    const el = document.getElementById('missionsPanel');
+    return el ? el.scrollWidth <= el.clientWidth + 1 : false;
+  });
+  expect(overflow).toBe(true);
+  await page.locator('[data-mission="pico-blink"]').click();
+  for (let n = 0; n < 8; n++) {
+    const wire = page.locator('#missionWire');
+    if (await wire.isDisabled()) break;
+    await wire.click();
+  }
+  await expect(page.locator('#missionWire')).toBeDisabled();
+  const action = await page.locator('#missionRun').boundingBox();
+  expect(action && action.height).toBeGreaterThanOrEqual(44);
+  await page.locator('#missionRun').click();
+  await expect(page.locator('#missionResult')).toHaveAttribute('data-state', 'pass', { timeout: 20_000 });
+  await page.locator('#missionBack').click();
+  await page.evaluate(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'guestparts';
+    meta.content = 'esp32,breadboard,led,resistor,pushbutton,potentiometer,buzzer,ground,vcc33,vcc5,label,pico,key';
+    document.head.appendChild(meta);
+  });
+  await page.addScriptTag({ url: '/js/guestparts.js?v=5' });
+  await page.locator('#missionsClose').click();
+  await openPanel(page);
+  const locked = page.locator('[data-mission="pico-ldr"]');
+  await expect(locked).toHaveAttribute('data-locked', '1');
+  const before = await page.evaluate(() => ((window as unknown as { app: { proj: { parts: { type: string }[] } } }).app.proj.parts).map((p) => p.type));
+  await locked.click();
+  const after = await page.evaluate(() => ((window as unknown as { app: { proj: { parts: { type: string }[] } } }).app.proj.parts).map((p) => p.type));
+  expect(after).toEqual(before);
+  expect(after).not.toContain('ldr');
+  await expect(page.locator('#schLayTidy')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});

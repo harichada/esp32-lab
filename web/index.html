@@ -249,6 +249,21 @@
 <script src="js/uitoggle.js?v=1"></script>
 <script>if(window.__UI2)document.write('<script src="js/ui2.js?v=20"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=13"><\/script>');</script>
 <script src="js/auth.js?v=10"></script>
+<script>
+/* Missions. Default off. SIM_MISSIONS=1 injects meta name=missions. ?missions=1 forces this visit.
+   Either one loads the panel. With both off this returns immediately and the page is unchanged. */
+(function () {
+  try {
+    var q = new URLSearchParams(location.search).get('missions') || '';
+    q = String(q).trim().toLowerCase();
+    var meta = document.querySelector('meta[name="missions"]');
+    var raw = meta ? String(meta.getAttribute('content') || '').trim().toLowerCase() : '';
+    var on = q === '1' || q === 'true' || q === 'yes' || q === 'on' || raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
+    if (!on) return;
+    document.write('<link rel="stylesheet" href="css/missions.css?v=1"><script src="js/missions.js?v=1"><\/script>');
+  } catch (e) {}
+})();
+</script>
 <p id="mCompileToast" class="m-compile-toast" hidden aria-hidden="true"></p>
 <footer id="legalFoot"><span>Simulator for ESP32 &middot; &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. ESP32, Arduino and Wokwi are trademarks of their respective owners.</span> <a href="notices.html" target="_blank" rel="noopener">Open-source notices</a></footer>
 </body>

@@ -56,6 +56,10 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       puts <meta name="pico" content="0"> on the page so the client skips that script. ?pico=0 forces
       it off and ?pico=1 forces it on, without a second request. ?ui=3 is Studio Dark; it does not
       change the Pico switch by itself.
+      SIM_MISSIONS (default off). Only 1, true, yes, or on puts <meta name="missions" content="1">
+      on the lab page. The page then loads the Missions panel. Unset, 0, or any other value leaves
+      the file unchanged and the panel out. ?missions=1 forces it on for that visit without a second
+      request. It does not change the schematic default.
 """
 import asyncio, contextvars, ctypes, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, argparse
 from email.utils import formatdate
@@ -2885,6 +2889,7 @@ STATUS_STRIP_META = b'<meta name="statusstrip" content="1">'
 UI2_META = b'<meta name="ui2" content="1">'
 PICO_META = b'<meta name="pico" content="1">'
 PICO_OFF_META = b'<meta name="pico" content="0">'
+MISSIONS_META = b'<meta name="missions" content="1">'
 _PICO_OFF = {'0', 'false', 'no', 'off'}
 COMPILE_HINTS_SCRIPT = b'<script src="js/compilehints.js?v=4"></script>'
 STATUS_STRIP_SCRIPT = b'<script src="js/statusstrip.js?v=7"></script>'
@@ -2911,6 +2916,10 @@ def pico_enabled(env=None):
     if raw == '':
         return True
     return raw not in _PICO_OFF
+def missions_enabled(env=None):
+    """True only when SIM_MISSIONS is an explicit on value. Default off."""
+    env = os.environ if env is None else env
+    return str(env.get('SIM_MISSIONS', '0')).strip().lower() in _COMPILE_HINTS_ON
 def lab_page(env=None):
     """Lab HTML and whether it is the file unchanged.
 
@@ -2949,6 +2958,8 @@ def lab_page(env=None):
         head.append(UI2_META)
     if not pico_enabled(env) and b'<meta name="pico"' not in body:
         head.append(PICO_OFF_META)
+    if missions_enabled(env) and b'<meta name="missions"' not in body:
+        head.append(MISSIONS_META)
     if head:
         body = body.replace(b'<head>', b'<head>\n' + b'\n'.join(head), 1)
     scripts = []
