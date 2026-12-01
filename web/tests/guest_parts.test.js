@@ -179,3 +179,24 @@ test('a session refresh locks in place and does not build the palette again', ()
   assert.equal(servo.getAttribute('data-guest-locked'), '1');
   assert.equal(led.getAttribute('data-guest-locked'), null);
 });
+
+test('a guest may place a Pico and open the three Pico examples', () => {
+  require('../js/parts.js');
+  require('../js/examples.js');
+  const Pico = require('../js/parts/pico.js');
+  Pico._force = true;
+  try { Pico.install(); }
+  finally { Pico._force = false; }
+  meta(G.DEFAULTS.join(','));
+  G.noteSession({ signed_in: false });
+  assert.equal(G.allowed('pico'), true);
+  assert.equal(G.allowed('key'), true);
+  assert.equal(G.allowed('servo'), false);
+  assert.equal(G.allowed('irled'), false);
+  assert.equal(G.projectBlocked({ parts: [{ type: 'pico', props: { variant: 'picow' } }, { type: 'key' }] }), false);
+  for (const key of ['pico-blink', 'pico-button', 'pico-pot']) {
+    assert.equal(G.exampleLocked(key), false, key);
+    const types = globalThis.Examples.EX[key]().parts.map((p) => p.type);
+    for (const type of types) assert.equal(G.allowed(type), true, key + ' ' + type);
+  }
+});

@@ -14,6 +14,7 @@
   const STARTER = ['esp32', 'breadboard', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer'];
   const requestedView = new URLSearchParams(location.search).get('view');
   let chip = 'All', prefer2d = false, forceSch = false, sawProject = false, tourOn = false, tourIndex = 0, tourLine = -1, tourNeedle = '';
+  let boardForcePick = false;
   let menu = null, spark = [];
 
   function on() { return document.documentElement.getAttribute('data-ui') === '3'; }
@@ -101,7 +102,7 @@
       <div class="ui3-crumb"><button type="button" id="ui3Name" aria-haspopup="menu" aria-expanded="false">No project</button><span id="ui3Save"></span></div>
       <button type="button" id="ui3Search" aria-keyshortcuts="Control+K">${ic('i-search')}<span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
       <button type="button" id="ui3Code" aria-pressed="false" aria-keyshortcuts="Control+J">Code</button>
-      <div class="ui3-chip" id="ui3ModeDesk"><span>ESP32 DevKit V1</span> <select id="ui3Mode" aria-label="Run as"></select></div>
+      <div class="ui3-chip" id="ui3ModeDesk"><span id="ui3Board">ESP32 DevKit V1</span> <select id="ui3Mode" aria-label="Run as"></select></div>
       <div class="ui3-run"><button type="button" id="ui3Run">Run</button><button type="button" id="ui3RunMore" aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true">▾</span><span class="sr-only">Run options</span></button></div>
       <span id="ui3SwitchSlot"></span>
       <button type="button" id="ui3Help" aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true">?</span><span class="sr-only">Help</span></button>
@@ -458,22 +459,46 @@
     home.tabIndex = 0;
     home.hidden = true;
     home.setAttribute('aria-label', 'Welcome');
-    home.innerHTML = `<button type="button" id="ui3Classic">Classic UI</button><div class="ui3-bento">
-      <article class="ui3-card"><h2>Blink tour</h2>
+    home.innerHTML = `<button type="button" id="ui3Classic">Classic UI</button>
+      <div id="ui3Pick" class="ui3-pick" hidden></div>
+      <div class="ui3-bento" id="ui3Desk">
+      <div id="ui3BoardBar" class="ui3-board-bar" hidden>
+        <button type="button" id="ui3Change">Change board</button>
+        <button type="button" id="ui3Blank">New blank project</button>
+      </div>
+      <article class="ui3-card" id="ui3TourCard"><h2>Blink tour</h2>
         <p class="ui3-lede">Walk the Blink sketch on a real ESP32 DevKit. The tidy schematic stays available beside the breadboard.</p>
         <ol class="ui3-steps"><li>See the GPIO 2 wire to the LED.</li><li>Read pinMode, digitalWrite HIGH, digitalWrite LOW, and delay in the editor.</li><li>Change delay(1000) to delay(100), then run.</li></ol>
         <button type="button" id="ui3StartTour">Start the Blink tour</button></article>
-      <article class="ui3-card"><h2>Recent projects</h2><div id="ui3Recent" class="ui3-recent"></div>
+      <article class="ui3-card" id="ui3PicoCard" hidden><h2>Pico Blink</h2>
+        <p class="ui3-lede">Start on a Raspberry Pi Pico. The sketch blinks an LED on GP15 and the onboard LED on GP25.</p>
+        <button type="button" id="ui3StartPico">Open Pico Blink</button></article>
+      <article class="ui3-card" id="ui3RecentCard"><h2>Recent projects</h2><div id="ui3Recent" class="ui3-recent"></div>
         <p><button type="button" id="ui3Back" hidden>Back to circuit</button></p>
         <p class="ui3-lede">Learn &amp; help</p>
         <p><button type="button" id="ui3HomeKeys">Keyboard shortcuts</button> <a href="notices.html">Open-source notices</a></p>
-        <p class="ui3-lede">Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.</p></article>
+        <p class="ui3-lede" id="ui3Legal">Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.</p></article>
       <div id="ui3Gallery" class="ui3-gallery"></div>
       <div id="ui3AllEx" class="ui3-card ui3-more-ex"><h2>All examples</h2><div id="ui3AllList"></div></div>
     </div>`;
     document.getElementById('main').appendChild(home);
     $('#ui3Classic').onclick = () => { const sw = document.getElementById('uiSwitch'); if (sw) sw.click(); };
     $('#ui3StartTour').onclick = () => startTour();
+    $('#ui3StartPico').onclick = () => openTemplate('pico-blink');
+    $('#ui3Change').onclick = () => { if (window.Boards) Boards.clearBoardQuery(); boardForcePick = true; paintWelcome(); };
+    $('#ui3Blank').onclick = () => {
+      const kind = welcomeBoard();
+      forceSch = true;
+      if (window.Examples && app().importProject(Examples.newBlank(kind))) setHome(false);
+    };
+    $('#ui3Pick').onclick = (e) => {
+      const b = e.target.closest('[data-board]');
+      if (!b || !window.Boards) return;
+      boardForcePick = false;
+      Boards.clearBoardQuery();
+      Boards.remember(b.dataset.board);
+      paintWelcome();
+    };
     $('#ui3Back').onclick = () => setHome(false);
     $('#ui3HomeKeys').onclick = () => click('bKeys');
     const tour = document.createElement('aside');
@@ -500,33 +525,73 @@
     if (back) back.hidden = !(open && app().proj);
     if (open) paintWelcome();
   }
+  function welcomeBoard() {
+    if (!window.Boards) return 'esp32';
+    return Boards.resolve(boardForcePick).board || 'esp32';
+  }
   function paintWelcome() {
     const gallery = document.getElementById('ui3Gallery');
     const all = document.getElementById('ui3AllList');
     const recent = document.getElementById('ui3Recent');
+    const pick = document.getElementById('ui3Pick');
+    const desk = document.getElementById('ui3Desk');
     if (!gallery || !window.Examples) return;
+    const choice = window.Boards ? Boards.resolve(boardForcePick) : { step: 'gallery', board: 'esp32', single: true };
+    const legalText = (!choice.single && choice.board === 'pico')
+      ? 'Simulator for Raspberry Pi Pico. Not affiliated with Raspberry Pi, Arduino, or Wokwi.'
+      : (choice.single || choice.board === 'esp32')
+        ? 'Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.'
+        : 'Circuit simulator. Not affiliated with Espressif, Raspberry Pi, Arduino, or Wokwi.';
+    const legal = document.getElementById('ui3Legal');
+    const moreLegal = document.getElementById('ui3MoreLegal');
+    if (legal) legal.textContent = legalText;
+    if (moreLegal) moreLegal.textContent = legalText;
+    const picking = !choice.single && choice.step === 'pick';
+    if (pick) {
+      pick.hidden = !picking;
+      if (picking) pick.innerHTML = '<h2>Pick a board</h2><p class="ui3-lede">Then you only see that board’s examples.</p><div class="ui3-pick-grid">' + Boards.cardsHtml('ui3-tile board-choice') + '</div>';
+    }
+    if (desk) desk.hidden = picking;
+    if (picking) {
+      const first = pick && pick.querySelector('button');
+      if (first) first.focus();
+      return;
+    }
+    const board = choice.board || 'esp32';
+    const tourCard = document.getElementById('ui3TourCard');
+    const picoCard = document.getElementById('ui3PicoCard');
+    const bar = document.getElementById('ui3BoardBar');
+    const more = document.getElementById('ui3AllEx');
+    if (tourCard) tourCard.hidden = !choice.single && board !== 'esp32';
+    if (picoCard) picoCard.hidden = choice.single || board !== 'pico';
+    if (bar) bar.hidden = !!choice.single;
+    if (more) more.hidden = !choice.single;
     const list = Examples.LIST || [];
     const byKey = Object.fromEntries(list.map((row) => [row[0], row[1]]));
-    gallery.innerHTML = FEATURED.filter(([k]) => byKey[k] || k === 'blank').map(([k, name, level]) =>
-      `<button type="button" class="ui3-tile" data-ex="${esc(k)}"><span class="ui3-level">${esc(level)}</span><strong>${esc(byKey[k] || name)}</strong></button>`).join('');
-    gallery.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
-    if (all) {
-      all.innerHTML = list.map(([k, name]) => `<button type="button" data-ex="${esc(k)}"><span>${esc(name)}</span></button>`).join('');
-      all.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
+    if (choice.single || !window.Boards) {
+      gallery.innerHTML = FEATURED.filter(([k]) => byKey[k] || k === 'blank').map(([k, name, level]) =>
+        `<button type="button" class="ui3-tile" data-ex="${esc(k)}"><span class="ui3-level">${esc(level)}</span><strong>${esc(byKey[k] || name)}</strong></button>`).join('');
+      if (all) all.innerHTML = list.map(([k, name]) => `<button type="button" data-ex="${esc(k)}"><span>${esc(name)}</span></button>`).join('');
+    } else {
+      gallery.innerHTML = Boards.galleryHtml(board, 'ui3-tile');
+      if (all) all.innerHTML = Boards.examplesFor(board).map((item) => `<button type="button" data-ex="${esc(item.key)}"><span>${esc(item.name)}</span></button>`).join('');
     }
+    gallery.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
+    if (all) all.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
     if (recent && app().store && app().store.list) {
       const rows = app().store.list().slice(0, 6);
       recent.innerHTML = rows.length ? rows.map((p) => `<button type="button" data-proj="${esc(p.id)}">${esc(p.name || 'Untitled')}</button>`).join('') : '<p class="ui3-lede">No saved projects yet.</p>';
       recent.onclick = (e) => {
         const b = e.target.closest('[data-proj]'); if (!b) return;
-        if (app().openProject(b.dataset.proj)) { forceSch = !requestedView; setHome(false); }
+        Promise.resolve(app().openProject(b.dataset.proj)).then((ok) => { if (ok) { forceSch = !requestedView; setHome(false); } });
       };
     }
   }
   async function openTemplate(key) {
     if (key === 'blank') {
       forceSch = true;
-      if (window.Examples && app().importProject(Examples.newBlank('esp32'))) setHome(false);
+      const kind = welcomeBoard() === 'pico' ? 'pico' : 'esp32';
+      if (window.Examples && app().importProject(Examples.newBlank(kind))) setHome(false);
       return;
     }
     if (app().ensureExamples) { try { await app().ensureExamples(); } catch (e) { /* examples.js is already on the page */ } }
@@ -738,7 +803,7 @@
     more.setAttribute('role', 'dialog');
     more.setAttribute('aria-modal', 'true');
     more.setAttribute('aria-label', 'More');
-    more.innerHTML = `<h2>Interface</h2><button type="button" data-go="classic">Classic UI</button><h2>Project</h2><p id="ui3moreProj"></p><button type="button" data-go="home">Home</button><h2>Simulation</h2><div id="ui3ModePhone"></div><button type="button" data-go="restart">Restart</button><button type="button" data-go="reset">Reset</button><button type="button" data-go="flags">Build flags</button><h2>View</h2><button type="button" data-go="sch">Schematic</button><button type="button" data-go="2d">Breadboard</button><button type="button" data-go="3d">3D</button><button type="button" data-go="tidy">Tidy layout</button><button type="button" data-go="board">Board layout</button><button type="button" data-go="props">Properties</button><button type="button" data-go="theme">Theme</button><button type="button" data-go="map">Minimap</button><button type="button" data-go="ortho">Right-angle wires</button><button type="button" data-go="flow">Animate current</button><h2>Account</h2><button type="button" data-go="account">Sign in</button><button type="button" data-go="about">About</button><button type="button" data-go="keys">Keyboard shortcuts</button><h2>Legal</h2><a href="notices.html">Open-source notices</a><p>Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.</p><button type="button" data-go="close">Close</button>`;
+    more.innerHTML = `<h2>Interface</h2><button type="button" data-go="classic">Classic UI</button><h2>Project</h2><p id="ui3moreProj"></p><button type="button" data-go="home">Home</button><h2>Simulation</h2><div id="ui3ModePhone"></div><button type="button" data-go="restart">Restart</button><button type="button" data-go="reset">Reset</button><button type="button" data-go="flags">Build flags</button><h2>View</h2><button type="button" data-go="sch">Schematic</button><button type="button" data-go="2d">Breadboard</button><button type="button" data-go="3d">3D</button><button type="button" data-go="tidy">Tidy layout</button><button type="button" data-go="board">Board layout</button><button type="button" data-go="props">Properties</button><button type="button" data-go="theme">Theme</button><button type="button" data-go="map">Minimap</button><button type="button" data-go="ortho">Right-angle wires</button><button type="button" data-go="flow">Animate current</button><h2>Account</h2><button type="button" data-go="account">Sign in</button><button type="button" data-go="about">About</button><button type="button" data-go="keys">Keyboard shortcuts</button><h2>Legal</h2><a href="notices.html">Open-source notices</a><p id="ui3MoreLegal">Simulator for ESP32. Not affiliated with Espressif, Arduino, or Wokwi.</p><button type="button" data-go="close">Close</button>`;
     document.body.appendChild(more);
     more.onclick = (e) => {
       const b = e.target.closest('[data-go]'); if (!b) return;
@@ -771,8 +836,11 @@
   }
   function placeMode() {
     const sel = document.getElementById('ui3Mode'); if (!sel) return;
+    const label = document.getElementById('ui3Board');
     const slot = document.getElementById(phone() ? 'ui3ModePhone' : 'ui3ModeDesk');
-    if (slot && sel.parentNode !== slot) slot.appendChild(sel);
+    if (!slot) return;
+    if (label && label.parentNode !== slot) slot.insertBefore(label, slot.firstChild);
+    if (sel.parentNode !== slot) slot.appendChild(sel);
   }
   function closeMore() {
     document.body.classList.remove('ui3-more');
@@ -794,7 +862,9 @@
     const cat = document.createElement('div'); cat.className = 'pcat'; cat.dataset.cat = 'Starter'; cat.textContent = 'Starter';
     const grid = document.createElement('div'); grid.className = 'pgrid'; grid.dataset.cat = 'Starter';
     list.prepend(grid); list.prepend(cat);
-    STARTER.forEach((t) => { const it = list.querySelector(`.pitem[data-type="${t}"]`); if (it) { it.dataset.cat = 'Starter'; grid.appendChild(it); } });
+    const starter = STARTER.slice();
+    if (window.PicoBoards && PicoBoards.enabled()) starter.push('pico');
+    starter.forEach((t) => { const it = list.querySelector(`.pitem[data-type="${t}"]`); if (it) { it.dataset.cat = 'Starter'; grid.appendChild(it); } });
     document.querySelectorAll('.pitem').forEach((it) => {
       if (it.querySelector('.ui3-spec') || !window.Parts) return;
       const d = Parts.T[it.dataset.type]; if (!d) return;
@@ -897,6 +967,12 @@
     if (saved == null && mm && !mm.classList.contains('off')) click('bMap');
   }
 
+  function boardTitle(p) {
+    if (!p || !p.parts) return 'ESP32 DevKit V1';
+    const pico = p.parts.find((q) => q && q.type === 'pico');
+    if (!pico) return 'ESP32 DevKit V1';
+    return pico.props && pico.props.variant === 'picow' ? 'Pico W' : 'Raspberry Pi Pico';
+  }
   function projectLabel() {
     const p = app() && app().proj;
     if (!p) return 'No project';
@@ -911,6 +987,8 @@
     const p = app() && app().proj;
     const label = projectLabel();
     if (name) name.textContent = label;
+    const board = document.getElementById('ui3Board');
+    if (board) board.textContent = boardTitle(p);
     if (save) save.textContent = !p ? '' : app().readOnly ? 'Example' : app().saveState === 'unsaved' ? 'Not saved' : 'Saved locally';
     const moreName = document.getElementById('ui3moreProj');
     if (moreName && moreName.textContent !== label) moreName.textContent = label;

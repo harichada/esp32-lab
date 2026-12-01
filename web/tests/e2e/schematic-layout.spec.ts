@@ -534,7 +534,7 @@ for (const width of [390, 1280]) {
       localStorage.clear();
       sessionStorage.clear();
     });
-    await page.goto('/?resume=0');
+    await page.goto('/?ex=blink&resume=0');
     await page.waitForFunction(() => {
       const app = (window as unknown as { app?: { proj?: { example?: string; parts?: unknown[] }; schematic?: unknown } }).app;
       return !!(app && app.proj && app.proj.example === 'blink' && app.proj.parts && app.proj.parts.length && app.schematic);

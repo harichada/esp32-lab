@@ -37,6 +37,7 @@
     reset() {
       this.pins = []; for (let g = 0; g < 40; g++) this.pins.push({ out: false, level: 0, pu: false, pd: false, muxpu: false, muxpd: false, rtcpu: false, rtcpd: false, sig: SIG_GPIO });
       this.iomux = {}; this.rtc = {}; this.inBits = 0n; this.version = 0; this.pinLevel = {}; this.pinInput = new Array(40).fill(0);
+      this.wlLed = 0; this.adcBits = undefined;
     }
     pin(g) { return this.pins[g] || { out: false }; }
     _recalcPull(g) { const p = this.pins[g]; p.pu = p.muxpu || p.rtcpu; p.pd = p.muxpd || p.rtcpd; }
@@ -117,7 +118,7 @@
       for (const w of proj.wires) { const a = key(w.a.x, w.a.y), b = key(w.b.x, w.b.y); uf.union(a, b); }
       // every Ground symbol is the global GND: tie them to each other and to the ESP32 GND pins
       const gk = [];
-      for (const p of proj.parts) { if (p.type === 'ground') gk.push(pinKey.get(p.id + ':GND')); if (p.type === 'esp32') gk.push(pinKey.get(p.id + ':GND.1')); }
+      for (const p of proj.parts) { if (p.type === 'ground') gk.push(pinKey.get(p.id + ':GND')); if (p.type === 'esp32') gk.push(pinKey.get(p.id + ':GND.1')); if (p.type === 'pico') gk.push(pinKey.get(p.id + ':GND')); }
       for (let i = 1; i < gk.length; i++) uf.union(gk[0], gk[i]);
       // ground selection
       let gbest = null, gprio = -1;
@@ -213,7 +214,7 @@
           rt.pinV = rt.pinV || []; rt.pinV[g] = v;
         }
         this.partState(p).pinLevel = rt.pinLevel;
-      }
+      } else if (p.type === 'pico' && root.PicoBoards && root.PicoBoards.sample) root.PicoBoards.sample(this, p);
     }
     inputBits(p) { const rt = this.espRuntime(p); let lo = 0, hi = 0; for (let g = 0; g < 40; g++) if (rt.pinInput[g]) { if (g < 32) lo |= (1 << g); else hi |= (1 << (g - 32)); } return { in: lo >>> 0, in1: hi }; }
     pinVoltage(p, name) { const n = this.pinNet.get(p.id + ':' + name); return n > 0 && this.circuit ? this.circuit.v(n) : 0; }
@@ -242,7 +243,7 @@
         const p = this.project.parts.find((q) => q.id === pid); if (!p) continue;
         const d = P.T[p.type]; if (!d) continue;
         // ESP internal Thevenin (V/I/G/R) is not a physical wire current — only discrete mains
-        if (p.type === 'esp32') continue;
+        if (p.type === 'esp32' || p.type === 'pico') continue;
         let I = C.current(e); if (I && typeof I === 'object') I = I.ic || 0;
         if (!isFinite(I) || Math.abs(I) < 1e-15) continue;
         const terms = [];

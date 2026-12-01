@@ -118,6 +118,7 @@ test('welcome loads, stays opt-in, and switches back', async ({ page }) => {
   await page.goto('/?ui=3&resume=0');
   await ready(page);
   await expect(page.locator('#ui3home')).toBeVisible();
+  await page.locator('#ui3Pick [data-board="esp32"]').click();
   await expect(page.locator('#ui3StartTour')).toBeVisible();
   await expect(page.locator('#ui3Gallery')).toContainText('Blink');
   await expect(page.locator('#ui3top h1')).toHaveText('Circuit Lab');
@@ -819,7 +820,8 @@ test.describe('default classic phone can reach Studio Dark', () => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/?ui=2&resume=0');
     await expect.poll(() => page.evaluate(() => document.body.dataset.ui2 === '1')).toBe(true);
-    await page.locator('#ui2Start [data-go="new"]').tap();
+    await page.locator('#ui2Start [data-board="esp32"]').tap();
+    await page.locator('#ui2Start [data-go="blank"]').tap();
     await expect.poll(() => page.evaluate(() => {
       const menu = document.getElementById('mMenu')!.getBoundingClientRect();
       const el = document.elementFromPoint(menu.x + menu.width / 2, menu.y + menu.height / 2);
@@ -885,6 +887,7 @@ async function walkBlinkTour(page: Page, width: number, height: number, tap: boo
   await page.reload();
   await ready(page);
   await expect(page.locator('#ui3home')).toBeVisible();
+  await page.locator('#ui3Pick [data-board="esp32"]').click();
   await expect(page.locator('#ui3home')).toContainText('pinMode');
   await expect(page.locator('#ui3home')).toContainText('delay(100)');
   await tourAct(page, page.locator('#ui3StartTour'), tap);

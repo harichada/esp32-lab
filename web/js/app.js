@@ -84,7 +84,29 @@ async function fetchRetry(u, o, n = 4) {
     }
     // Clear any pending key — this call is actually loading the example.
     try { clStorage.session.removeItem('__pendingEx'); } catch (e) { /* optional resume marker */ }
-    const ex = Examples.EX[k](); ex.example = k;
+    if (projectNeedsPico({ example: k }) && !(window.Parts && Parts.T && Parts.T.pico)) {
+      try { await ensurePicoModule(); }
+      catch (e) { console.warn(e); return picoMissing(); }
+    }
+    if (!window.Examples || !Examples.EX || !Examples.EX[k]) {
+      // Workbench keeps the add-on part scripts (and the examples they register)
+      // until first use. Load them before deciding the example does not exist,
+      // or a link such as ?ex=sensorsjs falls through to "Start a circuit".
+      try { await ensureParts(); }
+      catch (e) { console.warn(e); }
+    }
+    if (!window.Examples || !Examples.EX || !Examples.EX[k]) return false;
+    let ex;
+    try { ex = Examples.EX[k](); }
+    catch (err) {
+      // keylock builds a keypad. That part lives in parts-art.js, which the
+      // workbench also defers, so the first call throws until the artwork loads.
+      try { await ensureParts(); } catch (e) { console.warn(e); }
+      try { await ensureArt(); } catch (e) { console.warn(e); }
+      try { ex = Examples.EX[k](); }
+      catch (err2) { console.warn(err2); return false; }
+    }
+    ex.example = k;
     if (ex.fetch) {
       for (const [name, url] of Object.entries(ex.fetch)) {
         try { const t = await (await fetch(url)).text(); if (name === 'sketch') ex.code = t; else ex.files[name] = t; }
@@ -214,9 +236,42 @@ async function fetchRetry(u, o, n = 4) {
     if (!flushAutosave()) { e.preventDefault(); e.returnValue = ''; }
   });
   function syncDefines() { if (app.proj) app.proj.defines = $('#inDefines').value.split(',').map((x) => x.trim()).filter(Boolean); }
+  function projectNeedsPico(p) {
+    if (!p) return false;
+    if (p.board === 'pico') return true;
+    if (p.example && /^pico-/.test(String(p.example))) return true;
+    if (p.parts && p.parts.some((q) => q && q.type === 'pico')) return true;
+    return false;
+  }
+  let picoModule = null;
+  function ensurePicoModule() {
+    if (window.Parts && Parts.T && Parts.T.pico) {
+      if (window.PicoBoards && PicoBoards.installExamples) PicoBoards.installExamples();
+      return Promise.resolve(true);
+    }
+    if (!picoModule) {
+      picoModule = loadScriptOnce('js/parts/pico.js?v=4').then(() => {
+        if (!window.PicoBoards) throw new Error('pico.js did not register');
+        const prev = PicoBoards._force;
+        PicoBoards._force = true;
+        try { PicoBoards.install(); }
+        finally { PicoBoards._force = prev; }
+        if (!(window.Parts && Parts.T && Parts.T.pico)) throw new Error('pico.js did not register');
+        return true;
+      }).catch((e) => { picoModule = null; throw e; });
+    }
+    return picoModule;
+  }
+  function picoMissing() {
+    toast('This project needs the Raspberry Pi Pico board, and it did not load.', true);
+    return false;
+  }
   function openProject(id) {
     if (!flushAutosave()) return false;
     const p = store.get(id); if (!p) { toast('Project not found', true); return false; }
+    if (projectNeedsPico(p) && !(window.Parts && Parts.T && Parts.T.pico)) {
+      return ensurePicoModule().then(() => openProject(id)).catch((e) => { console.warn(e); return picoMissing(); });
+    }
     try { if (store.current() !== id) store.save(p); }
     catch (e) { showStorageFull(); return false; }
     if (!setProject(p)) return false;
@@ -225,6 +280,9 @@ async function fetchRetry(u, o, n = 4) {
   }
   function importProject(raw) {
     if (!flushAutosave()) return false;
+    if (projectNeedsPico(raw) && !(window.Parts && Parts.T && Parts.T.pico)) {
+      return ensurePicoModule().then(() => importProject(raw)).catch((e) => { console.warn(e); return picoMissing(); });
+    }
     const p = store.importJson(raw);
     return openProject(p.id);
   }
@@ -284,22 +342,26 @@ async function fetchRetry(u, o, n = 4) {
       if (e.target === d) { d.hidden = true; return; }
       const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('tr') && b.closest('tr').dataset.id; const a = b.dataset.a;
       if (a === 'close') d.hidden = true;
-      else if (a === 'new') newBlankDialog(b, (kind) => { if (importProject(Examples.newBlank(kind))) d.hidden = true; });
-      else if (a === 'open') { if (openProject(id)) d.hidden = true; }
+      else if (a === 'new') newBlankDialog(b, (kind) => { Promise.resolve(importProject(Examples.newBlank(kind))).then((ok) => { if (ok) d.hidden = true; }); });
+      else if (a === 'open') { Promise.resolve(openProject(id)).then((ok) => { if (ok) d.hidden = true; }); }
       else if (a === 'ren') { const n = prompt('Rename project', store.list().find((x) => x.id === id).name); if (n) { if (app.proj.id === id) { app.proj.name = n; if (!save()) return; } else { try { store.rename(id, n); } catch (er) { showStorageFull(); return; } } projectsDialog(); } }
       else if (a === 'dup') { if (!flushAutosave()) return; store.duplicate(id); projectsDialog(); }
       else if (a === 'exp') { const t = store.exportJson(id); const bl = new Blob([t], { type: 'application/json' }); const l = document.createElement('a'); l.href = URL.createObjectURL(bl); l.download = (JSON.parse(t).name || 'project').replace(/[^\w.-]+/g, '_') + '.json'; l.click(); }
       else if (a === 'del') { if (confirm('Delete this project? (Export it first if you want a backup)')) { store.remove(id); if (app.proj.id === id) { clearTimeout(saveT); saveT = 0; pendingSave = null; loadExample('blink'); } projectsDialog(); } }
       else if (a === 'srv') { try { const S = await store.listServer(); $('#srvList').innerHTML = '<h4>On the server</h4>' + (S.map((x) => `<div class="row"><span style="flex:1">${P.esc(x.name)}</span><button data-a="pull" data-sid="${P.esc(x.id)}">Open</button></div>`).join('') || '<p class="muted">none</p>'); } catch (er) { toast('Server list failed', true); } }
-      else if (a === 'pull') { try { await store.pullServer(b.dataset.sid, flushAutosave); if (openProject(b.dataset.sid)) d.hidden = true; } catch (er) { toast(er.message, true); } }
+      else if (a === 'pull') { try { await store.pullServer(b.dataset.sid, flushAutosave); if (await Promise.resolve(openProject(b.dataset.sid))) d.hidden = true; } catch (er) { toast(er.message, true); } }
     };
     $('#cbSrv').onchange = (e) => { store.serverSync = e.target.checked; if (e.target.checked && !app.readOnly) save(); };
-    $('#projImp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { const o = JSON.parse(t); if (!importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)) return; d.hidden = true; toast('Imported ' + f.name); } catch (er) { toast('Could not import: ' + er.message, true); } }); };
+    $('#projImp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { const o = JSON.parse(t); Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (!ok) return; d.hidden = true; toast('Imported ' + f.name); }); } catch (er) { toast('Could not import: ' + er.message, true); } }); };
   }
   // "+ New blank" chooser: Basic circuit (bare breadboard, no ESP32) vs ESP32 (DevKit V1, empty sketch, real firmware).
   // Cancel / ✕ / Esc / backdrop close it without touching the current project. Focus is trapped while open.
   function newBlankDialog(opener, onPick) {
     let d = $('#newBlankDlg'); if (!d) { d = document.createElement('div'); d.id = 'newBlankDlg'; d.className = 'modal nb-modal'; document.body.appendChild(d); }
+    const picoOpt = (window.PicoBoards && PicoBoards.enabled())
+      ? `<button class="nb-opt" data-k="pico"><span class="nb-t">Raspberry Pi Pico</span><span class="nb-tag">JS sketch</span>
+          <span class="nb-d">A Pico on a breadboard with an empty JavaScript sketch. pinMode, digitalWrite and analogRead follow the arduino-pico core. QEMU stays ESP32-only.</span></button>`
+      : '';
     d.innerHTML = `<div class="modal-box nb-box" role="dialog" aria-modal="true" aria-labelledby="nbTitle" aria-describedby="nbSub">
       <div class="row"><h3 id="nbTitle" style="flex:1;margin:0">New blank project</h3><button data-a="cancel" aria-label="Close">✕</button></div>
       <p id="nbSub" class="muted nb-sub">What are you building?</p>
@@ -308,6 +370,7 @@ async function fetchRetry(u, o, n = 4) {
           <span class="nb-d">An empty breadboard with no microcontroller. Add batteries, resistors, LEDs, switches and meters. The circuit is solved live, with nothing to compile.</span></button>
         <button class="nb-opt" data-k="esp32"><span class="nb-t">ESP32</span><span class="nb-tag">Real firmware</span>
           <span class="nb-d">An ESP32 DevKit V1 on a breadboard with an empty sketch. Your Arduino code is compiled and run on an emulated ESP32 (QEMU).</span></button>
+        ${picoOpt}
       </div>
       <div class="row nb-foot"><button data-a="cancel">Cancel</button></div></div>`;
     const prevFocus = opener || document.activeElement;
@@ -344,7 +407,7 @@ async function fetchRetry(u, o, n = 4) {
   }
   function openFile(f) {
     const rd = new FileReader();
-    rd.onload = () => { try { const o = JSON.parse(rd.result); if (importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)) toast('Loaded ' + f.name + ' into My Projects'); } catch (e) { toast('Could not load: ' + e.message, true); } };
+    rd.onload = () => { try { const o = JSON.parse(rd.result); Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (ok) toast('Loaded ' + f.name + ' into My Projects'); }); } catch (e) { toast('Could not load: ' + e.message, true); } };
     rd.readAsText(f);
   }
   // ---------------- third-party diagram.json import (interoperability) ----------------
@@ -390,7 +453,29 @@ async function fetchRetry(u, o, n = 4) {
     if (app.codeview && typeof app.codeview.refresh === 'function') app.codeview.refresh(true);
   }
   app.openCodeFile = openCodeFile;
+  function picoOnly() {
+    return !!(window.PicoBoards && PicoBoards.enabled() && app.proj && app.proj.parts
+      && app.proj.parts.some((q) => q.type === 'pico') && !app.proj.parts.some((q) => q.type === 'esp32'));
+  }
+  function syncRunAs() {
+    const sel = document.getElementById('selMode');
+    if (!sel || !window.Boards || !Boards.runAsLabel || !Boards.boardKind) return;
+    const opt = [...sel.options].find((o) => o.value === 'qemu');
+    if (opt) opt.textContent = Boards.runAsLabel(Boards.boardKind(app.proj));
+    const copy = document.getElementById('ui3Mode');
+    if (!copy) return;
+    const value = sel.value;
+    copy.innerHTML = sel.innerHTML;
+    copy.value = value;
+  }
   function modeNote() {
+    syncRunAs();
+    if (picoOnly()) {
+      const hint = $('#executionHint');
+      if (hint) hint.textContent = 'JavaScript runs in this browser with Raspberry Pi Pico pin numbers (arduino-pico). No compile step.';
+      $('#modeNote').innerHTML = '<b>Raspberry Pi Pico.</b> pinMode, digitalWrite, digitalRead, analogRead and delay run in the browser. analogRead is 10-bit by default (the RP2040 measures 12 bits). The onboard LED is GP25; on Pico W it is the wireless-chip LED (pin 64). <span class="warn">Not emulated: MicroPython, PIO, the CYW43439 radio, and QEMU.</span>';
+      return;
+    }
     const hint = $('#executionHint');
     if (hint) hint.textContent = app.proj.mode === 'qemu'
       ? 'Arduino C++ is compiled on the server and runs on a virtual ESP32. No physical board needed.'
@@ -448,6 +533,12 @@ async function fetchRetry(u, o, n = 4) {
   // ---------------- runtimes ----------------
   function sendRun(m) { if (app.run && app.run.ws && app.run.ws.readyState === 1) app.run.ws.send(JSON.stringify(m)); }
   function espPart() { return app.proj.parts.find((q) => q.type === 'esp32'); }
+  function sketchPart() {
+    const esp = espPart();
+    if (esp) return esp;
+    if (window.PicoBoards && PicoBoards.enabled()) return app.proj.parts.find((q) => q.type === 'pico') || null;
+    return null;
+  }
   const OFFLINE = "Can't reach the simulator right now. Your work is saved on this device. Try again in a moment.";
   function statusFace(kind, text) {
     const t = String(text || '').trim();
@@ -857,14 +948,17 @@ async function fetchRetry(u, o, n = 4) {
     if (compileBusy) return;
     syncCode(); stopRun(); app.proj.defines = $('#inDefines').value.split(',').map((s) => s.trim()).filter(Boolean);
     const esp = espPart();
-    if (!esp || app.proj.mode === 'circuit') {   // basic circuit (no ESP32): nothing to compile — the MNA solver already runs live; Run just (re)starts it from t=0
+    const mcu = sketchPart();
+    if (!mcu || app.proj.mode === 'circuit') {   // basic circuit (no ESP32): nothing to compile — the MNA solver already runs live; Run just (re)starts it from t=0
       app.sim.resetState(); app.run = { kind: 'circuit', t0: performance.now() }; setStatus('run', 'running (circuit — no ESP32, no compile)');
       serialAppend('\n[circuit simulation started — no ESP32 in this circuit, so there is no firmware to compile]\n'); return;
     }
     app.sim.resetState(); uartBuf = ''; app.lastBits = null; app.i2c = {}; app.i2cCur = null; app.spi = {}; app.spiMask = -1;
-    if (app.proj.mode === 'js') {
-      const sk = new JsSketchMod.JsSketch(app.proj.code, { sim: app.sim, espPart: esp, serial: serialAppend, onError: (e) => { serialAppend('\n[JS error] ' + e.message + '\n'); setStatus('err', 'error'); } });
-      app.run = { kind: 'js', sketch: sk, t0: performance.now() }; setStatus('run', 'running (JS sketch)');
+    if (app.proj.mode === 'js' || (mcu.type === 'pico' && !esp)) {
+      const sk = new JsSketchMod.JsSketch(app.proj.code, { sim: app.sim, espPart: mcu, serial: serialAppend, onError: (e) => { serialAppend('\n[JS error] ' + e.message + '\n'); setStatus('err', 'error'); } });
+      app.run = { kind: 'js', sketch: sk, t0: performance.now() };
+      setStatus('run', mcu.type === 'pico' ? 'running (Pico JS sketch)' : 'running (JS sketch)');
+      if (mcu.type === 'pico' && app.proj.mode !== 'js') serialAppend('\n[Raspberry Pi Pico runs in the browser. QEMU is ESP32-only.]\n');
       try { await sk.start(); } catch (e) { return; }
       return;
     }
@@ -2138,6 +2232,7 @@ async function fetchRetry(u, o, n = 4) {
       changed: (topo) => {
         if (window.Netlist && app.proj) { try { Netlist.syncFromWires(app.proj); } catch (e) { /* the wires stay; the next load rebuilds the netlist */ } }
         if (topo) app.sim.topoDirty = true; app.sim.dirty = true; invalidateGpio(); autosave(); if (app.schematic) app.schematic.invalidate();
+        syncRunAs();
         if (window.Bom) Bom.sync(document.getElementById('bomView'), app.proj);
       }, beforeEdit,
       netKey: (x, y) => { app.sim.netAt(x, y); return app.sim.uf.find(Math.round(x) + ',' + Math.round(y)); },
@@ -2248,12 +2343,33 @@ async function fetchRetry(u, o, n = 4) {
     // start-up: ?p=<project> > ?ex=<example, read-only> > last open project > legacy single-slot save > Blink example
     const sp = new URLSearchParams(location.search), q = sp.get('ex'), pid = sp.get('p'), saved = clStorage.local.getItem(STORE);
     if (saved && !store.list().length) { try { const o = JSON.parse(saved); if (!o.example) { o.name = o.name || 'My saved project'; store.importJson(o); } } catch (e) { /* ignore */ } clStorage.local.removeItem(STORE); }
+    function refreshWelcomeCounts() {
+      // The first paint can run before add-on examples register. Recount from
+      // the same list Studio Dark reads, once those scripts have loaded.
+      Promise.resolve().then(async () => {
+        try { await ensureExamples(); await ensureParts(); }
+        catch (e) { /* the cards keep whatever is already registered */ }
+        if (window.Boards && Boards.refreshHome) Boards.refreshHome();
+      });
+    }
+    function openWelcome() {
+      if (document.documentElement.dataset.ui === '2' && window.UI2 && UI2.freshStart) UI2.freshStart();
+      else if (document.documentElement.dataset.ui === '3') window.__ui3NeedWelcome = true;
+      else if (window.Boards && !Boards.resolve().single) { Boards.mount(); refreshWelcomeCounts(); }
+      else if (window.Examples) loadExample('blink');
+    }
     if (pid && store.get(pid)) openProject(pid);
-    else if (q && window.Examples && Examples.EX[q]) loadExample(q, { keepLocked: true });
+    else if (q) {
+      // ?ex= still wins. Wait for a deferred example script before giving up,
+      // or the missing factory shows "Start a circuit" instead of the circuit.
+      Promise.resolve(loadExample(q, { keepLocked: true })).then((ok) => {
+        if (ok) return;
+        if (store.current() && store.get(store.current())) openProject(store.current());
+        else openWelcome();
+      });
+    }
     else if (store.current() && store.get(store.current())) openProject(store.current());
-    else if (document.documentElement.dataset.ui === '2' && window.UI2 && UI2.freshStart) UI2.freshStart();
-    else if (document.documentElement.dataset.ui === '3') window.__ui3NeedWelcome = true;
-    else if (window.Examples) loadExample('blink');
+    else openWelcome();
     try {
       const viewQ = sp.get('view');
       if (viewQ === '2d' || viewQ === 'schematic' || viewQ === '3d') {
@@ -2481,6 +2597,7 @@ async function fetchRetry(u, o, n = 4) {
     return app.schematic;
   }
   function flushAddonExamples() {
+    if (window.PicoBoards && PicoBoards.installExamples) PicoBoards.installExamples();
     const reg = window.PartsReg, E = window.Examples;
     if (!reg || !reg.EXS || !E || !E.EX || !E.LIST) return;
     for (const [key, name, factory, group] of reg.EXS) {
@@ -2493,10 +2610,17 @@ async function fetchRetry(u, o, n = 4) {
   function ensureExamples() {
     if (!examplesReady) {
       examplesReady = (async () => {
+        const late = window.__ui2Late;
+        const pending = (late && late.examples) || [];
         if (!(window.Examples && Examples.LIST)) {
-          const list = (window.__ui2Late && window.__ui2Late.examples) || ['js/examples.js?v=45', 'js/basic.js?v=41'];
+          const list = pending.length ? pending : ['js/examples.js?v=48', 'js/basic.js?v=41'];
           for (const src of list) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
-          if (window.__ui2Late) window.__ui2Late.examples = null;
+          if (late) late.examples = null;
+        } else if (pending.length) {
+          // ?ex= writes examples.js during parse and leaves basic.js for later.
+          // Those nine circuits, including b_led, are still part of the 42.
+          for (const src of pending) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
+          late.examples = null;
         }
         if (window.Examples && Examples.EX && typeof Examples.EX.remote === 'function' && !Examples.EX.remote.__ui2wrap) {
           const remoteFactory = Examples.EX.remote;
@@ -2529,7 +2653,7 @@ async function fetchRetry(u, o, n = 4) {
   }
   async function ensureSchematic() {
     if (app.schematic) return app.schematic;
-    const src = (window.__ui2Late && window.__ui2Late.schematic) || 'js/schematic.js?v=77';
+    const src = (window.__ui2Late && window.__ui2Late.schematic) || 'js/schematic.js?v=78';
     if (!window.Schematic) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); return null; } }
     return mountSchematic();
   }

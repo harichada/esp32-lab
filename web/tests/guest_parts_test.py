@@ -50,7 +50,7 @@ class GuestPartsDecisionTests(unittest.TestCase):
         self.assertEqual(
             guestparts.DEFAULT_PARTS,
             ('esp32', 'breadboard', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer',
-             'ground', 'vcc33', 'vcc5', 'label'),
+             'ground', 'vcc33', 'vcc5', 'label', 'pico', 'key'),
         )
 
 
@@ -181,8 +181,8 @@ class GuestPartsHttpTests(unittest.TestCase):
         os.environ.pop('GUEST_PARTS_LIMIT', None)
         body, plain = server.lab_page()
         self.assertFalse(plain)
-        self.assertIn(b'<meta name="guestparts" content="esp32,breadboard,led,resistor,pushbutton,potentiometer,buzzer,ground,vcc33,vcc5,label">', body)
-        self.assertIn(b'js/guestparts.js?v=4', body)
+        self.assertIn(b'<meta name="guestparts" content="esp32,breadboard,led,resistor,pushbutton,potentiometer,buzzer,ground,vcc33,vcc5,label,pico,key">', body)
+        self.assertIn(b'js/guestparts.js?v=5', body)
         os.environ['GUEST_PARTS_LIMIT'] = '0'
         body, plain = server.lab_page()
         self.assertNotIn(b'name="guestparts"', body)

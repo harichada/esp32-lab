@@ -32,9 +32,11 @@ import re
 #   vcc33         3.3 V supply
 #   vcc5          5 V supply
 #   label         Text label (a net label on the sheet)
+#   pico          Raspberry Pi Pico. Pico W is props.variant picow, not another type.
+#   key           Push button used by the Pico button example (not pushbutton)
 DEFAULT_PARTS = (
     'esp32', 'breadboard', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer',
-    'ground', 'vcc33', 'vcc5', 'label',
+    'ground', 'vcc33', 'vcc5', 'label', 'pico', 'key',
 )
 MESSAGE = 'Sign in free to use this part'
 _ON = {'1', 'true', 'yes', 'on'}
