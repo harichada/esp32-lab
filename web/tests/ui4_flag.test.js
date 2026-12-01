@@ -18,8 +18,9 @@ test('index.html offers ui=4 beside ui=2 and ui=3, and does not set it in the ma
   assert.match(index, /q==='2'/);
   assert.match(index, /q==='0'\|\|q==='1'\|\|q==='off'/);
   assert.match(index, /metaOn\('ui4'\)/);
-  assert.match(index, /css\/ui4\.css\?v=1/);
-  assert.match(index, /js\/ui4\.js\?v=1/);
+  assert.match(index, /css\/ui4\.css\?v=2/);
+  assert.match(index, /js\/ui4\/boardart\.js\?v=1/);
+  assert.match(index, /js\/ui4\.js\?v=2/);
   assert.match(index, /window\.__UI4/);
   assert.match(index, /css\/ui3\.css/);
   assert.match(index, /css\/ui2\.css/);
@@ -38,5 +39,15 @@ test('the Night Bench tokens and skin stay behind the flag', () => {
   assert.match(css, /#1E0E04/);
   assert.match(css, /letter-spacing:\.09em/);
   assert.match(js, /data-ui'\) !== '4'/);
-  assert.doesNotMatch(js, /pinMode|digitalWrite|editor|stage/);
+  assert.match(js, /Skip to editor/);
+  assert.match(js, /showLanding/);
+  assert.doesNotMatch(js, /pinMode|digitalWrite|getContext/);
+  assert.match(css, /#boardHome \.board-primary \.board-line/);
+  assert.match(css, /#uiSwitch/);
+  assert.match(css, /#mTryUi/);
+  assert.match(css, /--strip-top/);
+  assert.match(css, /min-width:40px/);
+  assert.match(css, /#authDlgClose/);
+  assert.match(css, /\.tk-c\{color:#B7C0CE/);
+  assert.match(css, /#nightLand/);
 });

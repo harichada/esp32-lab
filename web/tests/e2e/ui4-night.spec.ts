@@ -121,6 +121,51 @@ test('Night Bench loads at 1440 with the copper primary', async ({ page }) => {
   expect(label.transform).toBe('uppercase');
   expect(label.family.toLowerCase()).toContain('jetbrains');
   expect(label.spacing).not.toBe('normal');
+  const stop = await page.locator('#bStop').evaluate((el) => el.getBoundingClientRect().width);
+  expect(stop).toBeGreaterThanOrEqual(40);
+  const strip = await page.evaluate(() => {
+    const el = document.getElementById('compileStrip') as HTMLElement;
+    const bar = document.getElementById('top') as HTMLElement;
+    el.hidden = false;
+    el.textContent = 'error: expected a semicolon';
+    const edge = bar.getBoundingClientRect().bottom;
+    document.documentElement.style.setProperty('--strip-top', edge + 'px');
+    const box = el.getBoundingClientRect();
+    return { top: box.top, edge, stripZ: getComputedStyle(el).zIndex, barZ: getComputedStyle(bar).zIndex };
+  });
+  expect(strip.top).toBeGreaterThanOrEqual(strip.edge - 1);
+  expect(Number(strip.stripZ)).toBeLessThan(Number(strip.barZ));
+  await page.evaluate(() => { document.getElementById('projKind')!.textContent = 'Example · read-only'; });
+  await expect.poll(() => page.locator('#projKind').getAttribute('title')).toBe('Example · read-only');
+  const clipped = await page.locator('#projKind').evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  expect(clipped).toBe(false);
+  await expect(page.locator('#nightLand')).toHaveCount(0);
+  await expect(page.locator('#uiSwitch')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('a new visitor on /?ui=4 sees the landing and can skip to the editor', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?ui=4');
+  await ready(page);
+  const land = page.locator('#nightLand');
+  await expect(land).toBeVisible();
+  await expect(land.locator('.night-hero-svg')).toBeVisible();
+  await expect(land.locator('[data-night-board="esp32"] .ba-pcb')).toHaveCount(1);
+  await expect(land.locator('[data-night-board="pico"]')).toBeVisible();
+  await land.locator('.night-skip').click();
+  await expect(land).toBeHidden();
+  await expect(page.locator('#boardHome')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a saved project skips the landing', async ({ page }) => {
+  const errors = await install(page);
+  await page.addInitScript(() => { localStorage.setItem('esp32lab.current.v1', 'p-saved'); });
+  await page.goto('/?ui=4');
+  await ready(page);
+  await expect(page.locator('#nightLand')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -138,14 +183,28 @@ test('Night Bench fits a 390px phone, including the more sheet', async ({ page }
   await onScreen(page, '#boardHome', 390, 844);
   await onScreen(page, '#boardHome [data-board="esp32"]', 390, 844);
   await onScreen(page, '#boardHome [data-board="pico"]', 390, 844);
+  await expect(page.locator('#boardHome [data-board="esp32"] .ba-pcb')).toHaveCount(1);
+  const gap = await page.evaluate(() => {
+    const bar = document.getElementById('top')!.getBoundingClientRect().bottom;
+    const title = document.querySelector('#boardHome h2')!.getBoundingClientRect().top;
+    return title - bar;
+  });
+  expect(gap).toBeGreaterThanOrEqual(-1);
   await page.locator('#boardHome [data-board="esp32"]').click();
   await onScreen(page, '#boardHome .board-primary', 390, 844);
-  const starter = await page.locator('#boardHome .board-primary').evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(starter).toContain('242');
+  const starter = await page.locator('#boardHome .board-primary .board-line').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { color: s.color.replace(/\s/g, ''), image: getComputedStyle(el.parentElement as HTMLElement).backgroundImage };
+  });
+  expect(starter.color).toBe('rgb(30,14,4)');
+  expect(starter.image).toContain('242');
   await page.locator('#boardHome [data-blank]').click();
   await expect(page.locator('#boardHome')).toBeHidden();
   await page.locator('#mMenu').click();
   await onScreen(page, '#mMore', 390, 844);
+  await expect(page.locator('#mTryUi')).toBeHidden();
+  const partsChip = await page.locator('#mParts').evaluate((el) => getComputedStyle(el).color.replace(/\s/g, ''));
+  expect(partsChip).toBe('rgb(238,241,246)');
   await page.locator('#mMore [data-d="code"]').click();
   await onScreen(page, '#dock', 390, 844);
   await page.locator('#dock .m-x').click();

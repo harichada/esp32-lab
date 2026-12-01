@@ -166,7 +166,8 @@
     const cards = available().map((id) => {
       const info = INFO[id];
       const n = count(id);
-      const button = '<button type="button" class="' + cls + '" data-board="' + id + '">' + art(id) +
+      const draw = (root.Boards && root.Boards.art) || art;
+      const button = '<button type="button" class="' + cls + '" data-board="' + id + '">' + draw(id) +
         '<span class="board-copy"><strong>' + esc(info.title) + '</strong><span class="board-line">' + esc(info.line) + '</span>' +
         '<span class="board-count">' + n + ' example' + (n === 1 ? '' : 's') + '</span></span></button>';
       const extra = cardExtras(id);
