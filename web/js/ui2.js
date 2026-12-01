@@ -821,6 +821,7 @@
       items = [[auth.status === 'error' ? 'Sign in (retry)' : 'Sign in', 'bSignIn'], ...items];
     }
     items = [['Try new UI (Studio Dark)', 'uiSwitch'], ...items];
+    if (document.getElementById('missionsPanel')) items.splice(1, 0, ['Missions', 'bMissionsFloat']);
     pop.innerHTML = items.map(([label, id]) => `<button type="button" role="menuitem" data-go="${id}">${label}</button>`).join('');
     if (auth && auth.signed_in) {
       const summary = document.createElement('div'); summary.className = 'ui2-account-summary'; summary.setAttribute('role', 'none');
