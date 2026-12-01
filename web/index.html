@@ -243,11 +243,11 @@
 })();
 </script>
 <script src="js/viewchrome.js?v=2"></script>
-<script src="js/boards.js?v=4"></script>
+<script src="js/boards.js?v=5"></script>
 <script src="js/app.js?v=120"></script>
 <script src="js/mobile.js?v=73"></script>
 <script src="js/uitoggle.js?v=1"></script>
-<script>if(window.__UI2)document.write('<script src="js/ui2.js?v=21"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=13"><\/script>');</script>
+<script>if(window.__UI2)document.write('<script src="js/ui2.js?v=22"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=14"><\/script>');</script>
 <script src="js/auth.js?v=10"></script>
 <script>
 /* Missions. Default off. SIM_MISSIONS=1 injects meta name=missions. ?missions=1 forces this visit.
@@ -261,6 +261,27 @@
     var on = q === '1' || q === 'true' || q === 'yes' || q === 'on' || raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
     if (!on) return;
     document.write('<link rel="stylesheet" href="css/missions.css?v=3"><script src="js/missions.js?v=3"><\/script>');
+  } catch (e) {}
+})();
+</script>
+<script>
+/* Lessons, quiz, and compare. Each flag defaults off.
+   SIM_LESSONS / ?lessons=1, SIM_QUIZ / ?quiz=1, SIM_COMPARE / ?compare=1.
+   A flag that is off does not load its script. With all three off this returns immediately. */
+(function () {
+  try {
+    function on(name) {
+      var q = String(new URLSearchParams(location.search).get(name) || '').trim().toLowerCase();
+      var meta = document.querySelector('meta[name="' + name + '"]');
+      var raw = meta ? String(meta.getAttribute('content') || '').trim().toLowerCase() : '';
+      return q === '1' || q === 'true' || q === 'yes' || q === 'on' || raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
+    }
+    var lessons = on('lessons'), quiz = on('quiz'), compare = on('compare');
+    if (!lessons && !quiz && !compare) return;
+    document.write('<link rel="stylesheet" href="css/learn.css?v=2"><script src="js/boardfacts.js?v=4"><\/script>');
+    if (lessons) document.write('<script src="js/lessons.js?v=1"><\/script>');
+    if (quiz) document.write('<script src="js/quiz.js?v=1"><\/script>');
+    if (compare) document.write('<script src="js/compare.js?v=1"><\/script>');
   } catch (e) {}
 })();
 </script>
