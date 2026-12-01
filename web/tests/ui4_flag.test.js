@@ -18,9 +18,9 @@ test('index.html offers ui=4 beside ui=2 and ui=3, and does not set it in the ma
   assert.match(index, /q==='2'/);
   assert.match(index, /q==='0'\|\|q==='1'\|\|q==='off'/);
   assert.match(index, /metaOn\('ui4'\)/);
-  assert.match(index, /css\/ui4\.css\?v=2/);
-  assert.match(index, /js\/ui4\/boardart\.js\?v=1/);
-  assert.match(index, /js\/ui4\.js\?v=2/);
+  assert.match(index, /css\/ui4\.css\?v=3/);
+  assert.match(index, /js\/ui4\/boardart\.js\?v=2/);
+  assert.match(index, /js\/ui4\.js\?v=3/);
   assert.match(index, /window\.__UI4/);
   assert.match(index, /css\/ui3\.css/);
   assert.match(index, /css\/ui2\.css/);
@@ -50,4 +50,16 @@ test('the Night Bench tokens and skin stay behind the flag', () => {
   assert.match(css, /#authDlgClose/);
   assert.match(css, /\.tk-c\{color:#B7C0CE/);
   assert.match(css, /#nightLand/);
+  assert.match(css, /text-overflow:ellipsis/);
+  assert.match(css, /body\.m #bForce2d\{height:44px/);
+});
+
+test('the landing follows the app base path', () => {
+  const night = require('../js/ui4.js');
+  assert.equal(night.isAppHome('/'), true);
+  assert.equal(night.isAppHome('/index.html'), true);
+  assert.equal(night.isAppHome('/staging/'), true);
+  assert.equal(night.isAppHome('/staging'), true);
+  assert.equal(night.isAppHome('/staging/index.html'), true);
+  assert.equal(night.isAppHome('/staging/sketch.ino'), false);
 });

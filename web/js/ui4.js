@@ -1,5 +1,16 @@
 /* Night Bench. Loaded only when data-ui="4". The skin, the landing, and the board drawings stay here. */
 (function (root) {
+  function isAppHome(path) {
+    let p = String(path || '/');
+    if (p.charAt(0) !== '/') p = '/' + p;
+    p = p.replace(/\/index\.html$/, '/');
+    if (p === '/' || p.charAt(p.length - 1) === '/') return true;
+    const last = p.slice(p.lastIndexOf('/') + 1);
+    return last.indexOf('.') < 0;
+  }
+  root.NightBench = { isAppHome: isAppHome };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { isAppHome: isAppHome };
+
   const doc = root.document;
   if (!doc || doc.documentElement.getAttribute('data-ui') !== '4') return;
 
@@ -87,6 +98,46 @@
   }
   tipKind();
 
+  function keepStatus() {
+    const st = doc.getElementById('status');
+    const pill = doc.getElementById('stText');
+    if (!st || !pill || typeof MutationObserver !== 'function') return;
+    let busy = false;
+    const apply = function () {
+      if (busy) return;
+      const full = (st.getAttribute('title') || pill.getAttribute('aria-label') || '').trim();
+      const shown = (pill.textContent || '').trim();
+      if (!full) return;
+      busy = true;
+      if (st.getAttribute('title') !== full) st.setAttribute('title', full);
+      if (pill.getAttribute('aria-label') !== full) pill.setAttribute('aria-label', full);
+      const tick = doc.getElementById('mTicker');
+      if (tick && tick.getAttribute('title') !== full) tick.setAttribute('title', full);
+      if (shown && shown.length < full.length && full.toLowerCase().indexOf(shown.toLowerCase()) === 0 && pill.textContent !== full) {
+        pill.textContent = full;
+      }
+      busy = false;
+    };
+    apply();
+    new MutationObserver(apply).observe(pill, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(apply).observe(st, { attributes: true, attributeFilter: ['title'] });
+  }
+  keepStatus();
+
+  doc.addEventListener('click', function (e) {
+    const btn = e.target.closest && e.target.closest('.ba-legend-btn');
+    if (!btn || !on()) return;
+    const id = btn.getAttribute('data-legend');
+    const fig = btn.closest('.ba-fig');
+    if (!fig) return;
+    fig.querySelectorAll('.learn-spot').forEach(function (spot) {
+      spot.classList.toggle('is-hint', spot.getAttribute('data-spot') === id);
+    });
+    fig.querySelectorAll('.ba-legend-btn').forEach(function (item) {
+      item.setAttribute('aria-pressed', item === btn ? 'true' : 'false');
+    });
+  });
+
   function store() {
     return root.clStorage && root.clStorage.local ? root.clStorage.local : root.localStorage;
   }
@@ -118,7 +169,7 @@
   function showLanding() {
     if (!on() || !root.BoardArt) return false;
     const path = root.location.pathname || '/';
-    const home = path === '/' || /\/index\.html$/.test(path);
+    const home = isAppHome(path);
     if (!home || workspaceQuery() || hasSavedWork() || skipped()) return false;
     return true;
   }

@@ -154,6 +154,8 @@ test('a new visitor on /?ui=4 sees the landing and can skip to the editor', asyn
   await expect(land.locator('.night-hero-svg')).toBeVisible();
   await expect(land.locator('[data-night-board="esp32"] .ba-pcb')).toHaveCount(1);
   await expect(land.locator('[data-night-board="pico"]')).toBeVisible();
+  const legend = await land.locator('.ba-legend').evaluate((el) => getComputedStyle(el).display);
+  expect(legend).toBe('none');
   await land.locator('.night-skip').click();
   await expect(land).toBeHidden();
   await expect(page.locator('#boardHome')).toBeVisible();
@@ -175,6 +177,10 @@ test('Night Bench fits a 390px phone, including the more sheet', async ({ page }
   await page.setViewportSize({ width: 390, height: 844 });
   await night(page, 390, 844);
   await expect(page.locator('body')).toHaveClass(/\bm\b/);
+  const forceH = await page.locator('#bForce2d').evaluate((el) => el.getBoundingClientRect().height);
+  expect(forceH).toBeGreaterThanOrEqual(44);
+  const partsBorder = await page.locator('#mParts').evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(partsBorder).not.toContain('34, 211, 238');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await onScreen(page, '#mIgnite', 390, 844);
@@ -212,5 +218,66 @@ test('Night Bench fits a 390px phone, including the more sheet', async ({ page }
   await onScreen(page, '#palette', 390, 844);
   const still = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(still).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
+
+test('Power lights 3V3 and GND on the Night Bench pin guide', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?ui=4&lessons=1&resume=0');
+  await ready(page);
+  await page.locator('[data-learn="esp32"]').click();
+  const panel = page.locator('#learnPanel');
+  await expect(panel).toBeVisible();
+  await panel.locator('[data-group="power"]').click();
+  const hot = await panel.locator('.learn-spot.is-hot').evaluateAll((els) => els.map((el) => el.getAttribute('data-spot')).sort());
+  expect(hot).toEqual(['gnd', 'v33']);
+  expect(errors).toEqual([]);
+});
+
+test('a /staging/ mount shows the landing', async ({ page }) => {
+  const errors = await install(page);
+  await page.route(/\/staging\/?(?:\?|$)/, async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const res = await route.fetch({ url: 'http://127.0.0.1:4173/index.html' });
+    const body = (await res.text()).replace('<head>', '<head><base href="/">');
+    await route.fulfill({ status: 200, contentType: 'text/html', body });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/staging/?ui=4');
+  await ready(page);
+  await expect(page.locator('#nightLand')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a phone compile status keeps the full sentence', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?ui=4&ex=blink');
+  await ready(page);
+  const copy = await page.locator('#bCopy').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { color: s.color.replace(/\s/g, ''), transform: s.textTransform, shadow: s.boxShadow, h: el.getBoundingClientRect().height };
+  });
+  expect(copy.color).toBe('rgb(30,14,4)');
+  expect(copy.transform).toBe('none');
+  expect(copy.shadow).toBe('none');
+  expect(copy.h).toBeGreaterThanOrEqual(44);
+  const full = 'sketch.ino:12:1: error: expected a semicolon before the next statement';
+  await page.evaluate((sentence) => {
+    const st = document.getElementById('status') as HTMLElement;
+    const pill = document.getElementById('stText') as HTMLElement;
+    st.setAttribute('title', sentence);
+    pill.textContent = 'sketch.i';
+  }, full);
+  await expect.poll(() => page.locator('#stText').getAttribute('aria-label')).toBe(full);
+  const clip = await page.locator('#stText').evaluate((el) => ({
+    text: el.textContent,
+    clipped: el.scrollWidth > el.clientWidth + 1,
+    overflow: getComputedStyle(el).textOverflow,
+  }));
+  expect(clip.text).toBe(full);
+  expect(clip.overflow).toBe('ellipsis');
+  expect(clip.clipped).toBe(true);
   expect(errors).toEqual([]);
 });
