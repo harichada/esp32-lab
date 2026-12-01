@@ -113,6 +113,12 @@ header#top.hdr-tight{gap:6px;padding-right:8px}header#top.hdr-tight .tb{gap:4px}
 #main{display:grid;grid-template-columns:var(--palW) minmax(0,1fr) 4px var(--sideW);height:calc(100% - 70px);position:relative}
 body.c-palette #main{grid-template-columns:0 minmax(0,1fr) 4px var(--sideW)}body.c-side #main{grid-template-columns:var(--palW) minmax(0,1fr) 0 0}body.c-palette.c-side #main{grid-template-columns:0 minmax(0,1fr) 0 0}
 body.c-palette #palette,body.c-side #side,body.c-side #sideResizer{display:none}
+/* display:none takes #palette out of the grid, so #center auto-places into the 0-width first track and the canvas disappears. Keep the canvas in the flexible column so it grows into the freed space. Below 901px the layout is a single column and must stay auto-placed. */
+@media (min-width:901px){
+  body.c-palette #center{grid-column:2;grid-row:1}
+  body.c-palette #sideResizer{grid-column:3;grid-row:1}
+  body.c-palette #side{grid-column:4;grid-row:1}
+}
 .panel{background:var(--l1);min-width:0;min-height:0}
 .panel-h{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--s2) 0 var(--s3);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--line);flex:none}
 #palette{border-right:1px solid var(--line);display:flex;flex-direction:column}
