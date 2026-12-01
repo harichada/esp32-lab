@@ -1,0 +1,157 @@
+// Night Bench (?ui=4) is off unless asked. Classic, Workbench, and Studio Dark stay available.
+import { test, expect, type Page } from '@playwright/test';
+
+async function install(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
+  await page.addInitScript(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    if (host === '127.0.0.1' || host === 'localhost') return route.fallback();
+    return route.abort();
+  });
+  await page.route('**/auth/session', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ signed_in: false, providers: { google: true, github: true }, csrf: '', display_name: '' }),
+  }));
+  await page.route('**/api/**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '{"ok":true}',
+  }));
+  return errors;
+}
+
+async function ready(page: Page) {
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { app?: { cmd?: unknown } }).app?.cmd)).toBe(true);
+}
+
+async function uiAssets(page: Page) {
+  return page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('ui4')));
+}
+
+test('the flag off loads no Night Bench assets or class', async ({ page }) => {
+  const errors = await install(page);
+  await page.goto('/?resume=0');
+  await ready(page);
+  expect(await uiAssets(page)).toEqual([]);
+  const mark = await page.evaluate(() => ({
+    ui: document.documentElement.getAttribute('data-ui') || '',
+    cls: document.documentElement.className + ' ' + document.body.className,
+    body: document.body.dataset.ui4 || '',
+  }));
+  expect(mark.ui).not.toBe('4');
+  expect(mark.cls).not.toMatch(/ui4/);
+  expect(mark.body).toBe('');
+  expect(errors).toEqual([]);
+});
+
+async function injectUi4(page: Page) {
+  await page.route('**/*', async (route) => {
+    const req = route.request();
+    if (req.resourceType() !== 'document' || !req.url().includes('resume=0')) return route.fallback();
+    const res = await route.fetch();
+    const body = (await res.text()).replace('<head>', '<head><meta name="ui4" content="1">');
+    await route.fulfill({ status: 200, contentType: 'text/html', body });
+  });
+}
+
+test('?ui=0 wins over a Night Bench meta tag', async ({ page }) => {
+  const errors = await install(page);
+  await injectUi4(page);
+  await page.goto('/?ui=0&resume=0');
+  await ready(page);
+  expect(await uiAssets(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui') || '')).not.toBe('4');
+  expect(errors).toEqual([]);
+});
+
+test('a ui4 meta tag loads Night Bench, and ?ui=2 still loads Workbench', async ({ page }) => {
+  const errors = await install(page);
+  await injectUi4(page);
+  await page.goto('/?resume=0');
+  await ready(page);
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui'))).toBe('4');
+  const assets = await uiAssets(page);
+  expect(assets.some((n) => n.includes('css/ui4.css'))).toBe(true);
+  expect(assets.some((n) => n.includes('js/ui4.js'))).toBe(true);
+  await page.goto('/?ui=2&resume=0');
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-ui'))).toBe('2');
+  expect(errors).toEqual([]);
+});
+
+async function night(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto('/?ui=4&resume=0');
+  await ready(page);
+  await expect.poll(() => page.evaluate(() => document.body.dataset.ui4)).toBe('1');
+  const assets = await uiAssets(page);
+  expect(assets.some((n) => n.includes('css/ui4.css'))).toBe(true);
+  expect(assets.some((n) => n.includes('js/ui4.js'))).toBe(true);
+  expect(assets.some((n) => n.includes('css/ui4/tokens.css'))).toBe(true);
+}
+
+async function onScreen(page: Page, selector: string, width: number, height: number) {
+  await expect.poll(async () => page.evaluate(({ selector, width, height }) => {
+    const el = document.querySelector(selector);
+    if (!el) return 'missing';
+    const r = el.getBoundingClientRect();
+    const ok = r.width > 2 && r.height > 2 && r.left >= -1 && r.top >= -1 && r.right <= width + 1 && r.bottom <= height + 1;
+    if (ok) return '';
+    const s = getComputedStyle(el);
+    return `${selector} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} pos=${s.position} max=${s.maxHeight} tf=${s.transform}`;
+  }, { selector, width, height }), { timeout: 4000 }).toBe('');
+}
+
+test('Night Bench loads at 1440 with the copper primary', async ({ page }) => {
+  const errors = await install(page);
+  await night(page, 1440, 900);
+  const run = page.locator('#bRun');
+  const paint = await run.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { image: s.backgroundImage, color: s.color, radius: s.borderRadius, h: el.getBoundingClientRect().height };
+  });
+  expect(paint.image).toContain('242');
+  expect(paint.color.replace(/\s/g, '')).toBe('rgb(30,14,4)');
+  expect(parseFloat(paint.radius)).toBeGreaterThan(20);
+  expect(paint.h).toBeGreaterThanOrEqual(44);
+  const label = await page.locator('.panel-h').first().evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { transform: s.textTransform, family: s.fontFamily, spacing: s.letterSpacing };
+  });
+  expect(label.transform).toBe('uppercase');
+  expect(label.family.toLowerCase()).toContain('jetbrains');
+  expect(label.spacing).not.toBe('normal');
+  expect(errors).toEqual([]);
+});
+
+test('Night Bench fits a 390px phone, including the more sheet', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await night(page, 390, 844);
+  await expect(page.locator('body')).toHaveClass(/\bm\b/);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await onScreen(page, '#mIgnite', 390, 844);
+  await onScreen(page, '#mHub', 390, 844);
+  await onScreen(page, '#mMenu', 390, 844);
+  await onScreen(page, '#boardHome', 390, 844);
+  await onScreen(page, '#boardHome [data-board="esp32"]', 390, 844);
+  await onScreen(page, '#boardHome [data-board="pico"]', 390, 844);
+  await page.locator('#boardHome [data-board="esp32"]').click();
+  await onScreen(page, '#boardHome .board-primary', 390, 844);
+  const starter = await page.locator('#boardHome .board-primary').evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(starter).toContain('242');
+  await page.locator('#boardHome [data-blank]').click();
+  await expect(page.locator('#boardHome')).toBeHidden();
+  await page.locator('#mMenu').click();
+  await onScreen(page, '#mMore', 390, 844);
+  await page.locator('#mMore [data-d="code"]').click();
+  await onScreen(page, '#dock', 390, 844);
+  await page.locator('#dock .m-x').click();
+  await page.locator('#mParts').click();
+  await onScreen(page, '#palette', 390, 844);
+  const still = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(still).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
