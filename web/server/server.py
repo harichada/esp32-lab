@@ -71,6 +71,8 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
 import asyncio, contextvars, ctypes, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, argparse
 from email.utils import formatdate
 import diskkeep
+import accesslimits
+import secheaders
 import staging
 import auth
 import https
@@ -207,6 +209,7 @@ STOP_ON_1001 = os.environ.get('SIM_STOP_ON_1001', '0') == '1'   # old behaviour:
 import builtins as _b, datetime as _dt
 def print(*a, **k): _b.print(_dt.datetime.now().strftime('%F %T'), *a, **{**k, 'flush': True})  # keep QEMU alive this long after the browser websocket drops
 staging.set_logger(print)
+secheaders.set_logger(print)
 RING_BYTES = 48 * 1024 * 1024
 MAX_RUNS = min(MAX_RUNS, int(os.environ.get('SIM_MAX_RUNS_HARD', '6')))
 CLOSED_GRACE = float(os.environ.get('SIM_CLOSED_GRACE', '90'))  # tab closed/reloaded (pagehide): keep QEMU this long for a reload to re-attach
@@ -232,12 +235,20 @@ staging.configure(max_body=MAX_BODY, sim_authed=_authed)
 staging.apply_env()
 @app.middleware('http')
 async def gate(request: Request, call_next):
+    """Access checks and caching rules (``_gate``), then the security headers on whatever comes back."""
+    return secheaders.apply(await _gate(request, call_next))
+async def _gate(request: Request, call_next):
     if request.url.path.startswith('/server'):
         return PlainTextResponse('not found', 404)
     if not _authed(request.query_params, request.cookies):
         return PlainTextResponse('unauthorized', 401)
-    if request.method == 'POST' and int(request.headers.get('content-length') or 0) > MAX_BODY:
-        return PlainTextResponse('request too large', 413)
+    if request.method == 'POST':
+        try:
+            declared = int(request.headers.get('content-length') or 0)
+        except ValueError:
+            return PlainTextResponse('bad content-length', 400)
+        if declared > MAX_BODY:
+            return PlainTextResponse('request too large', 413)
     blocked = staging.access_gate(request)
     if blocked is not None:
         if blocked.status_code in (301, 302, 303, 307, 308):
@@ -1606,7 +1617,7 @@ from collections import deque
 SESSIONS = {}
 class Link:
     def __init__(self, sid):
-        self.sid = sid; self.ws = None; self.n = 0; self.ring = deque(); self.size = 0; self.q = asyncio.Queue()
+        self.sid = sid; self.ip = None; self.ws = None; self.n = 0; self.ring = deque(); self.size = 0; self.q = asyncio.Queue()
         self.detached_at = time.monotonic(); self.pending_req = lambda: []; self.done = False; self.resumes = 0; self.soft = False
         # GPIO, UART, heartbeats, and the final exit frame share one socket.
         # Two overlapping send_text calls corrupt it, and the browser then sees
@@ -2251,9 +2262,32 @@ async def run(ws: WebSocket, bid: str):
                 await asyncio.sleep(0.1)
     if len(runs) >= MAX_RUNS:
         await ws.send_json({'t': 'error', 'msg': 'too many concurrent runs'}); await ws.close(); return
-    sid = secrets.token_hex(8); link = SESSIONS[sid] = Link(sid)
-    await link.send_json({'t': 'session', 'sid': sid, 'grace_s': RESUME_GRACE, 'cap_s': RUN_CAP})
-    await link.attach(ws, 0)
+    # One address may not hold every slot. Its own abandoned runs are ended first, so a visitor who
+    # closed a tab is not locked out by the run that tab left behind.
+    client = accesslimits.bucket(https.client_ip(ws.scope))
+    cap = accesslimits.per_ip_cap(MAX_RUNS)
+    for l_ in accesslimits.to_evict(SESSIONS.values(), client, cap, time.monotonic(), accesslimits.own_evict_after()):
+        await l_.q.put({'t': 'stop', 'why': 'evicted for a new run from the same address'})
+        for _ in range(50):
+            if l_.done: break
+            await asyncio.sleep(0.1)
+    if accesslimits.over_cap(SESSIONS.values(), client, cap):
+        print('run rejected reason=per_client cap=%d' % cap)
+        await ws.send_json({'t': 'error', 'msg': accesslimits.PER_CLIENT_MSG, 'reason': 'per_client'}); await ws.close(); return
+    if len(runs) >= MAX_RUNS:   # ending this address's old runs took time; another run may have started meanwhile
+        await ws.send_json({'t': 'error', 'msg': 'too many concurrent runs'}); await ws.close(); return
+    sid = secrets.token_hex(8); link = SESSIONS[sid] = Link(sid); link.ip = client
+    try:
+        await link.send_json({'t': 'session', 'sid': sid, 'grace_s': RESUME_GRACE, 'cap_s': RUN_CAP})
+        await link.attach(ws, 0)
+    except Exception as e:
+        # The browser went away before the run began. Nothing was started, so the session is dropped
+        # now; left behind, it would count against this address for ever.
+        link.done = True; SESSIONS.pop(sid, None)
+        print('run abandoned before start:', repr(e))
+        try: await ws.close()
+        except Exception: pass   # it is already gone
+        return
     task = asyncio.create_task(session_main(link, bid, img))
     link.task = task
     await link.read(ws)
@@ -2810,8 +2844,15 @@ async def _qemu_session(ws, bid, img, tmp, hold):
 # ---------------- optional server-side project copies (My Projects "server copy") ----------------
 PROJ_DIR = Path(os.environ.get('SIM_PROJECT_DIR', HOME / '.esp32lab/projects')); PROJ_MAX = 500
 def _pid(i): return i if re.fullmatch(r'[A-Za-z0-9_-]{1,40}', i or '') else None
+def _projects_off():
+    """The 404 the shared server copy answers with unless SIM_PUBLIC_PROJECTS is on."""
+    if accesslimits.public_projects_enabled():
+        return None
+    return JSONResponse({'error': 'server copy is off', 'reason': 'public_projects_off'}, 404)
 @app.get('/api/projects')
 def proj_list():
+    off = _projects_off()
+    if off is not None: return off
     out = []
     if PROJ_DIR.exists():
         for f in sorted(PROJ_DIR.glob('*.json'), key=lambda f: -f.stat().st_mtime)[:PROJ_MAX]:
@@ -2820,11 +2861,15 @@ def proj_list():
     return out
 @app.get('/api/projects/{pid}')
 def proj_get(pid: str):
+    off = _projects_off()
+    if off is not None: return off
     i = _pid(pid); f = PROJ_DIR / f'{i}.json'
     if not i or not f.exists(): return JSONResponse({'error': 'not found'}, 404)
     return JSONResponse(json.loads(f.read_text()))
 @app.put('/api/projects/{pid}')
 async def proj_put(pid: str, request: Request):
+    off = _projects_off()
+    if off is not None: return off
     i = _pid(pid); body = await request.body()
     if not i: return JSONResponse({'error': 'bad id'}, 400)
     if len(body) > MAX_BODY: return JSONResponse({'error': 'too large'}, 413)
@@ -2840,6 +2885,8 @@ async def proj_put(pid: str, request: Request):
     return {'ok': True, 'id': i}
 @app.delete('/api/projects/{pid}')
 def proj_del(pid: str):
+    off = _projects_off()
+    if off is not None: return off
     i = _pid(pid)
     if i and (PROJ_DIR / f'{i}.json').exists(): (PROJ_DIR / f'{i}.json').unlink()
     return {'ok': True}
@@ -2992,6 +3039,8 @@ def lab_page(env=None):
         head.append(UI4_META)
     if ui6_enabled(env) and UI6_META not in body:
         head.append(UI6_META)
+    if accesslimits.public_projects_enabled(env) and accesslimits.PUBLIC_PROJECTS_META not in body:
+        head.append(accesslimits.PUBLIC_PROJECTS_META)
     if not pico_enabled(env) and b'<meta name="pico"' not in body:
         head.append(PICO_OFF_META)
     if missions_enabled(env) and b'<meta name="missions"' not in body:

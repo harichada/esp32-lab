@@ -130,17 +130,24 @@
       root.setTimeout(() => {
         try {
           // open() loads the mission's circuit. Its steps live in the Missions panel, which the lab's own button opens.
-          if (!root.Missions || !root.Missions.open(m.id)) { focusTab(); return; }
-          const steps = doc.getElementById('missionsPanel'), launch = doc.getElementById('bMissions');
-          if (steps && steps.hidden && launch) launch.click();
-          const first = /** @type {HTMLElement | null} */ (doc.getElementById('missionWire') || doc.getElementById('missionsTitle'));
-          if (first && steps && !steps.hidden) { if (first.id === 'missionsTitle') first.tabIndex = -1; first.focus(); } else focusTab();
+          if (!root.Missions) { focusTab(); return; }
+          const started = root.Missions.open(m.id);
+          if (started && typeof started.then === 'function') { started.then(afterOpen, () => afterOpen(false)); return; }
+          afterOpen(started);
         }
         catch (e) { if (root.LabDiag) root.LabDiag.log('ui', 'The guided mission could not be opened.', String(e), 'error'); }
       }, 0);
       return true;
     }
     return false;
+  }
+  /** Show the mission's steps once its project is open. @param {unknown} ok */
+  function afterOpen(ok) {
+    if (!ok) { focusTab(); return; }
+    const steps = doc.getElementById('missionsPanel'), launch = doc.getElementById('bMissions');
+    if (steps && steps.hidden && launch) launch.click();
+    const first = /** @type {HTMLElement | null} */ (doc.getElementById('missionWire') || doc.getElementById('missionsTitle'));
+    if (first && steps && !steps.hidden) { if (first.id === 'missionsTitle') first.tabIndex = -1; first.focus(); } else focusTab();
   }
   function onClick(/** @type {MouseEvent} */ e) {
     const t = /** @type {HTMLElement} */ (e.target);

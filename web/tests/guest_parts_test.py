@@ -152,6 +152,9 @@ class GuestPartsHttpTests(unittest.TestCase):
 
     def test_project_save_of_a_locked_part_does_not_write(self):
         self._auth_on()
+        # The shared server copy is off by default; this test is about its guest-part check, so it turns it on.
+        os.environ['SIM_PUBLIC_PROJECTS'] = '1'
+        self.addCleanup(os.environ.pop, 'SIM_PUBLIC_PROJECTS', None)
         pid = 'guestlock1'
         path = server.PROJ_DIR / (pid + '.json')
         if path.exists():

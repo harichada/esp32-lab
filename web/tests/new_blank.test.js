@@ -95,7 +95,7 @@ test('opening or replacing a project clears the selection and empties the Inspec
   assert.match(src, /function openProject\(id\)[\s\S]*?setProject\(p\)/);
   assert.match(src, /async function loadExample\(k[\s\S]*?setProject\(ex/);
   assert.match(src, /function importProject\(raw\)[\s\S]*?flushAutosave\(\)[\s\S]*?openProject\(p\.id\)/);
-  assert.match(src, /function openFile\(f\)[\s\S]*?importProject\(/);
+  assert.match(src, /function openFile\(f, onLoaded\)[\s\S]*?importProject\(/);
   const neu = src.split('\n').find((l) => /a === 'new'/.test(l));
   assert.match(neu, /importProject\(Examples\.newBlank\(kind\)\)/);
 });

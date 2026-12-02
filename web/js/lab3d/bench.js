@@ -271,11 +271,11 @@
     group.add(outline);
 
     let boundRev = -1;
-    /** @type {{ board: any, id: string, slot: number, whenRunning: boolean, type: string }[]} */
+    /** @type {{ board: any, id: string, slot: number, own: number, whenRunning: boolean, type: string }[]} */
     const boardLeds = [];
     for (const r of records) {
       if (!r.board) continue;
-      for (const c of r.board.schema.components) if (c.kind === 'led') boardLeds.push({ board: r.board, id: c.id, slot: -1, whenRunning: !!c.litWhenRunning, type: String(r.part.type) });
+      for (const c of r.board.schema.components) if (c.kind === 'led') boardLeds.push({ board: r.board, id: c.id, slot: -1, own: -1, whenRunning: !!c.litWhenRunning, type: String(r.part.type) });
     }
 
     return {
@@ -330,6 +330,8 @@
             const rec = records.find((r) => r.board === l.board);
             const slot = c && c.litBy && rec ? tel.pinIndexMap.get(rec.part.id + ':' + c.litBy) : undefined;
             l.slot = slot === undefined ? -1 : slot;
+            const own = c && c.litByState && rec ? tel.boardLedIndexMap.get(rec.part.id) : undefined;
+            l.own = own === undefined ? -1 : own;
           }
         }
         if (env.sim) {
@@ -342,6 +344,7 @@
           const l = boardLeds[i];
           let level = 0;
           if (l.whenRunning) level = env.running && env.runType === l.type ? 1 : 0;
+          else if (tel && l.own >= 0) level = tel.boardLeds[l.own];
           else if (tel && l.slot >= 0) { const duty = tel.pwmDuties[l.slot]; level = duty >= 0 ? duty : Math.max(0, Math.min(1, tel.voltages[l.slot] / 3.3)); }
           l.board.setLed(l.id, level);
         }

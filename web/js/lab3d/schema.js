@@ -68,6 +68,7 @@
       if (KINDS.indexOf(c.kind) < 0) out.push('component ' + c.id + ' has an unknown kind');
       for (const k of ['x', 'z', 'w', 'd', 'h']) if (!num(c[k])) out.push('component ' + c.id + '.' + k + ' must be a number');
       if (c.litBy && !pinNames.has(c.litBy)) out.push('component ' + c.id + ' is lit by unknown pin ' + c.litBy);
+      if (c.litByState && (c.kind !== 'led' || c.litBy || c.litWhenRunning)) out.push('component ' + c.id + ' mixes litByState with another LED source');
       if (c.callout) {
         if (!str(c.callout.title) || !str(c.callout.body)) out.push('component ' + c.id + ' callout needs a title and body');
         if (c.callout.ask !== undefined && !str(c.callout.ask)) out.push('component ' + c.id + ' callout.ask must be text');

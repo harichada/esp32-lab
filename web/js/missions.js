@@ -1059,6 +1059,8 @@ function loop() {
     return begin(id, null);
   }
 
+  /** The mission whose project is still being opened, if any. */
+  let pending = null;
   function begin(id, keepCode) {
     const mission = byId(id);
     if (!mission) return false;
@@ -1067,15 +1069,26 @@ function loop() {
     if (!app || !app.importProject) return false;
     const proj = projectFrom(mission, 0);
     if (keepCode != null) proj.code = keepCode;
+    const finish = () => {
+      if (app.proj) app.proj.mission = id;
+      if (root.Boards && root.Boards.hideHome) root.Boards.hideHome();
+      if (root.UI3 && root.UI3.setHome) root.UI3.setHome(false);
+      const shown = reveal(id, true);
+      const wire = document.getElementById('missionWire');
+      if (wire) wire.focus();
+      return shown;
+    };
+    if (pending && pending.id === id) return pending.promise;   // a second click while the first is still loading
     const opened = app.importProject(proj);
+    // A Pico mission may have to wait for the Pico part to load. Until the mission's own project is open,
+    // nothing is tagged: the project on screen is still the visitor's previous one.
+    if (opened && typeof opened.then === 'function') {
+      const promise = opened.then((ok) => (ok ? finish() : false)).catch((e) => { if (root.console && root.console.warn) root.console.warn('mission did not open', e); return false; });
+      const mine = pending = { id: id, promise: promise.then((r) => { if (pending === mine) pending = null; return r; }) };
+      return mine.promise;
+    }
     if (!opened) return false;
-    if (app.proj) app.proj.mission = id;
-    if (root.Boards && root.Boards.hideHome) root.Boards.hideHome();
-    if (root.UI3 && root.UI3.setHome) root.UI3.setHome(false);
-    const shown = reveal(id, true);
-    const wire = document.getElementById('missionWire');
-    if (wire) wire.focus();
-    return shown;
+    return finish();
   }
 
   function paintSteps() {

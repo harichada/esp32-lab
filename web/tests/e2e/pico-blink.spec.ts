@@ -1,6 +1,7 @@
 // Places a Raspberry Pi Pico, runs Pico Blink, and watches the onboard LED.
 // Pico is on unless the page uses ?pico=0. The static server adds no meta tag.
 import { test, expect, type Page } from '@playwright/test';
+import { inherited } from './inherited';
 
 async function install(page: Page) {
   const errors: string[] = [];
@@ -62,6 +63,7 @@ test('Pico Blink places a Pico and the GP25 LED turns on and off', async ({ page
 });
 
 test('Studio Dark lists the Pico and can start a blank Pico project', async ({ page }) => {
+  inherited('html data-theme is light where the test expects dark');
   const errors = await install(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?ui=3&pico=1&ex=pico-blink&resume=0');

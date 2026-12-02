@@ -56,6 +56,11 @@ declare namespace Lab {
     voltages: Float32Array;
     /** LEDC duty 0..1 per pin slot, or -1 when the pin is not PWM driven. */
     pwmDuties: Float32Array;
+    /** part id -> slot, for boards whose on-board LED is not on a header pin (the Pico's GP25). */
+    boardLedIndexMap: Map<string, number>;
+    boardLedCount: number;
+    /** On-board LED drive 0..1 per board slot, as the part's own model computed it. */
+    boardLeds: Float32Array;
     /** Signed wire current per wire slot, milliamps. */
     wireCurrentsMa: Float32Array;
   }
@@ -147,6 +152,8 @@ declare namespace Lab {
     axis?: 'x' | 'z';
     /** Pin whose solved voltage lights this part (LEDs only). */
     litBy?: string;
+    /** The LED is driven by a pin that is not on the header. Its level is the part model's own value (telemetry.boardLeds). */
+    litByState?: boolean;
     /** Part is lit only while a run is active, e.g. the power LED. */
     litWhenRunning?: boolean;
     callout?: {

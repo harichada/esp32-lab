@@ -204,13 +204,82 @@ function notifyStorageFull(root, err) {
       if (mode) this._setLayout(o.id, mode);
       return o;
     }
-    get serverSync() { return this.ls.getItem(SRV) === '1'; }
+    /** The shared server copy. The page sets serverAllowed to false when the server has it turned off (SIM_PUBLIC_PROJECTS). */
+    get serverSync() { return this.serverAllowed !== false && this.ls.getItem(SRV) === '1'; }
     set serverSync(v) { this.ls.setItem(SRV, v ? '1' : '0'); }
     async pushServer(p) { if (!this.fetch) return false; const r = await this._ask('api/projects/' + encodeURIComponent(p.id), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p) }); return r.ok; }
     async listServer() { const r = await this._ask('api/projects'); return r.ok ? r.json() : []; }
     async pullServer(id, beforeSave) { const r = await this._ask('api/projects/' + encodeURIComponent(id)); if (!r.ok) throw new Error('server: ' + r.status); const p = await r.json(); if (beforeSave && !beforeSave()) throw new Error('Current project is not saved. Export it or free browser storage before opening another project.'); p.id = id; const all = this._all(); all[id] = { id, name: p.name || id, updated: Date.now(), from: p.copiedFrom || '', proj: p }; this._put(all); return p; }
   }
-  const api = { ProjectStore, newId };
+  /* Limits for a project file a visitor imports. They are far above any circuit the lab's examples use
+   * (the largest has under 40 parts), and low enough that a damaged or hostile file cannot freeze the
+   * editor or the solver. */
+  const IMPORT_LIMITS = { bytes: 5 * 1024 * 1024, parts: 400, wires: 1000, bends: 64, code: 512 * 1024, text: 200, props: 64, propText: 20000, depth: 4, files: 24 };
+  const UNSAFE_KEYS = ['__proto__', 'constructor', 'prototype'];
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const unsafe = (o) => UNSAFE_KEYS.some((k) => own(o, k));
+  /** A part's settings: a small, shallow record of numbers, booleans, and short strings. */
+  function propsOk(v, depth) {
+    if (v == null || typeof v === 'boolean') return true;
+    if (typeof v === 'number') return isFinite(v);
+    if (typeof v === 'string') return v.length <= IMPORT_LIMITS.propText;
+    if (typeof v !== 'object' || depth >= IMPORT_LIMITS.depth) return false;
+    const keys = Object.keys(v);
+    if (keys.length > IMPORT_LIMITS.props || (!Array.isArray(v) && unsafe(v))) return false;
+    return keys.every((k) => propsOk(v[k], depth + 1));
+  }
+  const finite = (v) => typeof v === 'number' && isFinite(v);
+  const point = (p) => !!p && typeof p === 'object' && finite(p.x) && finite(p.y) && Math.abs(p.x) <= 1e6 && Math.abs(p.y) <= 1e6;
+  /** Check a parsed project file before it is imported. Returns '' when it is acceptable, or a sentence saying why not. */
+  function checkImport(o) {
+    const L = IMPORT_LIMITS;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return 'This file is not a project.';
+    if (unsafe(o)) return 'This file is not a project.';
+    if (!Array.isArray(o.parts)) return 'This file is not a project: it has no parts list.';
+    if (o.parts.length > L.parts) return 'This project has ' + o.parts.length + ' parts. The most that can be imported is ' + L.parts + '.';
+    // A diagram.json from another simulator lists connections instead of wires; it is converted after this check.
+    const links = Array.isArray(o.wires) ? o.wires : Array.isArray(o.connections) ? o.connections : [];
+    if (o.wires != null && !Array.isArray(o.wires)) return 'This file is not a project: its wire list is damaged.';
+    if (links.length > L.wires) return 'This project has ' + links.length + ' wires. The most that can be imported is ' + L.wires + '.';
+    const ids = new Set();
+    for (let i = 0; i < o.parts.length; i++) {
+      const p = o.parts[i];
+      if (!p || typeof p !== 'object' || typeof p.type !== 'string' || p.type.length > L.text) return 'Part ' + (i + 1) + ' in this file is damaged.';
+      if (p.id != null) {
+        if (typeof p.id !== 'string' || p.id.length > L.text) return 'Part ' + (i + 1) + ' in this file has a damaged name.';
+        if (ids.has(p.id)) return 'Two parts in this file share the name ' + p.id + '.';
+        ids.add(p.id);
+      }
+      if (unsafe(p)) return 'Part ' + (i + 1) + ' in this file is damaged.';
+      for (const k of ['x', 'y', 'rot']) if (p[k] != null && (!finite(p[k]) || Math.abs(p[k]) > 1e6)) return 'Part ' + (i + 1) + ' in this file has a damaged position.';
+      if (p.props != null && (typeof p.props !== 'object' || Array.isArray(p.props) || !propsOk(p.props, 0))) return 'Part ' + (i + 1) + ' in this file has damaged settings.';
+    }
+    if (Array.isArray(o.wires)) {
+      for (let i = 0; i < o.wires.length; i++) {
+        const w = o.wires[i];
+        if (!w || typeof w !== 'object' || !point(w.a) || !point(w.b)) return 'Wire ' + (i + 1) + ' in this file is damaged.';
+        if (w.pts != null) {
+          if (!Array.isArray(w.pts) || w.pts.length > L.bends) return 'Wire ' + (i + 1) + ' in this file has too many bends.';
+          for (const q of w.pts) if (!point(q)) return 'Wire ' + (i + 1) + ' in this file is damaged.';
+        }
+      }
+    }
+    if (o.code != null && (typeof o.code !== 'string' || o.code.length > L.code)) return 'The sketch in this file is too large to import.';
+    if (o.files != null) {
+      if (typeof o.files !== 'object' || Array.isArray(o.files) || unsafe(o.files)) return 'The extra source files in this file are damaged.';
+      const names = Object.keys(o.files);
+      if (names.length > L.files) return 'This project has ' + names.length + ' extra source files. The most that can be imported is ' + L.files + '.';
+      let total = 0;
+      for (const n of names) {
+        if (n.length > L.text || typeof o.files[n] !== 'string') return 'An extra source file in this file is damaged.';
+        total += o.files[n].length;
+      }
+      if (total > L.code) return 'The extra source files in this file are too large to import.';
+    }
+    if (o.name != null && (typeof o.name !== 'string' || o.name.length > L.text)) return 'The project name in this file is too long.';
+    return '';
+  }
+  const api = { ProjectStore, newId, checkImport, IMPORT_LIMITS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Projects = api;
 })(typeof window !== 'undefined' ? window : globalThis);

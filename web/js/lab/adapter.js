@@ -30,6 +30,7 @@
         if (!P || !P.T) return;
         publisher = root.LabTelemetry.createPublisher(bridge.telemetry, {
           espGpio: P.espGpio,
+          hasBoardLed: (/** @type {any} */ part) => part.type === 'pico',
           // A breadboard lists every hole as a pin: hundreds of slots that no consumer reads. Wires and part legs already carry those nets.
           pinsOf: (/** @type {any} */ part) => { if (part.type === 'breadboard') return []; const d = P.T[part.type]; try { return d && d.pins ? d.pins(part) : []; } catch (e) { return []; } },
         });

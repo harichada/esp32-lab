@@ -1418,6 +1418,9 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(api_status, 404)
         self.assertIn('application/json', api_headers['Content-Type'])
         self.assertEqual(json.loads(api_body), {'error': 'not found'})
+        # A missing project in the shared server copy, which is off by default and turned on for this check.
+        os.environ['SIM_PUBLIC_PROJECTS'] = '1'
+        self.addCleanup(os.environ.pop, 'SIM_PUBLIC_PROJECTS', None)
         proj_status, proj_headers, proj_body = self.fetch('/api/projects/missingid')
         self.assertEqual(proj_status, 404)
         self.assertIn('json', proj_headers['Content-Type'])

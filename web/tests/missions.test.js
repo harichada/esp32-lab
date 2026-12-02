@@ -41,7 +41,7 @@ test('the flag is off unless the query or the meta tag says on', () => {
 test('the page only loads the panel when the flag is on', () => {
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert.match(html, /if \(!on\) return/);
-  assert.match(html, /js\/missions\.js\?v=3/);
+  assert.match(html, /js\/missions\.js\?v=4/);
   assert.match(html, /css\/missions\.css\?v=3/);
   assert.equal(html.split('src="js/missions.js').length, 2);
 });

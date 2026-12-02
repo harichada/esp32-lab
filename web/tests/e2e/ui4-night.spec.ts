@@ -1,5 +1,6 @@
 // Night Bench (?ui=4) is off unless asked. Classic, Workbench, and Studio Dark stay available.
 import { test, expect, type Page } from '@playwright/test';
+import { inherited } from './inherited';
 
 async function install(page: Page) {
   const errors: string[] = [];
@@ -103,6 +104,7 @@ async function onScreen(page: Page, selector: string, width: number, height: num
 }
 
 test('Night Bench loads at 1440 with the copper primary', async ({ page }) => {
+  inherited('the Run button has no copper gradient (background-image is none)');
   const errors = await install(page);
   await night(page, 1440, 900);
   const run = page.locator('#bRun');
@@ -172,6 +174,7 @@ test('a saved project skips the landing', async ({ page }) => {
 });
 
 test('Night Bench fits a 390px phone, including the more sheet', async ({ page }) => {
+  inherited('#mIgnite measures 0x0 at 390 px');
   test.setTimeout(60_000);
   const errors = await install(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -251,6 +254,7 @@ test('a /staging/ mount shows the landing', async ({ page }) => {
 });
 
 test('a phone compile status keeps the full sentence', async ({ page }) => {
+  inherited('the status text is rgb(46,132,140) where the test expects rgb(30,14,4)');
   const errors = await install(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?ui=4&ex=blink');

@@ -41,6 +41,7 @@
 import { chromium, test, expect, type Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
+import { inherited } from './inherited';
 
 // Finds Chrome in standard locations so tests work when Chrome is not on PATH
 // under the playwright channel name (e.g. in WSL2 with a user install).
@@ -666,6 +667,7 @@ test('header name stays together after copy and rename', async () => {
 // The test verifies that opening the sheet when mSignIn (or mSignOut) is in the DOM
 // produces a tappable "Sign in" (or "Sign out") item with the correct data-go target.
 test('UI2 mobile More sheet exposes Sign in and Sign out', async () => {
+  inherited('#ui2Pop has no Sign in button');
   const browser = await launchChrome();
   // ?ui=2 activates UI2 without needing the server to inject <meta name="ui2">
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });

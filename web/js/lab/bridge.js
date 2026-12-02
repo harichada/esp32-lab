@@ -6,6 +6,7 @@
   const root = /** @type {any} */ (globalRoot);
   const VERSION = 1;
   const PIN_SLOTS = 512;
+  const BOARD_SLOTS = 16;
   const WIRE_SLOTS = 1024;
 
   const isStr = (/** @type {unknown} */ v) => typeof v === 'string';
@@ -43,6 +44,7 @@
     return {
       rev: 0, pinCount: 0, wireCount: 0,
       pinIndexMap: new Map(), wireIndexMap: new Map(),
+      boardLedIndexMap: new Map(), boardLedCount: 0, boardLeds: new Float32Array(BOARD_SLOTS),
       voltages: new Float32Array(PIN_SLOTS),
       pwmDuties: new Float32Array(PIN_SLOTS).fill(-1),
       wireCurrentsMa: new Float32Array(WIRE_SLOTS),

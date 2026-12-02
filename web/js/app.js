@@ -18,6 +18,10 @@ async function fetchRetry(u, o, n = 4) {
   const P = window.Parts, { Sim } = window.SimCore, R = window.RemoteLogic, $ = (s) => document.querySelector(s);
   const STORE = 'esp32lab.project.v1';
   const store = new Projects.ProjectStore();
+  // The shared, sign-in-free server copy exists only where the server says so (SIM_PUBLIC_PROJECTS).
+  // Without it the option is not offered and nothing is pushed, whatever an old browser setting says.
+  function serverCopyAllowed() { const on = !!document.querySelector('meta[name="public-projects"][content="1"]'); store.serverAllowed = on; return on; }
+  serverCopyAllowed();
   const app = window.app = { store, readOnly: false, saveState: 'saved', netlog: new NetLogMod.NetLog(), proj: null, sim: null, world: new Devices.MockWorld(), run: null, serialText: '', file: 'sketch', irFrames: [], lastBits: null };
   // ---------------- project ----------------
   function normalize(p) {
@@ -323,7 +327,7 @@ async function fetchRetry(u, o, n = 4) {
     d.innerHTML = `<div class="modal-box"><div class="row"><h3 style="flex:1;margin:0">My Projects</h3><button data-a="close">✕</button></div>
       <div id="authProj"></div>
       <div class="row"><button data-a="new">＋ New blank</button><label class="btn">⤒ Import JSON / diagram.json<input type="file" id="projImp" accept=".json,application/json" hidden></label>
-      <label title="Also keep a copy of each project on the simulator server"><input type="checkbox" id="cbSrv" ${store.serverSync ? 'checked' : ''}> server copy</label><button type="button" data-a="srv" id="bFromServer">From server…</button></div>
+      ${serverCopyAllowed() ? `<label title="Also keep a copy of each project on the simulator server"><input type="checkbox" id="cbSrv" ${store.serverSync ? 'checked' : ''}> server copy</label><button type="button" data-a="srv" id="bFromServer">From server…</button>` : ''}</div>
       <table class="projs">${L.map((e) => `<tr data-id="${e.id}" class="${app.proj && app.proj.id === e.id ? 'cur' : ''}"><td class="pn">${P.esc(e.name)}<br><small class="muted">${new Date(e.updated).toLocaleString()}${e.from ? ' · from ' + P.esc(e.from) : ''}</small></td>
         <td><button data-a="open">Open</button><button data-a="ren">Rename</button><button data-a="dup">Duplicate</button><button data-a="exp">Export</button><button data-a="del">Delete</button></td></tr>`).join('') || '<tr><td class="muted">No projects yet. Open an example and press “Make a copy” (or just start editing it).</td></tr>'}</table><div id="srvList"></div></div>`;
     d.hidden = false;
@@ -351,8 +355,8 @@ async function fetchRetry(u, o, n = 4) {
       else if (a === 'srv') { try { const S = await store.listServer(); $('#srvList').innerHTML = '<h4>On the server</h4>' + (S.map((x) => `<div class="row"><span style="flex:1">${P.esc(x.name)}</span><button data-a="pull" data-sid="${P.esc(x.id)}">Open</button></div>`).join('') || '<p class="muted">none</p>'); } catch (er) { toast('Server list failed', true); } }
       else if (a === 'pull') { try { await store.pullServer(b.dataset.sid, flushAutosave); if (await Promise.resolve(openProject(b.dataset.sid))) d.hidden = true; } catch (er) { toast(er.message, true); } }
     };
-    $('#cbSrv').onchange = (e) => { store.serverSync = e.target.checked; if (e.target.checked && !app.readOnly) save(); };
-    $('#projImp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { const o = JSON.parse(t); Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (!ok) return; d.hidden = true; toast('Imported ' + f.name); }); } catch (er) { toast('Could not import: ' + er.message, true); } }); };
+    if ($('#cbSrv')) $('#cbSrv').onchange = (e) => { store.serverSync = e.target.checked; if (e.target.checked && !app.readOnly) save(); };
+    $('#projImp').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f, () => { d.hidden = true; }); };
   }
   // "+ New blank" chooser: Basic circuit (bare breadboard, no ESP32) vs ESP32 (DevKit V1, empty sketch, real firmware).
   // Cancel / ✕ / Esc / backdrop close it without touching the current project. Focus is trapped while open.
@@ -405,9 +409,12 @@ async function fetchRetry(u, o, n = 4) {
     const text = store.downloadJson(app.proj, mode);
     const b = new Blob([text], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (app.proj.name || 'project').replace(/[^\w.-]+/g, '_') + '.json'; a.click();
   }
-  function openFile(f) {
+  function openFile(f, onLoaded) {
+    const check = window.Projects && Projects.checkImport, limits = window.Projects && Projects.IMPORT_LIMITS;
+    if (limits && f.size > limits.bytes) { toast('Could not load: this file is larger than ' + Math.round(limits.bytes / 1048576) + ' MB.', true); return; }
     const rd = new FileReader();
-    rd.onload = () => { try { const o = JSON.parse(rd.result); Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (ok) toast('Loaded ' + f.name + ' into My Projects'); }); } catch (e) { toast('Could not load: ' + e.message, true); } };
+    rd.onerror = () => toast('Could not load: the file could not be read.', true);
+    rd.onload = () => { try { const o = JSON.parse(rd.result); const why = check ? check(o) : ''; if (why) { toast('Could not load: ' + why, true); return; } Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (!ok) return; if (onLoaded) onLoaded(); toast('Loaded ' + f.name + ' into My Projects'); }); } catch (e) { toast('Could not load: ' + e.message, true); } };
     rd.readAsText(f);
   }
   // ---------------- third-party diagram.json import (interoperability) ----------------
@@ -646,7 +653,7 @@ async function fetchRetry(u, o, n = 4) {
     clearTimeout(r.retryT); clearInterval(r.hbT); clearInterval(r.poll); r.poll = null; document.body.classList.remove('reconnecting');
     if (r.ws) { try { r.ws.send(JSON.stringify({ t: 'stop', why: 'stop button' })); r.ws.close(); } catch (e) { /* closed */ } }
     if (r.sketch) r.sketch.stop();
-    const e = espPart(); if (e) app.sim.espRuntime(e).reset(); app.sim.dirty = true; setStatus('idle', 'stopped');
+    const e = sketchPart(); if (e) app.sim.espRuntime(e).reset(); app.sim.dirty = true; setStatus('idle', 'stopped');
     setCompilePhase('idle');
   }
   // A firmware-cache hit must not keep the stage lines a previous build (or this

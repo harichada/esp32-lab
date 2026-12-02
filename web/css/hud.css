@@ -139,10 +139,24 @@ html[data-ui="6"] #hudBoards.is-fallback .hud-dock{display:none}
   html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-card{width:288px}
 }
 /* ---- phone: three rows, and the panels flow under the board ---- */
+/* Between a phone and a small laptop the bar is two rows tall and must never wrap to a third.
+   The brand and the palette button shrink to their icons, the board picker takes the slack,
+   and the theme and sign-in buttons move down beside the tabs. The spring becomes the row break. */
+@media (max-width:1040px){
+  html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-brand span{display:none}
+  html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-lbl{display:none}
+  html[data-ui="6"] #hudCmdk kbd{display:none}
+  html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-board{flex:1 1 120px;min-width:120px}
+  html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-board select{width:100%;max-width:230px}
+  html[data-ui="6"] #hudBar .hud-spring{order:8;flex:0 0 100%;height:0}
+  html[data-ui="6"] #hudModes{order:9;flex:1 1 0;min-width:0}
+  html[data-ui="6"] #hudTheme,html[data-ui="6"] #hudSignIn{order:10}
+}
 @media (max-width:720px){
   html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-brand span{display:none}
   /* Touch targets: 40 px tall controls on a phone. Three rows of them fit the bar's 148 px. */
   html[data-ui="6"] #hudBar{row-gap:5px;padding:6px 10px}
+  html[data-ui="6"] #hudModes{flex:0 0 100%}   /* three rows on a phone: the tabs keep a row to themselves */
   html[data-ui="6"] #hudBar .hud-btn,html[data-ui="6"] #hudBar .hud-primary,html[data-ui="6"] #hudBar .hud-board select{height:40px}
   html[data-ui="6"] #hudBar .hud-icon{width:40px}
   html[data-ui="6"] #hudBar #hudModes a{padding:9px 11px}

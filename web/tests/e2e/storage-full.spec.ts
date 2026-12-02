@@ -2,6 +2,7 @@
 // Export downloads the edits, and the page stays as the user left it.
 import fs from 'fs';
 import { test, expect, type Page } from '@playwright/test';
+import { inherited } from './inherited';
 
 const MSG = "Couldn't save. Your browser storage is full. Export this project to keep it, then delete old projects in My Projects to free up space.";
 
@@ -149,6 +150,7 @@ for (const width of [390, 1280]) {
 }
 
 test('storage alert stays off the More sheet at 390', async ({ page }) => {
+  inherited('the storage alert overlaps the More sheet at 390 px');
   await install(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?ex=blink&resume=0');

@@ -8,7 +8,7 @@
 
   /**
    * @param {Lab.Telemetry} t
-   * @param {{ espGpio?: (name: string) => number, pinsOf: (part: any) => { name: string }[] }} deps
+   * @param {{ espGpio?: (name: string) => number, pinsOf: (part: any) => { name: string }[], hasBoardLed?: (part: any) => boolean }} deps
    */
   function createPublisher(t, deps) {
     const cap = t.voltages.length, wcap = t.wireCurrentsMa.length;
@@ -18,6 +18,8 @@
     const slotRt = new Array(cap);
     /** @type {string[]} */
     const wireIds = new Array(wcap);
+    /** @type {any[]} parts whose on-board LED the part model drives itself */
+    const ledParts = new Array(t.boardLeds.length);
     let sim = /** @type {any} */ (null), pinNet = /** @type {any} */ (null), parts = -1, wires = -1, proj = /** @type {any} */ (null);
     let overflow = false;
 
@@ -45,6 +47,16 @@
       }
       for (let k = i; k < t.pinCount; k++) { t.voltages[k] = 0; t.pwmDuties[k] = -1; }
       t.pinCount = i;
+      t.boardLedIndexMap.clear();
+      let b = 0;
+      if (deps.hasBoardLed) {
+        for (const part of p.parts) {
+          if (b >= ledParts.length) break;
+          if (deps.hasBoardLed(part)) { ledParts[b] = part; t.boardLedIndexMap.set(part.id, b); b++; }
+        }
+      }
+      for (let k = b; k < t.boardLedCount; k++) { t.boardLeds[k] = 0; ledParts[k] = undefined; }
+      t.boardLedCount = b;
       let w = 0;
       for (const wire of p.wires) {
         if (w >= wcap) { overflow = true; break; }
@@ -71,6 +83,12 @@
           const duty = pin ? pin.pwm : undefined;
           d[i] = typeof duty === 'number' ? duty : -1;
         } else d[i] = -1;
+      }
+      // The Pico's LED is on GP25, which is not a header pin. Its level is the one the part's own model computed this step.
+      const leds = t.boardLeds, nb = t.boardLedCount, states = s.state;
+      for (let i = 0; i < nb; i++) {
+        const st = states ? states[ledParts[i].id] : undefined, lv = st ? st.ledBright : 0;
+        leds[i] = lv > 0 ? (lv < 1 ? lv : 1) : 0;
       }
       const flow = s._wireFlow, m = t.wireCount, cur = t.wireCurrentsMa;
       for (let i = 0; i < m; i++) {

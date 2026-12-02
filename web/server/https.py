@@ -127,7 +127,7 @@ def client_view(scope):
 
 
 def client_ip(scope):
-    """Address for the sign-in rate limit. See client_view."""
+    """Address for the sign-in rate limit and the per-address run limit. See client_view."""
     return client_view(scope)[0]
 
 

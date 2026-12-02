@@ -80,6 +80,8 @@ test('projects stay inside 320 and 390 and From server is reachable', async ({ p
         all[id] = { id, name: label, updated: Date.now() - i * 1000, from: '', proj: { id, name: label, parts: [], wires: [] } };
       }
       (window as unknown as { clStorage: { local: { setItem: (k: string, v: string) => void } } }).clStorage.local.setItem('esp32lab.projects.v1', JSON.stringify(all));
+      // The server-copy controls are offered only where the server turns the shared copy on (SIM_PUBLIC_PROJECTS).
+      const meta = document.createElement('meta'); meta.name = 'public-projects'; meta.content = '1'; document.head.appendChild(meta);
       (window as unknown as { app: { cmd: { projects: () => void } } }).app.cmd.projects();
     }, long);
     const chip = page.locator('#bFromServer');

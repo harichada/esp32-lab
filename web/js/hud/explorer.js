@@ -291,6 +291,8 @@
   }
   /** @param {{ y: number }} p @param {{ y: number }} q */
   function byScreenY(p, q) { return q.y - p.y; }
+  /** The level each on-board LED was last drawn at, for tests and diagnostics. */
+  /** @type {Record<string, number>} */ const ledNow = {};
   function updateLeds() {
     if (!board || !schema) return;
     const b = bridge();
@@ -303,8 +305,13 @@
           const duty = b.telemetry.pwmDuties[slot];
           level = duty >= 0 ? duty : Math.max(0, Math.min(1, b.telemetry.voltages[slot] / 3.3));
         }
+      } else if (c.litByState && b) {
+        slotOf('');                                   // refreshes which workbench part this board is
+        const slot = livePart ? b.telemetry.boardLedIndexMap.get(livePart) : undefined;
+        level = slot === undefined ? 0 : b.telemetry.boardLeds[slot];
       } else if (c.litWhenRunning) level = running && runBoard === schema.id ? 1 : 0;
       board.setLed(c.id, level);
+      ledNow[c.id] = level;
     }
   }
   function onFrame(/** @type {number} */ dt) {
@@ -576,7 +583,7 @@
         view: viewName, autoRotate: !!(rig && rig.isAutoRotating()), selected: selected,
         softGL: engine ? engine.softGL : null, hasEnv: lighting ? lighting.hasEnv : false,
         callouts: callouts.length, stats: engine ? engine.stats() : null,
-        materials: materials ? materials.count() : 0,
+        materials: materials ? materials.count() : 0, leds: Object.assign({}, ledNow),
       };
     },
     dispose() {
