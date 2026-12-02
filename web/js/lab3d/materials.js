@@ -15,6 +15,25 @@
     ceramic: { color: 0xb59a6a, metalness: 0, roughness: 0.75 },      // MLCC body
     resistor: { color: 0x1b1c20, metalness: 0, roughness: 0.6 },      // chip resistor
     modulePcb: { color: 0x14181c, metalness: 0.1, roughness: 0.7 },
+    // workbench parts
+    bbBody: { color: 0xe9e6dc, metalness: 0, roughness: 0.85 },       // breadboard plastic
+    resBody: { color: 0xd8c39a, metalness: 0, roughness: 0.7 },       // axial resistor body
+    potBase: { color: 0x1f4f8f, metalness: 0, roughness: 0.6 },
+    knob: { color: 0xd9dde2, metalness: 0.1, roughness: 0.5 },
+    capRed: { color: 0xd33333, metalness: 0, roughness: 0.55 },       // push-button cap
+    oledPcb: { color: 0x1b3f8f, metalness: 0.05, roughness: 0.75 },
+    block: { color: 0x2a2f38, metalness: 0, roughness: 0.7 },         // a part with no detailed model
+    tint: { color: 0xffffff, metalness: 0, roughness: 0.6 },          // coloured per instance (resistor bands)
+    pcbBlue: { color: 0x1c4fa0, metalness: 0.05, roughness: 0.75 },
+    pcbGreen: { color: 0x1f6b3a, metalness: 0.05, roughness: 0.75 },
+    pcbRed: { color: 0x9b1c1c, metalness: 0.05, roughness: 0.75 },
+    pcbPurple: { color: 0x5b2a86, metalness: 0.05, roughness: 0.75 },
+    pcbBlack: { color: 0x14161a, metalness: 0.05, roughness: 0.75 },
+    white: { color: 0xf2f2ee, metalness: 0, roughness: 0.6 },         // DHT22 shell, PIR lens
+    dhtBlue: { color: 0x2f7fd0, metalness: 0, roughness: 0.6 },
+    cds: { color: 0xc2552d, metalness: 0, roughness: 0.8 },           // cadmium-sulphide cell face
+    brass: { color: 0xc9a13a, metalness: 1, roughness: 0.35 },
+    aluminium: { color: 0xc4c8cc, metalness: 1, roughness: 0.4 },
   };
 
   /** @param {{ THREE: any }} engine @param {number} envIntensity */

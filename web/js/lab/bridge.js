@@ -27,6 +27,13 @@
     net: (p) => isStr(p.kind) && isStr(p.line),
     probe: (p) => isStr(p.channel) && strOrNull(p.target),
     mission: (p) => strOrNull(p.id) && strOrNull(p.step),
+    stimulus: (p) => isStr(p.partId) && isStr(p.key) && (isNum(p.value) || typeof p.value === 'boolean'),
+  };
+
+  /** Commands a consumer may send to the owner of the state. Anything else is refused. @type {Record<string, (p: any) => boolean>} */
+  const COMMANDS = {
+    setProp: (p) => isStr(p.partId) && isStr(p.key) && (isNum(p.value) || typeof p.value === 'boolean'),
+    press: (p) => isStr(p.partId) && typeof p.down === 'boolean',
   };
 
   /** @returns {Lab.Telemetry} */
@@ -53,6 +60,8 @@
     const lastByType = new Map();
     const ctx = { sessionId: /** @type {string | null} */ (null), boardId: /** @type {Lab.BoardId | null} */ (null) };
     let seq = 0, dropped = 0, errors = 0;
+    /** @type {Map<string, (payload: any) => boolean>} */
+    const handlers = new Map();
     const telemetry = createTelemetry();
 
     /** @param {Function} fn @param {Lab.Event} event */
@@ -96,6 +105,21 @@
         return event;
       },
       last(type) { return /** @type {any} */ (lastByType.get(type) || null); },
+      handle(name, fn) {
+        if (!COMMANDS[name] || typeof fn !== 'function') throw new TypeError('lab-bridge: unknown command: ' + String(name));
+        handlers.set(name, fn);
+        return () => { if (handlers.get(name) === fn) handlers.delete(name); };
+      },
+      command(name, payload) {
+        const check = COMMANDS[name], fn = handlers.get(name);
+        if (!check || !fn || !payload || typeof payload !== 'object' || !check(payload)) {
+          dropped++;
+          log('lab-bridge refused a command', { name: String(name) });
+          return false;
+        }
+        try { return fn(payload) === true; }
+        catch (e) { errors++; log('lab-bridge command failed', { name: String(name), error: String(e) }); return false; }
+      },
       setContext(next) {
         if (next.sessionId !== undefined) ctx.sessionId = next.sessionId;
         if (next.boardId !== undefined) ctx.boardId = next.boardId;
@@ -105,7 +129,7 @@
         for (const set of subs.values()) n += set.size;
         return { seq: seq, listeners: n, dropped: dropped, errors: errors };
       },
-      reset() { subs.clear(); lastByType.clear(); },
+      reset() { subs.clear(); lastByType.clear(); handlers.clear(); },
     };
     return bridge;
   }

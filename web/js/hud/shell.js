@@ -81,11 +81,13 @@
     run.dataset.state = lifecycle.state;
     byId('hudRunText').textContent = live || busy ? 'Stop' : 'Run';
     (/** @type {HTMLElement} */ (run.querySelector('.hud-run-ic'))).textContent = live || busy ? '■' : '▶';
-    const runtime = lifecycle.kind === 'qemu' ? ' · QEMU firmware' : lifecycle.kind === 'js' ? ' · JS runtime' : '';
+    // Short enough to fit the bar. The tooltip carries the full sentence.
+    const runtime = lifecycle.kind === 'qemu' ? ' · QEMU' : lifecycle.kind === 'js' ? ' · JS' : '';
+    const long = lifecycle.kind === 'qemu' ? 'Real firmware running in QEMU. ' : lifecycle.kind === 'js' ? 'Sketch running in the in-browser JavaScript runtime. ' : '';
     const text = live ? 'Running' + runtime : busy ? 'Compiling' : lifecycle.state === 'error' ? 'Error' : 'Idle';
     badge.dataset.state = lifecycle.state;
     badge.textContent = text;
-    badge.title = lifecycle.text || text;
+    badge.title = long + (lifecycle.text || text);
   }
   function paintSignIn() {
     const legacy = doc.getElementById('bSignIn'), mine = byId('hudSignIn');
@@ -118,7 +120,9 @@
     stage.hidden = !overBoard;
     cover(overBoard);
     try {
-      if (explorer) { if (overBoard) { explorer.setBoard(board); explorer.show(); } else explorer.hide(); }
+        if (explorer) { if (overBoard) { explorer.setBoard(board); explorer.show(); } else explorer.hide(); }
+      const bench = root.HudWorkbench;
+      if (bench) { if (overBoard) bench.leave(); else bench.enter(); }
     } catch (e) {
       if (root.LabDiag) root.LabDiag.log('ui', 'The board explorer could not be shown.', String(e), 'error');
     }
@@ -194,6 +198,7 @@
     paintBoards(); paintExamples(); paintRun(); paintSignIn();
     wire();
     if (root.HudExplorer) root.HudExplorer.mount(built.stage);
+    if (root.HudWorkbench) { try { root.HudWorkbench.boot(); } catch (e) { if (root.LabDiag) root.LabDiag.log('ui', 'The workbench controls could not be set up.', String(e), 'error'); } }
     const b = bridge();
     if (b) {
       b.on('lifecycle', (ev) => { lifecycle = ev.payload; paintRun(); }, { replay: true });

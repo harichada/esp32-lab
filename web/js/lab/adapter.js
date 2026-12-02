@@ -8,7 +8,7 @@
 
   /** @type {ReturnType<typeof import('./telemetry.js').createPublisher> | null} */
   let publisher = null;
-  let rev = 0, lastBoard = '', faulted = false;
+  let rev = 0, lastBoard = '', faulted = false, warnSig = '\u0000';
   const KIND = { busy: 'compiling', run: 'running', err: 'error', error: 'error' };
 
   function boardOf(/** @type {any} */ proj) {
@@ -20,6 +20,7 @@
     return !!(proj && proj.parts && proj.parts.some((/** @type {any} */ p) => p && (p.type === 'esp32' || p.type === 'pico')));
   }
 
+  /** @type {any} */
   const api = {
     /** Called once per animation frame from the app loop. */
     frame(/** @type {any} */ app) {
@@ -54,7 +55,12 @@
     },
     serial(/** @type {string} */ text) { bridge.emit('serial', { text: String(text) }); },
     warnings(/** @type {{ id?: string, msg: string }[]} */ list) {
-      bridge.emit('warnings', { items: (list || []).map((w) => ({ partId: w && w.id ? String(w.id) : null, text: String((w && w.msg) || '') })) });
+      // The app repaints its warning list several times a second. Only a changed list is an event.
+      const items = (list || []).map((w) => ({ partId: w && w.id ? String(w.id) : null, text: String((w && w.msg) || '') }));
+      const sig = items.map((w) => (w.partId || '') + '\u0001' + w.text).join('\u0002');
+      if (sig === warnSig) return;
+      warnSig = sig;
+      bridge.emit('warnings', { items: items });
     },
     selected(/** @type {any} */ sel) {
       bridge.emit('selection', { partId: sel && sel.part ? String(sel.part) : null, wireId: sel && sel.wire ? String(sel.wire) : null });
@@ -67,5 +73,39 @@
       bridge.emit('netlist', { parts: proj.parts.length, wires: proj.wires.length, rev: ++rev, board: board });
     },
   };
+  /** Which inputs a command may change: only a sensor's own stimulus keys, never an arbitrary property. */
+  function allowed(/** @type {any} */ part, /** @type {string} */ key) {
+    const S = root.LabStimuli, P = root.Parts;
+    const spec = S && P && P.T ? S.forPart(part, P.T[part.type]) : null;
+    if (!spec) return null;
+    const slider = spec.sliders.find((/** @type {{ key: string }} */ s) => s.key === key);
+    if (slider) return slider;
+    return spec.toggle && spec.toggle.key === key ? { key: key, bool: true } : null;
+  }
+  bridge.handle('setProp', (c) => {
+    const app = root.app;
+    const part = app && app.proj && app.proj.parts ? app.proj.parts.find((/** @type {any} */ p) => p.id === c.partId) : null;
+    if (!part || !app.cmd || !app.cmd.setProp) return false;
+    const rule = allowed(part, c.key);
+    if (!rule) return false;
+    let value = c.value;
+    if (rule.bool) { if (typeof value !== 'boolean') return false; }
+    else { if (typeof value !== 'number') return false; value = Math.max(rule.min, Math.min(rule.max, value)); }
+    if (!app.cmd.setProp(c.partId, c.key, value)) return false;
+    bridge.emit('stimulus', { partId: c.partId, key: c.key, value: value });
+    return true;
+  });
+  bridge.handle('press', (c) => {
+    const app = root.app, P = root.Parts;
+    const part = app && app.proj && app.proj.parts ? app.proj.parts.find((/** @type {any} */ p) => p.id === c.partId) : null;
+    const def = part && P && P.T ? P.T[part.type] : null;
+    if (!part || !def || !def.interactive || !app.editor || !app.editor.hooks || !app.editor.hooks.press) return false;
+    // The same rule as the 2D editor and the 3D view: a part is pressed only while a run is live. A release always goes through.
+    const H = app.editor.hooks;
+    if (c.down && typeof H.running === 'function' && !H.running()) return false;
+    H.press(part, c.down);
+    return true;
+  });
+  api.mission = (/** @type {string | null} */ id, /** @type {string | null} */ step) => { bridge.emit('mission', { id: id, step: step }); };
   root.LabAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

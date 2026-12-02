@@ -251,7 +251,8 @@ test('Run from the bar drives a real sketch, and the solver feeds the telemetry 
   await expect(page.locator('#hudModes a[aria-current="page"]')).toHaveText('Workbench');
   await expect(page.locator('#hudBadge')).toHaveText('Idle');
   await page.locator('#hudRun').click();
-  await expect(page.locator('#hudBadge')).toHaveText(/Running · JS runtime/);
+  await expect(page.locator('#hudBadge')).toHaveText('Running · JS');
+  await expect(page.locator('#hudBadge')).toHaveAttribute('title', /in-browser JavaScript runtime/);
   await expect(page.locator('#hudRunText')).toHaveText('Stop');
   const life = await page.evaluate(() => (window as unknown as Hud).LabStateBridge.last('lifecycle'));
   expect(life.payload).toMatchObject({ state: 'running', kind: 'js' });
@@ -379,12 +380,13 @@ test('switching boards many times does not grow GPU resources', async ({ page })
   await boardReady(page);
   const read = async () => { await page.waitForTimeout(250); const s = (await hud(page)).stats; return { g: s.geometries, t: s.textures }; };
   const flip = async () => { for (const id of ['pico', 'esp32']) { await page.evaluate((b) => (window as unknown as Hud).HudShell.setBoard(b), id); await page.waitForTimeout(120); } };
+  const listeners = () => page.evaluate(() => (window as unknown as Hud).LabStateBridge.stats().listeners);
   await flip();
-  const first = await read();
+  const first = await read(), heard = await listeners();
   for (let i = 0; i < 8; i++) await flip();
   const last = await read();
   expect(last).toEqual(first);
-  expect(await page.evaluate(() => (window as unknown as Hud).LabStateBridge.stats().listeners)).toBeLessThan(12);
+  expect(await listeners()).toBe(heard);      // no subscription is added per switch
   expect(errors).toEqual([]);
 });
 

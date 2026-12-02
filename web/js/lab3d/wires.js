@@ -1,0 +1,216 @@
+/* Lab3D jumper wires: every wire in the project becomes a sagging cable between two DuPont
+ * connectors. All cables share one mesh and all current markers share one instanced mesh.
+ * The markers read the bridge's wireCurrentsMa lane each frame and allocate nothing. */
+(function (globalRoot) {
+  'use strict';
+  const root = /** @type {any} */ (globalRoot);
+  const Lab3D = root.Lab3D || (root.Lab3D = {});
+  const CONN_H = 13;          // steel pin (2 mm) plus the plastic housing (11 mm), above the seat
+  const TUBE_R = 0.62, RADIAL = 6;
+  const SIGNAL = 0x00f0ff, POWER = 0xf59e0b;
+  const MIN_MA = 0.02;        // below this a wire is treated as carrying no current
+
+  const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => Math.max(lo, Math.min(hi, v));
+
+  /**
+   * Control points of one cable, as [x, y, z] triples. The cable leaves each housing upward,
+   * arches over the board, and sags in the middle. Bend points from the 2D wire become waypoints.
+   * @param {{ x: number, y: number, z: number }} a seat of end A
+   * @param {{ x: number, y: number, z: number }} b seat of end B
+   * @param {{ x: number, z: number }[]} [bends]
+   * @returns {number[][]}
+   */
+  function controlPoints(a, b, bends) {
+    const ay = a.y + CONN_H, by = b.y + CONN_H;
+    const via = bends || [];
+    /** @type {{ x: number, z: number }[]} */
+    const path = [{ x: a.x, z: a.z }].concat(via, [{ x: b.x, z: b.z }]);
+    let len = 0;
+    for (let i = 1; i < path.length; i++) len += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+    const arch = clamp(len * 0.22, 5, 24), sag = Math.min(arch * 0.5, len * 0.07);
+    const top = Math.max(ay, by) + arch;
+    /** @type {number[][]} */
+    const out = [[a.x, ay, a.z], [a.x, ay + arch * 0.45, a.z]];
+    for (let i = 1; i < path.length; i++) {
+      const p = path[i - 1], q = path[i];
+      // The span between two waypoints droops under its own weight.
+      out.push([p.x + (q.x - p.x) * 0.25, top - sag * 0.35, p.z + (q.z - p.z) * 0.25]);
+      out.push([(p.x + q.x) / 2, top - sag, (p.z + q.z) / 2]);
+      out.push([p.x + (q.x - p.x) * 0.75, top - sag * 0.35, p.z + (q.z - p.z) * 0.75]);
+      if (i < path.length - 1) out.push([q.x, top, q.z]);
+    }
+    out.push([b.x, by + arch * 0.45, b.z], [b.x, by, b.z]);
+    return out;
+  }
+  /** Current markers on a cable of this length. @param {number} lenMm */
+  function pulseCount(lenMm) { return clamp(Math.round(lenMm / 9), 2, 8); }
+  /** Marker speed in mm/s: faster with more current, on a log scale so microamps still move. @param {number} mA */
+  function pulseSpeed(mA) { return clamp(12 + 14 * Math.log10(1 + Math.abs(mA) * 10), 12, 60); }
+
+  /**
+   * @typedef {{ id: string, a: { x: number, y: number, z: number }, b: { x: number, y: number, z: number },
+   *   bends: { x: number, z: number }[], color: number, power: boolean }} WireSpec
+   */
+
+  /**
+   * @param {WireSpec[]} list
+   * @param {{ engine: any, materials: any }} ctx
+   */
+  function buildWires(list, ctx) {
+    const T = ctx.engine.THREE, mats = ctx.materials;
+    const bin = Lab3D.createDisposer();
+    const group = new T.Group();
+    group.name = 'wires';
+    /** @type {{ id: string, table: Float32Array, n: number, len: number, first: number, count: number, tri0: number, tri1: number, phase: number, slot: number }[]} */
+    const wires = [];
+    /** @type {number[]} */ const pos = [];
+    /** @type {number[]} */ const nor = [];
+    /** @type {number[]} */ const col = [];
+    /** @type {number[]} */ const idx = [];
+    const c = new T.Color();
+    let pulseTotal = 0;
+
+    for (const w of list) {
+      const cps = controlPoints(w.a, w.b, w.bends).map((p) => new T.Vector3(p[0], p[1], p[2]));
+      const curve = new T.CatmullRomCurve3(cps, false, 'centripetal');
+      const len = curve.getLength();
+      const n = clamp(Math.ceil(len / 2.2), 10, 44);
+      const pts = curve.getSpacedPoints(n), frames = curve.computeFrenetFrames(n, false);
+      const table = new Float32Array((n + 1) * 3);
+      const base = pos.length / 3, tri0 = idx.length / 3;
+      c.setHex(w.color);
+      for (let i = 0; i <= n; i++) {
+        const p = pts[i], N = frames.normals[i], B = frames.binormals[i];
+        table[i * 3] = p.x; table[i * 3 + 1] = p.y; table[i * 3 + 2] = p.z;
+        for (let j = 0; j <= RADIAL; j++) {
+          const t = (j / RADIAL) * Math.PI * 2, cs = Math.cos(t), sn = Math.sin(t);
+          const nx = cs * N.x + sn * B.x, ny = cs * N.y + sn * B.y, nz = cs * N.z + sn * B.z;
+          pos.push(p.x + nx * TUBE_R, p.y + ny * TUBE_R, p.z + nz * TUBE_R);
+          nor.push(nx, ny, nz);
+          col.push(c.r, c.g, c.b);
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < RADIAL; j++) {
+          const p0 = base + i * (RADIAL + 1) + j, p1 = p0 + RADIAL + 1;
+          idx.push(p0, p1, p0 + 1, p1, p1 + 1, p0 + 1);
+        }
+      }
+      const count = pulseCount(len);
+      wires.push({ id: w.id, table: table, n: n, len: len, first: pulseTotal, count: count, tri0: tri0, tri1: idx.length / 3, phase: 0, slot: -1 });
+      pulseTotal += count;
+    }
+
+    /** @type {any} */ let cable = null;
+    /** @type {any} */ let pulses = null;
+    if (list.length) {
+      const geo = bin.track(new T.BufferGeometry());
+      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+      geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      geo.setIndex(pos.length / 3 > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1));
+      cable = new T.Mesh(geo, bin.track(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.55 })));
+      cable.userData.wires = true;
+      group.add(cable);
+
+      // DuPont ends: a steel pin in the hole and a black housing above it.
+      const dummy = new T.Object3D();
+      const ends = list.length * 2;
+      const pin = new T.InstancedMesh(bin.track(new T.BoxGeometry(0.64, 5, 0.64)), mats.get('steel'), ends);
+      const housing = new T.InstancedMesh(bin.track(new T.BoxGeometry(2.4, 11, 2.4)), mats.get('plastic'), ends);
+      list.forEach((w, i) => {
+        [w.a, w.b].forEach((e, k) => {
+          dummy.position.set(e.x, e.y - 0.5, e.z); dummy.updateMatrix(); pin.setMatrixAt(i * 2 + k, dummy.matrix);
+          dummy.position.set(e.x, e.y + 2 + 5.5, e.z); dummy.updateMatrix(); housing.setMatrixAt(i * 2 + k, dummy.matrix);
+        });
+      });
+      pin.instanceMatrix.needsUpdate = true; housing.instanceMatrix.needsUpdate = true;
+      group.add(pin, housing);
+      bin.track(pin); bin.track(housing);
+
+      // Current markers. Unlit and outside tone mapping, so the two signal colours stay exact.
+      pulses = new T.InstancedMesh(bin.track(new T.SphereGeometry(0.95, 10, 8)), bin.track(new T.MeshBasicMaterial({ toneMapped: false })), pulseTotal);
+      pulses.frustumCulled = false;
+      const m = pulses.instanceMatrix.array;
+      m.fill(0);
+      list.forEach((w, i) => {
+        c.setHex(w.power ? POWER : SIGNAL);
+        for (let k = 0; k < wires[i].count; k++) pulses.setColorAt(wires[i].first + k, c);
+      });
+      pulses.instanceColor.needsUpdate = true;
+      pulses.instanceMatrix.needsUpdate = true;
+      pulses.visible = false;
+      group.add(pulses);
+      bin.track(pulses);
+    }
+    let shown = false, lit = 0;
+
+    return {
+      group: group, cable: cable, count: list.length, pulseTotal: pulseTotal,
+      /** Bind each wire to its telemetry slot. @param {Map<string, number>} wireIndexMap */
+      bind(wireIndexMap) {
+        for (const w of wires) { const s = wireIndexMap.get(w.id); w.slot = s === undefined ? -1 : s; }
+      },
+      /**
+       * Move the current markers. No allocation: positions are interpolated from each cable's
+       * sample table straight into the instance matrix buffer.
+       * @param {number} dt seconds
+       * @param {Float32Array} currentsMa the bridge's wireCurrentsMa lane
+       * @param {boolean} active a run is live and the flow toggle is on
+       * @param {boolean} still reduced motion: show where current flows without moving the markers
+       */
+      update(dt, currentsMa, active, still) {
+        if (!pulses) return;
+        if (!active) {
+          if (shown) { pulses.visible = false; shown = false; lit = 0; }
+          return;
+        }
+        const m = pulses.instanceMatrix.array;
+        let any = 0;
+        for (let i = 0; i < wires.length; i++) {
+          const w = wires[i];
+          const mA = w.slot >= 0 ? currentsMa[w.slot] : 0, mag = mA < 0 ? -mA : mA;
+          const on = mag >= MIN_MA;
+          if (on && !still) {
+            w.phase += (mA > 0 ? 1 : -1) * dt * pulseSpeed(mag) / w.len;
+            w.phase -= Math.floor(w.phase);
+          }
+          for (let k = 0; k < w.count; k++) {
+            const o = (w.first + k) * 16;
+            if (!on) { m[o] = 0; m[o + 5] = 0; m[o + 10] = 0; m[o + 15] = 1; continue; }
+            let t = w.phase + k / w.count; t -= Math.floor(t);
+            const f = t * w.n, i0 = Math.min(w.n - 1, Math.floor(f)), u = f - i0, a = i0 * 3;
+            const tb = w.table;
+            m[o] = 1; m[o + 5] = 1; m[o + 10] = 1; m[o + 15] = 1;
+            m[o + 12] = tb[a] + (tb[a + 3] - tb[a]) * u;
+            m[o + 13] = tb[a + 1] + (tb[a + 4] - tb[a + 1]) * u;
+            m[o + 14] = tb[a + 2] + (tb[a + 5] - tb[a + 2]) * u;
+            any++;
+          }
+        }
+        lit = any;
+        pulses.instanceMatrix.needsUpdate = true;
+        if (!shown) { pulses.visible = true; shown = true; }
+      },
+      /** Markers drawn on the last update. */
+      litCount: () => lit,
+      /** Which wire a triangle of the cable mesh belongs to. @param {number} faceIndex */
+      wireAtFace(faceIndex) {
+        for (const w of wires) if (faceIndex >= w.tri0 && faceIndex < w.tri1) return w.id;
+        return null;
+      },
+      /** Middle of a cable, for a probe badge. @param {string} id @param {any} out THREE.Vector3 */
+      midpoint(id, out) {
+        const w = wires.find((q) => q.id === id);
+        if (!w) return null;
+        const a = Math.floor(w.n / 2) * 3;
+        return out.set(w.table[a], w.table[a + 1], w.table[a + 2]);
+      },
+      dispose() { if (group.parent) group.parent.remove(group); bin.disposeAll(); },
+    };
+  }
+
+  Lab3D.buildWires = buildWires;
+  Lab3D.wireMath = { controlPoints: controlPoints, pulseCount: pulseCount, pulseSpeed: pulseSpeed, CONN_H: CONN_H, SIGNAL: SIGNAL, POWER: POWER, MIN_MA: MIN_MA };
+  if (typeof module !== 'undefined' && module && module.exports) module.exports = Lab3D.wireMath;
+})(typeof window !== 'undefined' ? window : globalThis);

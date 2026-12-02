@@ -93,6 +93,21 @@
     return out;
   }
 
+  /**
+   * The board as it sits on the workbench: header pins fitted, and the two rows at the spacing
+   * the lab part uses, so every pin lands on the hole the 2D editor and the solver use.
+   * @param {Lab.Board3DSchema} s
+   * @param {number} rowSpacing millimetres between the two header rows
+   * @returns {Lab.Board3DSchema}
+   */
+  function seated(s, rowSpacing) {
+    const half = rowSpacing / 2;
+    return Object.assign({}, s, {
+      pcb: Object.assign({}, s.pcb, { headerPins: true }),
+      headers: s.headers.map((h) => Object.assign({}, h, { z: h.z < 0 ? -half : half })),
+    });
+  }
+
   /** @param {Lab.Board3DSchema} s */
   function register(s) {
     const problems = validate(s);
@@ -105,7 +120,7 @@
   }
 
   const api = {
-    validate: validate, pinPositions: pinPositions, register: register, KINDS: KINDS,
+    validate: validate, pinPositions: pinPositions, register: register, seated: seated, KINDS: KINDS,
     /** @param {string} id */
     get: (id) => boards.get(id) || null,
     list: () => Array.from(boards.values()),

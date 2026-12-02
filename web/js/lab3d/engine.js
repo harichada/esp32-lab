@@ -90,6 +90,7 @@
       for (let i = 0; i < frameFns.length; i++) {
         try { frameFns[i](dt, now); } catch (e) { log('a frame callback failed and was skipped', String(e), 'error'); }
       }
+      if (disposed || lost) return;   // a callback may have shut the view down
       renderer.render(scene, camera);
       stats.frames++;
       stats.calls = renderer.info.render.calls;

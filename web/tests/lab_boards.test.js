@@ -139,7 +139,7 @@ test('index.html offers ui=6 behind the flag and does not set it in the markup',
   assert.match(index, /q==='6'/);
   assert.match(index, /metaOn\('ui6'\)/);
   assert.match(index, /window\.__UI6/);
-  assert.match(index, /css\/hud\.css\?v=1/);
+  assert.match(index, /css\/hud\.css\?v=\d+/);
   for (const f of ['js/lab/bridge.js', 'js/lab/telemetry.js', 'js/lab/adapter.js', 'js/lab3d/engine.js', 'js/lab3d/boardbuilder.js', 'js/hud/router.js', 'js/hud/explorer.js', 'js/hud/shell.js']) {
     assert.ok(index.includes(f), f);
     // Each one is written only inside an `if(window.__UI6)` script.

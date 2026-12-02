@@ -13,11 +13,19 @@ declare namespace Lab {
     warnings: { items: { partId: string | null; text: string }[] };
     board: { id: BoardId };
     route: { mode: string };
+    probe: { channel: string; target: string | null };
+    mission: { id: string | null; step: string | null };
     // Declared for later phases. Nothing emits these yet.
     gpioMode: { gpio: number; mode: 'in' | 'out' | 'pwm' | 'adc' };
     net: { kind: string; line: string };
-    probe: { channel: string; target: string | null };
-    mission: { id: string | null; step: string | null };
+    /** A person changed a sensor's surroundings. The value is already applied to the part. */
+    stimulus: { partId: string; key: string; value: number | boolean };
+  }
+
+  /** Requests from presentation code to the owner of the state. */
+  interface Commands {
+    setProp: { partId: string; key: string; value: number | boolean };
+    press: { partId: string; down: boolean };
   }
   type EventType = keyof EventPayloads;
 
@@ -56,6 +64,10 @@ declare namespace Lab {
     on<T extends EventType>(type: T, fn: Listener<T>, opts?: { replay?: boolean }): () => void;
     emit<T extends EventType>(type: T, payload: EventPayloads[T]): Event<T> | null;
     last<T extends EventType>(type: T): Event<T> | null;
+    /** Register the one handler for a command. Returns a function that removes it. */
+    handle<C extends keyof Commands>(name: C, fn: (payload: Commands[C]) => boolean): () => void;
+    /** Ask the owner to act. False when the payload is invalid, nobody handles it, or the owner refused. */
+    command<C extends keyof Commands>(name: C, payload: Commands[C]): boolean;
     setContext(ctx: { sessionId?: string | null; boardId?: BoardId | null }): void;
     stats(): { seq: number; listeners: number; dropped: number; errors: number };
     reset(): void;
@@ -135,6 +147,33 @@ declare namespace Lab {
     sources: string[];
     /** True when the copper drawn in X-ray mode is an illustration, not the maker's artwork. */
     illustrativeCopper: boolean;
+  }
+}
+
+declare namespace Lab {
+  // ---- workbench part models: millimetres in the part's own frame (x along the pin row,
+  // -z toward the side where the 2D artwork sits, y up from the seat). ----
+  interface PartCtx {
+    T: any; mats: any; bin: any; group: any; softGL: boolean; engine: any;
+    put: (geo: 'box' | 'cylY' | 'cylX' | 'cylZ', mat: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, color?: number) => void;
+    leg: (x: number, z: number, top: number) => void;
+    pins: { name: string; x: number; z: number }[];
+    part: any; def: any;
+  }
+  /** Something in the scene a person can drag ('stim') or hold down ('press') to change a sensor's surroundings. */
+  interface PartHandle {
+    mesh: any;
+    kind: 'stim' | 'press';
+    begin?: (part: any) => any;
+    /** Proposed property values for a drag of dx, dy pixels from where it began. */
+    move?: (dx: number, dy: number, start: any, part: any) => Record<string, number | boolean>;
+  }
+  interface PartBuilt {
+    h: number;
+    box?: [number, number, number, number];
+    /** Copy simulator and property state onto the model. Called every frame. */
+    update?: (st: any, part: any, env: any) => void;
+    handle?: PartHandle;
   }
 }
 
