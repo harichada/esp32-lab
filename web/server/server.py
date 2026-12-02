@@ -62,6 +62,11 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       SIM_UI5_3D, SIM_UI5_LEARN, SIM_UI5_LIB, SIM_UI5_PREFLIGHT, SIM_UI5_VERIFY, SIM_UI5_PROGRESS,
       and SIM_UI5_EXPORT (all default off) each put their own meta on the page, and only when
       SIM_UI5 is also on. They do not change compile, QEMU, or the network simulator.
+      SIM_CLEAN_PATHS (default 0). 1, true, yes, or on serves the lab page for /lab, /learn,
+      /missions, /projects, /parts, /compare, /settings, and the one-segment pages under them,
+      and adds <meta name="cleanpaths" content="1"> plus a <base> tag (href / , or SIM_BASE_PATH
+      when that is set). Unset or 0 leaves those paths as 404 and the file unchanged. It does
+      not change /api or /auth.
       SIM_PICO (default on). Unset, empty, 1, true, yes, or on leaves the lab page without a pico
       tag; the client then loads the Raspberry Pi Pico. 0, false, no, or off is the kill switch and
       puts <meta name="pico" content="0"> on the page so the client skips that script. ?pico=0 forces
@@ -2900,6 +2905,7 @@ STATUS_STRIP_META = b'<meta name="statusstrip" content="1">'
 UI2_META = b'<meta name="ui2" content="1">'
 UI4_META = b'<meta name="ui4" content="1">'
 UI5_META = b'<meta name="ui5" content="1">'
+CLEAN_PATHS_META = b'<meta name="cleanpaths" content="1">'
 UI5_SUB_METAS = (
     ('SIM_UI5_3D', b'<meta name="ui5-3d" content="1">'),
     ('SIM_UI5_LEARN', b'<meta name="ui5-learn" content="1">'),
@@ -2940,6 +2946,19 @@ def _ui5_on(env=None):
     """True only when SIM_UI5 is an explicit on value. Default off."""
     env = os.environ if env is None else env
     return str(env.get('SIM_UI5', '0')).strip().lower() in _COMPILE_HINTS_ON
+def clean_paths_enabled(env=None):
+    """True only when SIM_CLEAN_PATHS is an explicit on value. Default off."""
+    env = os.environ if env is None else env
+    return str(env.get('SIM_CLEAN_PATHS', '0')).strip().lower() in _COMPILE_HINTS_ON
+def _clean_base_tag(env=None):
+    """Base href for deep links. Root when no prefix is configured."""
+    env = os.environ if env is None else env
+    staging_on = env.get('SIM_STAGING', '0') == '1'
+    base = staging._base_path(env.get('SIM_BASE_PATH', ''), staging_on)
+    href = (base + '/') if base else '/'
+    if any(ch in href for ch in '"\'<>'):
+        href = '/'
+    return ('<base href="%s">' % href).encode()
 def _ui5_sub_on(env, name):
     env = os.environ if env is None else env
     return str(env.get(name, '0')).strip().lower() in _COMPILE_HINTS_ON
@@ -3011,6 +3030,12 @@ def lab_page(env=None):
         for name, meta in UI5_SUB_METAS:
             if _ui5_sub_on(env, name) and meta not in body:
                 head.append(meta)
+    if clean_paths_enabled(env):
+        if CLEAN_PATHS_META not in body:
+            head.append(CLEAN_PATHS_META)
+        base_tag = _clean_base_tag(env)
+        if base_tag not in body and b'<base ' not in body:
+            head.insert(0, base_tag)
     if not pico_enabled(env) and b'<meta name="pico"' not in body:
         head.append(PICO_OFF_META)
     if missions_enabled(env) and b'<meta name="missions"' not in body:
@@ -3050,6 +3075,43 @@ def index():
         'ETag': etag,
         'Last-Modified': formatdate(stat.st_mtime, usegmt=True),
     })
+
+def _clean_page():
+    if not clean_paths_enabled():
+        raise HTTPException(status_code=404)
+    return index()
+
+def _clean_segment(value):
+    if not value or value in ('.', '..') or '/' in value or '\\' in value or '..' in value:
+        raise HTTPException(status_code=404)
+
+def _clean_lab(project_id: str):
+    _clean_segment(project_id)
+    return _clean_page()
+
+def _clean_learn(slug: str):
+    _clean_segment(slug)
+    return _clean_page()
+
+def _clean_mission(mission_id: str):
+    _clean_segment(mission_id)
+    return _clean_page()
+
+def _clean_part(part_type: str):
+    _clean_segment(part_type)
+    return _clean_page()
+
+def _clean_share(share_id: str):
+    _clean_segment(share_id)
+    return _clean_page()
+
+for _clean_path in ('/lab', '/learn', '/missions', '/projects', '/parts', '/compare', '/settings'):
+    app.add_api_route(_clean_path, _clean_page, methods=['GET', 'HEAD'], name='clean_' + _clean_path.strip('/'))
+app.add_api_route('/lab/{project_id}', _clean_lab, methods=['GET', 'HEAD'], name='clean_lab_project')
+app.add_api_route('/learn/{slug}', _clean_learn, methods=['GET', 'HEAD'], name='clean_learn_slug')
+app.add_api_route('/missions/{mission_id}', _clean_mission, methods=['GET', 'HEAD'], name='clean_mission')
+app.add_api_route('/parts/{part_type}', _clean_part, methods=['GET', 'HEAD'], name='clean_part')
+app.add_api_route('/p/{share_id}', _clean_share, methods=['GET', 'HEAD'], name='clean_share')
 app.mount('/', StaticFiles(directory=str(SITE)), name='site')
 auth.set_logger(print)
 https.set_logger(print)

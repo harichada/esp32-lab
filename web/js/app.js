@@ -731,6 +731,7 @@ async function fetchRetry(u, o, n = 4) {
     if (window.Mobile && typeof window.Mobile.syncIgnite === 'function') window.Mobile.syncIgnite();
     syncStripMetrics();
     if (typeof syncHeaderFit === 'function') syncHeaderFit();
+    if (window.app && typeof window.app.onPhase === 'function') window.app.onPhase(next, detail);
   }
   function shownChrome(el) {
     if (!el || typeof getComputedStyle !== 'function') return null;
