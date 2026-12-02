@@ -70,6 +70,7 @@
       if (c.litBy && !pinNames.has(c.litBy)) out.push('component ' + c.id + ' is lit by unknown pin ' + c.litBy);
       if (c.callout) {
         if (!str(c.callout.title) || !str(c.callout.body)) out.push('component ' + c.id + ' callout needs a title and body');
+        if (c.callout.ask !== undefined && !str(c.callout.ask)) out.push('component ' + c.id + ' callout.ask must be text');
         for (const name of c.callout.pins || []) if (!pinNames.has(name)) out.push('component ' + c.id + ' callout names unknown pin ' + name);
       }
     }

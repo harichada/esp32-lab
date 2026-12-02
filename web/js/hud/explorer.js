@@ -40,6 +40,8 @@
   /** @type {any} */ let board = null;
   /** @type {Lab.Board3DSchema | null} */ let schema = null;
   /** @type {Promise<void> | null} */ let booting = null;
+  /** @type {any} */ let ring = null;
+  /** @type {((target: { kind: 'pin' | 'component', id: string }) => void) | null} */ let intercept = null;
   let bootGen = 0;
   let boardId = /** @type {Lab.BoardId} */ ('esp32');
   let visible = false, fallback = '', xray = false, running = false, runBoard = '';
@@ -206,8 +208,10 @@
   }
 
   // ---------------- selection ----------------
-  /** @param {{ kind: 'pin' | 'component', id: string } | null} next @param {{ focus?: boolean, camera?: boolean }} [o] */
+  /** @param {{ kind: 'pin' | 'component', id: string } | null} next @param {{ focus?: boolean, camera?: boolean, fromChallenge?: boolean }} [o] */
   function select(next, o) {
+    // While a challenge is running, a click is an answer. It goes to the challenge, and nothing is revealed here.
+    if (intercept && next && !(o && o.fromChallenge)) { intercept(next); return; }
     selected = next;
     if (board) {
       board.highlightPin(next && next.kind === 'pin' ? next.id : null);
@@ -221,6 +225,7 @@
       host.querySelectorAll('[data-pin][aria-pressed]').forEach((el) => el.setAttribute('aria-pressed', String(!!next && next.kind === 'pin' && el.getAttribute('data-pin') === next.id)));
       host.querySelectorAll('[data-comp][aria-pressed]').forEach((el) => el.setAttribute('aria-pressed', String(!!next && next.kind === 'component' && el.getAttribute('data-comp') === next.id)));
     }
+    if (intercept) { const card = host ? host.querySelector('#hudCard') : null; if (card) (/** @type {HTMLElement} */ (card)).hidden = true; liveRows = []; return; }
     renderCard();
     if (next && o && o.focus) { const t = $('#hudCardTitle'); if (t) t.focus(); }
   }
@@ -301,6 +306,7 @@
   }
   function onFrame(/** @type {number} */ dt) {
     rig.update(dt);
+    if (ring) ring.update(dt);
     updateLeds();
     placeCallouts();
     liveClock += dt;
@@ -393,6 +399,7 @@
     if (board) { try { board.dispose(); } catch (e) { /* partly built */ } board = null; }
     if (materials) { try { materials.dispose(); } catch (e) { /* partly built */ } materials = null; }
     if (rig) { try { rig.dispose(); } catch (e) { /* partly built */ } rig = null; }
+    if (ring) { try { ring.dispose(); } catch (e) { /* partly built */ } ring = null; }
     if (lighting) { try { lighting.dispose(); } catch (e) { /* partly built */ } lighting = null; }
     if (engine) { try { engine.dispose(); } catch (e) { /* partly built */ } engine = null; }
     callouts = []; calloutOrder = [];
@@ -431,7 +438,7 @@
         engine = L.createEngine(/** @type {HTMLCanvasElement} */ ($('#hudCanvas')), {
           search: root.location.search,
           onLost: () => notice('The 3D view paused because the browser reclaimed the graphics context. It will come back by itself.'),
-          onRestored: () => { try { lighting.dispose(); lighting = L.setupLighting(engine); buildBoard(); select(selected, {}); notice(''); } catch (e) { toFallback('restore-failed', String(e)); } },
+          onRestored: () => { try { lighting.dispose(); lighting = L.setupLighting(engine); buildBoard(); select(selected, { fromChallenge: !!intercept }); notice(''); } catch (e) { toFallback('restore-failed', String(e)); } },
         });
       } catch (e) {
         toFallback(String(e && /** @type {any} */ (e).message) === 'webgl2-unavailable' ? 'webgl2-unavailable' : 'engine-failed', String(e));
@@ -442,6 +449,7 @@
         raycaster = new T.Raycaster(); ndc = new T.Vector2(); proj = new T.Vector3();
         lighting = L.setupLighting(engine);
         rig = L.createCameraRig(engine);
+        ring = L.fx.createRing(engine);
         buildBoard();
         wireCanvas();
         engine.onFrame(onFrame);
@@ -506,6 +514,31 @@
       catch (e) { toFallback('engine-failed', String(e)); }
     },
     select: select,
+    /**
+     * Hand every pick (3D click, callout, list button) to a challenge instead of opening the info card.
+     * Callout badges are hidden while it is set, since they name the parts. Pass null to end it.
+     * @param {((target: { kind: 'pin' | 'component', id: string }) => void) | null} fn
+     */
+    setChallenge(fn) {
+      intercept = fn;
+      selected = null;
+      if (host) { host.classList.toggle('is-quiz', !!fn); const card = host.querySelector('#hudCard'); if (card) (/** @type {HTMLElement} */ (card)).hidden = true; }
+      if (board) { board.highlightPin(null); board.highlightComponent(null); }
+      if (host) host.querySelectorAll('[aria-pressed="true"][data-pin],[aria-pressed="true"][data-comp]').forEach((el) => el.setAttribute('aria-pressed', 'false'));
+    },
+    /** Highlight a target for the challenge, with no info card. @param {{ kind: 'pin' | 'component', id: string } | null} target @param {boolean} [camera] */
+    mark(target, camera) { select(target, { fromChallenge: true, camera: !!camera }); },
+    /** An expanding ring at a target. @param {{ kind: 'pin' | 'component', id: string }} target @param {number} hex */
+    burst(target, hex) {
+      if (!ring || !board) return false;
+      const at = target.kind === 'pin' ? board.pinWorld(target.id) : board.anchors.get(target.id);
+      if (!at) return false;
+      ring.burst(at, hex, target.kind === 'pin' ? 5 : 9);
+      return true;
+    },
+    /** The board being shown. */
+    schema: () => schema,
+    ringActive: () => !!(ring && ring.active()),
     /** Where a pin or part is on screen, in client pixels, or null when it is not drawn. @param {{ kind: 'pin' | 'component', id: string }} what */
     screenOf(what) {
       if (!engine || !board || !what) return null;

@@ -18,6 +18,8 @@ declare namespace Lab {
     // Declared for later phases. Nothing emits these yet.
     gpioMode: { gpio: number; mode: 'in' | 'out' | 'pwm' | 'adc' };
     net: { kind: string; line: string };
+    quiz: { board: BoardId; round: number; total: number; score: number; streak: number; done: boolean };
+    assembly: { board: BoardId; placed: number; soldered: number; parts: number; pads: number; qc: 'locked' | 'ready' | 'passed' };
     /** A person changed a sensor's surroundings. The value is already applied to the part. */
     stimulus: { partId: string; key: string; value: number | boolean };
   }
@@ -113,6 +115,8 @@ declare namespace Lab {
     color?: string;
     /** Marking printed on the part. */
     mark?: string;
+    /** What to call a part that has no callout. */
+    label?: string;
     /** Height of the part's base above the board top, e.g. a shield on a module. */
     y?: number;
     /** Count for instanced passives and pads, laid out along `axis` (default x). */
@@ -128,6 +132,8 @@ declare namespace Lab {
       body: string;
       pins?: string[];
       capability?: string;
+      /** A fault-finding scenario whose answer is this part. Used by the Find the Part quiz. */
+      ask?: string;
     };
   }
   interface Board3DSchema {

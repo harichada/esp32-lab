@@ -24,12 +24,19 @@
   }
 
   /**
+   * What to draw. The default is the whole board. The assembly exercise asks for pieces:
+   * the bare board (pcb, no headers, no parts, dull pads and footprints), or one part, or the headers alone.
+   * @typedef {{ pcb?: boolean, headers?: boolean, rows?: string[], only?: string[], bare?: boolean, pads?: { x: number, z: number }[] }} BuildOpts
+   */
+
+  /**
    * @param {Lab.Board3DSchema} s
    * @param {{ engine: any, materials: any }} ctx
+   * @param {BuildOpts} [opts]
    */
-  function buildBoard(s, ctx) {
+  function buildBoard(s, ctx, opts) {
     const bin = Lab3D.createDisposer();
-    try { return build(s, ctx, bin); }
+    try { return build(s, ctx, bin, opts || {}); }
     catch (e) { bin.disposeAll(); throw e; }
   }
 
@@ -37,8 +44,9 @@
    * @param {Lab.Board3DSchema} s
    * @param {{ engine: any, materials: any }} ctx
    * @param {ReturnType<typeof import('./engine.js').createDisposer>} bin
+   * @param {BuildOpts} opts
    */
-  function build(s, ctx, bin) {
+  function build(s, ctx, bin, opts) {
     const engine = ctx.engine, T = engine.THREE, mats = ctx.materials, tx = Lab3D.textures;
     const group = new T.Group();
     group.name = 'board:' + s.id;
@@ -86,9 +94,12 @@
 
     // ---- PCB body, copper layer, solder mask ----
     const shape = outline(T, s.pcb.w, s.pcb.d, s.pcb.corner, s.holes);
-    const bodyGeo = bin.track(new T.ExtrudeGeometry(shape, { depth: top, bevelEnabled: false, curveSegments: 6 }));
-    bodyGeo.rotateX(-Math.PI / 2);
-    group.add(new T.Mesh(bodyGeo, mats.fr4(s.pcb.color)));
+    const withPcb = opts.pcb !== false;
+    if (withPcb) {
+      const bodyGeo = bin.track(new T.ExtrudeGeometry(shape, { depth: top, bevelEnabled: false, curveSegments: 6 }));
+      bodyGeo.rotateX(-Math.PI / 2);
+      group.add(new T.Mesh(bodyGeo, mats.fr4(s.pcb.color)));
+    }
 
     /** @param {number} y */
     function sheetGeo(y) {
@@ -100,28 +111,34 @@
       geo.translate(0, y, 0);
       return geo;
     }
-    const copperMat = mats.sheet('copper:' + s.id, tx.copperTexture(engine, s), { transparent: true, metalness: 0.9, roughness: 0.4 });
-    const copper = new T.Mesh(sheetGeo(top + 0.01), copperMat);
-    copper.visible = false;
-    group.add(copper);
-    const maskMat = mats.sheet('mask:' + s.id, tx.maskTexture(engine, s), { transparent: true, roughness: 0.78 });
-    maskMat.transparent = false;
-    const mask = new T.Mesh(sheetGeo(top + 0.02), maskMat);
-    group.add(mask);
+    /** @type {any} */ let copper = null;
+    /** @type {any} */ let maskMat = null;
+    if (withPcb) {
+      const copperMat = mats.sheet('copper:' + s.id, tx.copperTexture(engine, s), { transparent: true, metalness: 0.9, roughness: 0.4 });
+      copper = new T.Mesh(sheetGeo(top + 0.01), copperMat);
+      copper.visible = false;
+      group.add(copper);
+      maskMat = mats.sheet('mask:' + s.id, tx.maskTexture(engine, s, opts.bare ? { bare: true, pads: opts.pads || [] } : undefined), { transparent: true, roughness: 0.78 });
+      maskMat.transparent = false;
+      group.add(new T.Mesh(sheetGeo(top + 0.02), maskMat));
+    }
 
     // ---- headers: pins and plastic below the board, a solder joint or a bare pad on top ----
     /** @type {ReturnType<typeof import('./schema.js').pinPositions>} */
-    const pins = Lab3D.schema.pinPositions(s);
-    const populated = !!s.pcb.headerPins;
-    if (populated) {
+    const pins = Lab3D.schema.pinPositions(s).filter((/** @type {{ row: string }} */ p) => !opts.rows || opts.rows.indexOf(p.row) >= 0);
+    const populated = !!s.pcb.headerPins, withHeaders = opts.headers !== false;
+    if (populated && withHeaders) {
       instances(new T.BoxGeometry(0.64, 11.4, 0.64), mats.get('gold'), pins.map((p) => ({ x: p.x, y: top + 0.7 - 5.7, z: p.z })));
-      instances(new T.BoxGeometry(1, 2.5, 2.5), mats.get('plastic'), s.headers.map((h) => ({
+      instances(new T.BoxGeometry(1, 2.5, 2.5), mats.get('plastic'), s.headers.filter((h) => !opts.rows || opts.rows.indexOf(h.id) >= 0).map((h) => ({
         x: h.x0 + (h.pins.length - 1) * h.pitch / 2, y: -1.25, z: h.z, sx: h.pins.length * h.pitch,
       })));
     }
-    const topGeo = populated ? new T.ConeGeometry(0.85, 0.8, 14) : new T.CylinderGeometry(0.85, 0.85, 0.06, 18);
-    const pinTops = instances(topGeo, mats.get(populated ? 'tin' : 'gold'), pins.map((p) => ({ x: p.x, y: top + (populated ? 0.42 : 0.05), z: p.z })));
-    pinTops.userData.pins = pins;
+    /** @type {any} */ let pinTops = null;
+    if (withHeaders) {
+      const topGeo = populated ? new T.ConeGeometry(0.85, 0.8, 14) : new T.CylinderGeometry(0.85, 0.85, 0.06, 18);
+      pinTops = instances(topGeo, mats.get(populated ? 'tin' : 'gold'), pins.map((p) => ({ x: p.x, y: top + (populated ? 0.42 : 0.05), z: p.z })));
+      pinTops.userData.pins = pins;
+    }
 
     // ---- parts ----
     /** @type {any} */
@@ -134,6 +151,7 @@
     /** @type {Record<string, { x: number, y: number, z: number, sx: number, sy: number, sz: number }[]>} */
     const batches = { cap: [], res: [], pad: [], tactBase: [], tactCap: [] };
     for (const c of s.components) {
+      if (opts.only && opts.only.indexOf(c.id) < 0) continue;
       const base = top + (c.y || 0);
       /** @type {any} */
       let hit = null;
@@ -213,6 +231,7 @@
       /** @param {boolean} on */
       setXray(on) {
         xray = !!on;
+        if (!maskMat || !copper) return;
         maskMat.transparent = xray; maskMat.opacity = xray ? XRAY_OPACITY : 1; maskMat.depthWrite = !xray; maskMat.needsUpdate = true;
         copper.visible = xray;
       },

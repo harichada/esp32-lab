@@ -151,7 +151,11 @@ test('the bar controls work: tabs route, the board selector switches boards, pal
   await expect(page.locator('#hudBoards')).toBeVisible();
   expect(await page.evaluate(() => (document.getElementById('main') as any).inert)).toBe(true);
 
-  for (const [tab, title] of [['Learn', /Pico/], ['Quiz & Assemble', /./], ['Compare', /./]] as const) {
+  // Quiz & Assemble is the HUD's own panel now; the legacy lesson panel stays shut for it.
+  await page.locator('#hudModes a', { hasText: 'Quiz & Assemble' }).click();
+  await expect(page.locator('#hudQuiz')).toBeVisible();
+  await expect(page.locator('#learnPanel')).toBeHidden();
+  for (const [tab, title] of [['Learn', /Pico/], ['Compare', /./]] as const) {
     await page.locator('#hudModes a', { hasText: tab }).click();
     await expect(page.locator('#learnPanel')).toBeVisible();
     await expect(page.locator('#learnTitle')).toHaveText(title);

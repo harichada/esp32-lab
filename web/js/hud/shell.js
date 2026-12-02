@@ -126,10 +126,10 @@
     } catch (e) {
       if (root.LabDiag) root.LabDiag.log('ui', 'The board explorer could not be shown.', String(e), 'error');
     }
-    if (mode === 'boards' || mode === 'workbench') closeLearnPanel();
+    if (mode !== 'learn' && mode !== 'compare') closeLearnPanel();
     try {
       if (mode === 'learn' && root.Lessons) root.Lessons.open(board);
-      if (mode === 'quiz' && root.Quiz) root.Quiz.open(board);
+      if (root.HudQuiz) { if (mode === 'quiz') root.HudQuiz.enter(board); else root.HudQuiz.leave(); }
       if (mode === 'compare' && root.Compare) root.Compare.open();
     } catch (e) {
       if (root.LabDiag) root.LabDiag.log('ui', 'The ' + mode + ' page could not be opened.', String(e), 'error');
@@ -152,7 +152,7 @@
         panelWatch.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
       }
       const mode = router ? router.mode() : '';
-      if (panel.hidden && (mode === 'learn' || mode === 'quiz' || mode === 'compare') && router) router.go('boards');
+      if (panel.hidden && (mode === 'learn' || mode === 'compare') && router) router.go('boards');
     };
     new MutationObserver(check).observe(doc.body, { childList: true });
   }
@@ -169,7 +169,7 @@
     if (b) b.emit('board', { id: id });
     const mode = router ? router.mode() : '';
     if (mode === 'learn' && root.Lessons) root.Lessons.open(id);
-    if (mode === 'quiz' && root.Quiz) root.Quiz.open(id);
+    if (mode === 'quiz' && root.HudQuiz) root.HudQuiz.setBoard(id);
   }
 
   function wire() {
@@ -198,6 +198,7 @@
     paintBoards(); paintExamples(); paintRun(); paintSignIn();
     wire();
     if (root.HudExplorer) root.HudExplorer.mount(built.stage);
+    if (root.HudQuiz) root.HudQuiz.mount(built.stage);
     if (root.HudWorkbench) { try { root.HudWorkbench.boot(); } catch (e) { if (root.LabDiag) root.LabDiag.log('ui', 'The workbench controls could not be set up.', String(e), 'error'); } }
     const b = bridge();
     if (b) {

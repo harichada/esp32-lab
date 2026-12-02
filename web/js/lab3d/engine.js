@@ -51,7 +51,14 @@
     if (forced === 'hw') softGL = false;
     if (forced === 'soft') softGL = true;
 
-    const renderer = new T.WebGLRenderer({ canvas: canvas, context: gl, antialias: true, alpha: true });
+    /** @type {any} */
+    let renderer;
+    try { renderer = new T.WebGLRenderer({ canvas: canvas, context: gl, antialias: true, alpha: true }); }
+    catch (e) {
+      // The context exists but the renderer does not: give the context back now instead of waiting for garbage collection.
+      try { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); } catch (e2) { /* nothing more to do */ }
+      throw e;
+    }
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;

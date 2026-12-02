@@ -4,7 +4,7 @@
   'use strict';
   const root = /** @type {any} */ (globalRoot);
   const Lab3D = root.Lab3D || (root.Lab3D = {});
-  const SILK = '#e9edf1', GOLD = '#d6ad45', COPPER = '#c9793a';
+  const SILK = '#e9edf1', GOLD = '#d6ad45', COPPER = '#c9793a', DULL = '#8d949b';
   const FONT = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
 
   /** @param {number} w @param {number} h */
@@ -29,8 +29,13 @@
     return { w: Math.round(s.pcb.w * k), h: Math.round(s.pcb.d * k), k: k };
   }
 
-  /** Solder mask, silkscreen, and exposed pads. @param {any} engine @param {Lab.Board3DSchema} s */
-  function maskTexture(engine, s) {
+  /**
+   * Solder mask, silkscreen, and exposed pads. For the bare board of the assembly exercise the pads are
+   * dull tinned copper, and every part has its outline and its solder pads on the silkscreen.
+   * @param {any} engine @param {Lab.Board3DSchema} s @param {{ bare?: boolean, pads?: { x: number, z: number }[] }} [o]
+   */
+  function maskTexture(engine, s, o) {
+    const bare = !!(o && o.bare), PAD = bare ? DULL : GOLD;
     const size = sheetSize(engine, s), k = size.k;
     const c = canvas(size.w, size.h), g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
     const X = (/** @type {number} */ x) => (x + s.pcb.w / 2) * k, Z = (/** @type {number} */ z) => (z + s.pcb.d / 2) * k;
@@ -42,15 +47,27 @@
     const pins = Lab3D.schema.pinPositions(s);
     for (const p of pins) {
       if (s.pcb.castellated) {
-        g.fillStyle = GOLD;
+        g.fillStyle = PAD;
         const edge = p.z < 0 ? 0 : c.height - 1.3 * k;
         g.fillRect(X(p.x) - 0.8 * k, edge, 1.6 * k, 1.3 * k);
       }
-      g.fillStyle = GOLD; g.beginPath(); g.arc(X(p.x), Z(p.z), 0.95 * k, 0, Math.PI * 2); g.fill();
+      g.fillStyle = PAD; g.beginPath(); g.arc(X(p.x), Z(p.z), 0.95 * k, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#07090e'; g.beginPath(); g.arc(X(p.x), Z(p.z), 0.5 * k, 0, Math.PI * 2); g.fill();
     }
+    if (bare) {
+      g.strokeStyle = SILK; g.lineWidth = Math.max(1, 0.16 * k);
+      for (const part of s.components) {
+        if (part.kind === 'antenna' || part.kind === 'pad') continue;
+        const n = Math.max(1, part.count || 1), span = (n - 1) * (part.gap || 0), az = part.axis === 'z';
+        const w = part.w + (az ? 0 : span), d = part.d + (az ? span : 0), cx = part.x + (az ? 0 : span / 2), cz = part.z + (az ? span / 2 : 0);
+        g.strokeRect(X(cx - w / 2), Z(cz - d / 2), w * k, d * k);
+        if (Lab3D.assembly && Lab3D.assembly.POLAR[part.kind]) { g.fillStyle = SILK; g.beginPath(); g.arc(X(cx - w / 2) + 0.7 * k, Z(cz + d / 2) - 0.7 * k, 0.3 * k, 0, Math.PI * 2); g.fill(); }   // pin-1 / polarity dot
+      }
+      g.fillStyle = DULL;
+      for (const pad of (o && o.pads) || []) g.fillRect(X(pad.x) - 0.55 * k, Z(pad.z) - 0.55 * k, 1.1 * k, 1.1 * k);
+    }
     for (const h of s.holes) {
-      g.fillStyle = GOLD; g.beginPath(); g.arc(X(h.x), Z(h.z), (h.r + 0.7) * k, 0, Math.PI * 2); g.fill();
+      g.fillStyle = PAD; g.beginPath(); g.arc(X(h.x), Z(h.z), (h.r + 0.7) * k, 0, Math.PI * 2); g.fill();
     }
     g.fillStyle = SILK; g.textBaseline = 'middle';
     const px = Math.max(8, Math.round(1.05 * k));
