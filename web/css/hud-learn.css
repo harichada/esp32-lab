@@ -1,0 +1,99 @@
+/* Glass HUD Learn and Compare (data-ui="6", #learn and #compare). */
+
+/* ---- learn: the board on one side, documents on the other ---- */
+html[data-ui="6"] #hudBoards.is-learn .hud-index,
+html[data-ui="6"] #hudBoards.is-learn #hudCard{display:none!important}
+/* A true split: the board keeps the left side to itself, so a chosen pin is never under the documents. */
+html[data-ui="6"] #hudBoards.is-learn{--hud-learn-w:min(460px,44%)}
+html[data-ui="6"] #hudBoards.is-learn .hud-stage,
+html[data-ui="6"] #hudBoards.is-learn .hud-dock{left:0;right:calc(var(--hud-learn-w) + 28px)}
+html[data-ui="6"] #hudBoards.is-fallback.is-learn .hud-learn{position:static;width:auto;max-width:720px;margin:14px auto}
+html[data-ui="6"] #hudBoards .hud-learn{right:14px;top:14px;width:var(--hud-learn-w,min(460px,44%));max-height:calc(100% - 28px);overflow:auto;padding:14px;z-index:4}
+html[data-ui="6"] #hudBoards .hud-learn h3,html[data-ui="6"] #hudBoards .hud-compare h3{margin:0 0 10px;font-size:15px}
+html[data-ui="6"] #hudBoards .hud-learn h3:focus,html[data-ui="6"] #hudBoards .hud-compare h3:focus{outline:none}
+html[data-ui="6"] #hudBoards .hud-tabs{display:flex;border:1px solid var(--hud-border-strong);border-radius:9px;overflow:hidden;margin:0 0 12px}
+html[data-ui="6"] #hudBoards .hud-tabs button{flex:1 1 0;height:32px;min-height:0;padding:0 8px;border:0;border-radius:0;background:transparent;color:var(--hud-text);font:600 12px var(--hud-sans);cursor:pointer}
+html[data-ui="6"] #hudBoards .hud-tabs button+button{border-left:1px solid var(--hud-border-strong)}
+html[data-ui="6"] #hudBoards .hud-tabs button[aria-selected="true"]{background:rgba(0,240,255,.12);color:var(--hud-cyan)}
+html[data-ui="6"] #hudBoards .hud-tabs button:focus-visible,
+html[data-ui="6"] #hudBoards .hud-learn [role="tabpanel"]:focus-visible,
+html[data-ui="6"] #hudBoards .hud-cmp-scroll:focus-visible{outline:2px solid var(--hud-cyan);outline-offset:-2px}
+html[data-ui="6"] #hudBoards .hud-learn [role="tabpanel"][hidden]{display:none}
+html[data-ui="6"] #hudBoards .hud-learn-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+html[data-ui="6"] #hudBoards .hud-learn-chips .hud-chip:disabled{opacity:.45;cursor:default}
+html[data-ui="6"] #hudBoards .hud-count{font:500 11px var(--hud-mono);color:var(--hud-muted);margin-left:2px}
+html[data-ui="6"] #hudBoards .hud-learn-count{margin:0 0 8px;font-size:12px;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-learn-none{margin:6px 0;font-size:12px;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-learn-pins{list-style:none;margin:0;padding:2px;display:flex;flex-direction:column;gap:3px;max-height:min(38vh,340px);overflow:auto}
+html[data-ui="6"] #hudBoards .hud-learn-pin{display:grid;grid-template-columns:72px 62px 1fr;align-items:center;gap:8px;width:100%;min-height:30px;height:auto;padding:4px 10px;border:1px solid var(--hud-border);border-radius:8px;background:transparent;color:var(--hud-text);font:500 12px var(--hud-sans);text-align:left;cursor:pointer}
+html[data-ui="6"] #hudBoards .hud-learn-pin:hover{background:rgba(127,140,160,.16)}
+html[data-ui="6"] #hudBoards .hud-learn-pin[aria-pressed="true"]{border-color:var(--hud-cyan);background:rgba(0,240,255,.08)}
+html[data-ui="6"] #hudBoards .hud-learn-pin-name{font:600 12px var(--hud-mono)}
+html[data-ui="6"] #hudBoards .hud-learn-pin.hud-k-power .hud-learn-pin-name{color:var(--hud-amber)}
+html[data-ui="6"] #hudBoards .hud-learn-pin.hud-k-control .hud-learn-pin-name{color:var(--hud-emerald)}
+html[data-ui="6"] #hudBoards .hud-learn-pin-what{font:500 11px var(--hud-mono);color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-learn-pin-roles{font-size:11px;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-learn-detail{margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--hud-border);font-size:13px}
+html[data-ui="6"] #hudBoards .hud-learn-detail h4{margin:0 0 6px;font-size:14px}
+html[data-ui="6"] #hudBoards .hud-learn-detail h4 span{font:500 12px var(--hud-mono);color:var(--hud-muted);margin-left:6px}
+html[data-ui="6"] #hudBoards .hud-learn-detail p{margin:0 0 8px}
+html[data-ui="6"] #hudBoards .hud-learn-roles{display:flex;flex-wrap:wrap;gap:4px}
+html[data-ui="6"] #hudBoards .hud-learn-roles span{padding:1px 7px;border:1px solid var(--hud-border-strong);border-radius:999px;font:500 11px var(--hud-mono)}
+html[data-ui="6"] #hudBoards .hud-learn-more{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+html[data-ui="6"] #hudBoards .hud-learn-more a.hud-chip{display:inline-flex;align-items:center;text-decoration:none}
+html[data-ui="6"] #hudBoards .hud-learn-more [hidden]{display:none}
+
+/* ---- power path ---- */
+html[data-ui="6"] #hudBoards .hud-power{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;align-items:stretch}
+html[data-ui="6"] #hudBoards .hud-power li{display:flex;flex-direction:column;align-items:stretch}
+html[data-ui="6"] #hudBoards .hud-power-rail{align-self:flex-start;margin:0 0 0 22px;padding:3px 0 3px 12px;border-left:3px solid var(--hud-amber);font:600 11px var(--hud-mono);color:var(--hud-amber)}
+html[data-ui="6"] #hudBoards .hud-power-rail[data-rail="3v3"]{border-left-color:var(--hud-emerald);color:var(--hud-emerald)}
+html[data-ui="6"] #hudBoards .hud-power-node{min-height:34px;height:auto;padding:6px 12px;border:1px solid var(--hud-border-strong);border-radius:9px;background:rgba(127,140,160,.08);color:var(--hud-text);font:600 13px var(--hud-sans);text-align:left;cursor:pointer}
+html[data-ui="6"] #hudBoards .hud-power-node:hover{background:rgba(127,140,160,.18)}
+html[data-ui="6"] #hudBoards .hud-power-node[aria-pressed="true"]{border-color:var(--hud-cyan);color:var(--hud-cyan);background:rgba(0,240,255,.08)}
+html[data-ui="6"] #hudBoards .hud-power-off{font:500 11px var(--hud-sans);color:var(--hud-muted);margin-left:6px}
+html[data-ui="6"] #hudBoards .hud-power-control{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+html[data-ui="6"] #hudBoards .hud-power-tag{font:600 11px var(--hud-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--hud-muted)}
+
+/* ---- matrices: what is emulated, and the comparison ---- */
+html[data-ui="6"] #hudBoards .hud-matrix{width:100%;border-collapse:collapse;font-size:12px;color:var(--hud-text)}
+html[data-ui="6"] #hudBoards .hud-matrix th,html[data-ui="6"] #hudBoards .hud-matrix td{padding:7px 8px;border-top:1px solid var(--hud-border);text-align:left;vertical-align:top;background:transparent;color:inherit}
+html[data-ui="6"] #hudBoards .hud-matrix thead th{border-top:0;font:600 11px var(--hud-sans);letter-spacing:.04em;text-transform:uppercase;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-matrix tbody th{font-weight:600;white-space:nowrap}
+html[data-ui="6"] #hudBoards .hud-matrix-note,html[data-ui="6"] #hudBoards .hud-cmp-lab{display:block;margin-top:3px;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-badge-st{display:inline-block;padding:1px 7px;border:1px solid currentColor;border-radius:999px;font:600 11px var(--hud-sans)}
+html[data-ui="6"] #hudBoards .hud-badge-st.hud-st-fully_implemented{color:var(--hud-emerald)}
+html[data-ui="6"] #hudBoards .hud-badge-st.hud-st-partially_emulated{color:var(--hud-amber)}
+html[data-ui="6"] #hudBoards .hud-badge-st.hud-st-visual_only{color:var(--hud-cyan)}
+html[data-ui="6"] #hudBoards .hud-badge-st.hud-st-unsupported{color:var(--hud-crimson)}
+
+/* ---- compare: the table takes the whole stage ---- */
+html[data-ui="6"] #hudBoards.is-compare .hud-stage,
+html[data-ui="6"] #hudBoards.is-compare .hud-index,
+html[data-ui="6"] #hudBoards.is-compare .hud-dock,
+html[data-ui="6"] #hudBoards.is-compare #hudCard,
+html[data-ui="6"] #hudBoards.is-compare .hud-notice{display:none!important}
+html[data-ui="6"] #hudBoards .hud-compare{left:14px;right:14px;top:14px;margin:0 auto;max-width:1040px;max-height:calc(100% - 28px);overflow:auto;padding:16px;z-index:4}
+html[data-ui="6"] #hudBoards .hud-cmp-scroll{overflow-x:auto}
+html[data-ui="6"] #hudBoards .hud-cmp{min-width:560px;font-size:13px}
+html[data-ui="6"] #hudBoards .hud-cmp thead th{font-size:13px;letter-spacing:0;text-transform:none;color:var(--hud-text)}
+html[data-ui="6"] #hudBoards .hud-cmp-value{font-weight:600}
+html[data-ui="6"] #hudBoards .hud-cmp tr.is-lit th,html[data-ui="6"] #hudBoards .hud-cmp tr.is-lit td{background:rgba(0,240,255,.07)}
+/* A board that does not match steps back by weight and colour, and its heading says so in words. */
+html[data-ui="6"] #hudBoards .hud-cmp td[data-match="false"] .hud-cmp-value{font-weight:500;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-cmp-miss{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--hud-border-strong);border-radius:999px;font:500 11px var(--hud-sans);color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-cmp-actions .hud-chip{margin:0 6px 6px 0}
+html[data-ui="6"] #hudBoards .hud-cmp-actions .hud-chip:disabled{opacity:.45;cursor:default}
+
+@media (max-width:720px){
+  html[data-ui="6"] #hudBoards.is-learn .hud-stage,html[data-ui="6"] #hudBoards.is-learn .hud-dock{left:auto;right:auto}
+  html[data-ui="6"] #hudBoards .hud-learn{width:auto}
+  html[data-ui="6"] #hudBoards .hud-learn-pins{max-height:none}
+  html[data-ui="6"] #hudBoards .hud-compare{max-width:none}
+  /* On a phone both boards stay on screen: the table narrows and wraps instead of scrolling sideways. */
+  html[data-ui="6"] #hudBoards .hud-compare{padding:12px}
+  html[data-ui="6"] #hudBoards .hud-cmp{min-width:0;font-size:12px;table-layout:fixed}
+  html[data-ui="6"] #hudBoards .hud-cmp th,html[data-ui="6"] #hudBoards .hud-cmp td{padding:6px 5px;overflow-wrap:anywhere}
+  html[data-ui="6"] #hudBoards .hud-cmp tbody th{white-space:normal;width:24%}
+  html[data-ui="6"] #hudBoards .hud-cmp thead th{font-size:12px}
+}

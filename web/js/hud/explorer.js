@@ -42,6 +42,7 @@
   /** @type {Promise<void> | null} */ let booting = null;
   /** @type {any} */ let ring = null;
   /** @type {((target: { kind: 'pin' | 'component', id: string }) => void) | null} */ let intercept = null;
+  /** @type {((target: { kind: 'pin' | 'component', id: string } | null) => void) | null} */ let onPick = null;
   let bootGen = 0;
   let boardId = /** @type {Lab.BoardId} */ ('esp32');
   let visible = false, fallback = '', xray = false, running = false, runBoard = '';
@@ -208,7 +209,7 @@
   }
 
   // ---------------- selection ----------------
-  /** @param {{ kind: 'pin' | 'component', id: string } | null} next @param {{ focus?: boolean, camera?: boolean, fromChallenge?: boolean }} [o] */
+  /** @param {{ kind: 'pin' | 'component', id: string } | null} next @param {{ focus?: boolean, camera?: boolean, fromChallenge?: boolean, silent?: boolean }} [o] */
   function select(next, o) {
     // While a challenge is running, a click is an answer. It goes to the challenge, and nothing is revealed here.
     if (intercept && next && !(o && o.fromChallenge)) { intercept(next); return; }
@@ -227,6 +228,8 @@
     }
     if (intercept) { const card = host ? host.querySelector('#hudCard') : null; if (card) (/** @type {HTMLElement} */ (card)).hidden = true; liveRows = []; return; }
     renderCard();
+    // A page that mirrors the selection (Learn) hears about picks made on the board, not the ones it asked for itself.
+    if (onPick && !(o && o.silent)) { try { onPick(next); } catch (e) { if (root.LabDiag) root.LabDiag.log('ui', 'A page could not follow the board selection.', String(e), 'error'); } }
     if (next && o && o.focus) { const t = $('#hudCardTitle'); if (t) t.focus(); }
   }
 
@@ -438,7 +441,7 @@
         engine = L.createEngine(/** @type {HTMLCanvasElement} */ ($('#hudCanvas')), {
           search: root.location.search,
           onLost: () => notice('The 3D view paused because the browser reclaimed the graphics context. It will come back by itself.'),
-          onRestored: () => { try { lighting.dispose(); lighting = L.setupLighting(engine); buildBoard(); select(selected, { fromChallenge: !!intercept }); notice(''); } catch (e) { toFallback('restore-failed', String(e)); } },
+          onRestored: () => { try { lighting.dispose(); lighting = L.setupLighting(engine); buildBoard(); select(selected, { fromChallenge: !!intercept, silent: true }); notice(''); } catch (e) { toFallback('restore-failed', String(e)); } },
         });
       } catch (e) {
         toFallback(String(e && /** @type {any} */ (e).message) === 'webgl2-unavailable' ? 'webgl2-unavailable' : 'engine-failed', String(e));
@@ -526,6 +529,8 @@
       if (board) { board.highlightPin(null); board.highlightComponent(null); }
       if (host) host.querySelectorAll('[aria-pressed="true"][data-pin],[aria-pressed="true"][data-comp]').forEach((el) => el.setAttribute('aria-pressed', 'false'));
     },
+    /** Tell a page about every pick made on the board (3D click, callout, list). Pass null to stop. @param {((target: { kind: 'pin' | 'component', id: string } | null) => void) | null} fn */
+    onPick(fn) { onPick = fn; },
     /** Highlight a target for the challenge, with no info card. @param {{ kind: 'pin' | 'component', id: string } | null} target @param {boolean} [camera] */
     mark(target, camera) { select(target, { fromChallenge: true, camera: !!camera }); },
     /** An expanding ring at a target. @param {{ kind: 'pin' | 'component', id: string }} target @param {number} hex */

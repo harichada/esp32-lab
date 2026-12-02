@@ -83,6 +83,28 @@ declare namespace Lab {
     note: string;
   }
 
+  // ---- Learn and Compare (lab/boardspecs.js) ----
+  type BoardTarget = { kind: 'pin' | 'component'; id: string };
+  interface BoardSpec {
+    cpu: string; cores: number; clockMHz: number; flash: string; sram: string; logic: string;
+    wireless: string; wifi: boolean; adcBits: number; pwm: string; pioMachines: number;
+  }
+  interface PinFilter { id: string; label: string; note: string }
+  interface PowerStage { id: string; label: string; rail: string; note: string; target: BoardTarget | null }
+  interface PowerPath {
+    /** The capability record that says how the lab treats the power parts. */
+    capability: string;
+    stages: PowerStage[];
+    control: { label: string; note: string; target: BoardTarget };
+  }
+  interface CompareContext {
+    schemas: Partial<Record<BoardId, Board3DSchema>>;
+    examples?: Partial<Record<BoardId, number>> | null;
+    easyMissions?: Partial<Record<BoardId, number>> | null;
+  }
+  interface CompareRow { id: string; label: string; cells: Partial<Record<BoardId, { text: string; capability?: string }>> }
+  interface CompareChip { id: string; label: string; row: string; rule: string }
+
   // ---- Board3DSchema: every length is millimetres, origin at the board centre,
   // +x away from the USB connector, +z toward the bottom header row, +y up. ----
   type ComponentKind =

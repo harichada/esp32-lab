@@ -155,12 +155,23 @@ test('the bar controls work: tabs route, the board selector switches boards, pal
   await page.locator('#hudModes a', { hasText: 'Quiz & Assemble' }).click();
   await expect(page.locator('#hudQuiz')).toBeVisible();
   await expect(page.locator('#learnPanel')).toBeHidden();
-  for (const [tab, title] of [['Learn', /Pico/], ['Compare', /./]] as const) {
-    await page.locator('#hudModes a', { hasText: tab }).click();
-    await expect(page.locator('#learnPanel')).toBeVisible();
-    await expect(page.locator('#learnTitle')).toHaveText(title);
-  }
+  // Learn and Compare are the HUD's own pages too. The lesson dialog opens only from Lesson notes, and closing it stays on Learn.
+  await page.locator('#hudModes a', { hasText: 'Compare' }).click();
+  await expect(page.locator('#hudCompare')).toBeVisible();
+  await expect(page.locator('#learnPanel')).toBeHidden();
+  await page.locator('#hudModes a', { hasText: 'Learn' }).click();
+  await expect(page.locator('#hudLearn')).toBeVisible();
+  await expect(page.locator('#hudCompare')).toBeHidden();
+  await expect(page.locator('#learnPanel')).toBeHidden();
+  await page.locator('#hudLearnNotes').click();
+  await expect(page.locator('#learnPanel')).toBeVisible();
+  await expect(page.locator('#learnTitle')).toHaveText(/Pico/);
   await page.locator('#learnClose').click();
+  await expect(page).toHaveURL(/#learn$/);
+  await page.locator('#hudLearnNotes').click();
+  await expect(page.locator('#learnPanel')).toBeVisible();
+  await page.locator('#hudModes a', { hasText: 'Boards' }).click();
+  await expect(page.locator('#learnPanel')).toBeHidden();      // leaving the tab closes the dialog with it
   await expect(page).toHaveURL(/#boards$/);
 
   // A hash that is not a HUD route, such as the page's own #main skip link, does not change the mode.

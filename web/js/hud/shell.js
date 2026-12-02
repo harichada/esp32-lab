@@ -120,41 +120,28 @@
     stage.hidden = !overBoard;
     cover(overBoard);
     try {
-        if (explorer) { if (overBoard) { explorer.setBoard(board); explorer.show(); } else explorer.hide(); }
+        // The comparison is a table over the whole stage, so the 3D board does not draw behind it.
+        if (explorer) { if (overBoard && mode !== 'compare') { explorer.setBoard(board); explorer.show(); } else explorer.hide(); }
       const bench = root.HudWorkbench;
       if (bench) { if (overBoard) bench.leave(); else bench.enter(); }
     } catch (e) {
       if (root.LabDiag) root.LabDiag.log('ui', 'The board explorer could not be shown.', String(e), 'error');
     }
-    if (mode !== 'learn' && mode !== 'compare') closeLearnPanel();
+    closeLearnPanel();   // the legacy lesson dialog, if Lesson notes left it open
     try {
-      if (mode === 'learn' && root.Lessons) root.Lessons.open(board);
-      if (root.HudQuiz) { if (mode === 'quiz') root.HudQuiz.enter(board); else root.HudQuiz.leave(); }
-      if (mode === 'compare' && root.Compare) root.Compare.open();
+      // Every page that is being left lets go first, so the one being entered starts from a settled board.
+      if (root.HudLearn && mode !== 'learn') root.HudLearn.leave();
+      if (root.HudQuiz && mode !== 'quiz') root.HudQuiz.leave();
+      if (root.HudCompare && mode !== 'compare') root.HudCompare.leave();
+      if (root.HudLearn && mode === 'learn') root.HudLearn.enter(board);
+      if (root.HudQuiz && mode === 'quiz') root.HudQuiz.enter(board);
+      if (root.HudCompare && mode === 'compare') root.HudCompare.enter();
     } catch (e) {
       if (root.LabDiag) root.LabDiag.log('ui', 'The ' + mode + ' page could not be opened.', String(e), 'error');
     }
     const b = bridge();
     if (b) b.emit('route', { mode: mode });
     if (mode === 'workbench') root.dispatchEvent(new Event('resize'));   // the editor re-measures after being uncovered
-  }
-
-  /** Closing the lesson, quiz, or compare panel returns to the board. */
-  function watchLearnPanel() {
-    if (typeof MutationObserver !== 'function') return;
-    /** @type {MutationObserver | null} */
-    let panelWatch = null;
-    const check = () => {
-      const panel = doc.getElementById('learnPanel');
-      if (!panel) return;
-      if (!panelWatch) {
-        panelWatch = new MutationObserver(check);
-        panelWatch.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
-      }
-      const mode = router ? router.mode() : '';
-      if (panel.hidden && (mode === 'learn' || mode === 'compare') && router) router.go('boards');
-    };
-    new MutationObserver(check).observe(doc.body, { childList: true });
   }
 
   /** @param {Lab.BoardId} id */
@@ -168,8 +155,9 @@
     const b = bridge();
     if (b) b.emit('board', { id: id });
     const mode = router ? router.mode() : '';
-    if (mode === 'learn' && root.Lessons) root.Lessons.open(id);
+    if (mode === 'learn' && root.HudLearn) root.HudLearn.setBoard(id);
     if (mode === 'quiz' && root.HudQuiz) root.HudQuiz.setBoard(id);
+    if (mode === 'compare' && root.HudCompare) root.HudCompare.refresh();
   }
 
   function wire() {
@@ -199,6 +187,8 @@
     wire();
     if (root.HudExplorer) root.HudExplorer.mount(built.stage);
     if (root.HudQuiz) root.HudQuiz.mount(built.stage);
+    if (root.HudLearn) root.HudLearn.mount(built.stage);
+    if (root.HudCompare) root.HudCompare.mount(built.stage);
     if (root.HudWorkbench) { try { root.HudWorkbench.boot(); } catch (e) { if (root.LabDiag) root.LabDiag.log('ui', 'The workbench controls could not be set up.', String(e), 'error'); } }
     const b = bridge();
     if (b) {
@@ -210,7 +200,6 @@
       const top = doc.getElementById('top');
       if (top) new MutationObserver(paintSignIn).observe(top, { childList: true, subtree: true, characterData: true });
     }
-    watchLearnPanel();
     router = root.HudRouter.start(applyMode);
     root.HudShell = { router: router, setBoard: setBoard, board: () => board };
   }
