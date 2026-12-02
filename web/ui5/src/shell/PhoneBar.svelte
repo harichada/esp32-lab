@@ -50,6 +50,11 @@
     restore(palette);
     const panel = document.getElementById('ui5-tools-panel');
     if (tools && panel && item !== 'more' && tools.parentElement !== panel) panel.appendChild(tools);
+    if (item !== 'more') {
+      const theme = document.getElementById('bTheme');
+      const slot = document.getElementById('ui5-theme-slot');
+      if (theme && slot && theme.parentElement !== slot) slot.appendChild(theme);
+    }
     if (!open || !slot) return;
     if (item === 'code') {
       selectTab('code');
@@ -58,6 +63,8 @@
       selectTab('serial');
       place(dock, slot);
     } else if (item === 'more') {
+      const theme = document.getElementById('bTheme');
+      if (theme) slot.appendChild(theme);
       place(dock, slot);
       if (tools) {
         if (!tools.dataset.ui5Parent) tools.dataset.ui5Parent = 'ui5-tools-panel';
@@ -72,6 +79,9 @@
     const tools = document.querySelector('.tb') as HTMLElement | null;
     const panel = document.getElementById('ui5-tools-panel');
     if (tools && panel && tools.parentElement !== panel) panel.appendChild(tools);
+    const theme = document.getElementById('bTheme');
+    const slot = document.getElementById('ui5-theme-slot');
+    if (theme && slot && theme.parentElement !== slot) slot.appendChild(theme);
   }
 
   function closeSheet() {

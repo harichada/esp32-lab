@@ -69,6 +69,7 @@
   .pill {
     display: flex;
     align-items: center;
+    flex: 0 0 auto;
     gap: 6px;
     min-height: 36px;
     padding: 2px;

@@ -259,6 +259,84 @@ test('phone sheets fit a 390px screen and close with Esc and a swipe', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('the logo, top bar, and canvas match the theme at 1440 and 390', async ({ page }) => {
+  const errors = await install(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await page.goto('/?ui=5&ex=blink&resume=0');
+    await ready(page);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((name) => (window as unknown as { __UI5: { setTheme: (theme: string) => void } }).__UI5.setTheme(name), theme);
+      const fit = await page.evaluate(() => {
+        const bar = document.querySelector('#ui5-top') as HTMLElement;
+        const logo = document.querySelector('#ui5-logo') as HTMLElement;
+        const shown = [...logo.querySelectorAll('.full, .short')].find((el) => getComputedStyle(el).display !== 'none') as HTMLElement;
+        const barBox = bar.getBoundingClientRect();
+        const textBox = shown.getBoundingClientRect();
+        const probe = document.createElement('div');
+        probe.style.background = 'var(--paper)';
+        document.body.appendChild(probe);
+        const paper = getComputedStyle(probe).backgroundColor;
+        probe.style.background = 'var(--accent-fill)';
+        const fill = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        const stage = getComputedStyle(document.getElementById('stageWrap') as HTMLElement);
+        const kids = [...bar.querySelectorAll('.bar > *')].filter((el) => {
+          const box = (el as HTMLElement).getBoundingClientRect();
+          return getComputedStyle(el).display !== 'none' && box.width > 0 && box.height > 0;
+        }).map((el) => {
+          const box = (el as HTMLElement).getBoundingClientRect();
+          return { id: (el as HTMLElement).id || '', left: box.left, right: box.right, top: box.top, bottom: box.bottom, w: box.width, h: box.height };
+        });
+        const copy = document.getElementById('bCopy');
+        const copyStyle = copy ? getComputedStyle(copy) : null;
+        return {
+          text: (shown.textContent || '').replace(/\s+/g, ' ').trim(),
+          lines: shown.getClientRects().length,
+          textLeft: textBox.left,
+          textRight: textBox.right,
+          barLeft: barBox.left,
+          barRight: barBox.right,
+          barTop: barBox.top,
+          barBottom: barBox.bottom,
+          logoClip: logo.scrollWidth - logo.clientWidth,
+          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          paper,
+          canvas: stage.backgroundColor,
+          canvasImage: stage.backgroundImage,
+          kids,
+          copyBg: copyStyle ? copyStyle.backgroundColor : '',
+          copyImage: copyStyle ? copyStyle.backgroundImage : '',
+          copyTransform: copyStyle ? copyStyle.textTransform : '',
+          fill,
+        };
+      });
+      expect(fit.text, width + ' ' + theme).toBe(width === 1440 ? 'Open Source Box Lab' : 'Box Lab');
+      expect(fit.lines, width + ' ' + theme).toBe(1);
+      expect(fit.textLeft, width + ' ' + theme).toBeGreaterThanOrEqual(fit.barLeft - 1);
+      expect(fit.textRight, width + ' ' + theme).toBeLessThanOrEqual(fit.barRight + 1);
+      expect(fit.logoClip, width + ' ' + theme).toBeLessThanOrEqual(1);
+      expect(fit.scroll, width + ' ' + theme).toBeLessThanOrEqual(1);
+      expect(fit.canvas, width + ' ' + theme).toBe(fit.paper);
+      expect(fit.canvasImage, width + ' ' + theme).toContain('linear-gradient');
+      expect(fit.canvasImage, width + ' ' + theme).not.toContain('radial-gradient');
+      expect(fit.copyTransform, width + ' ' + theme).toBe('none');
+      expect(fit.copyImage, width + ' ' + theme).toContain(fit.fill);
+      for (const kid of fit.kids) {
+        expect(kid.left, kid.id).toBeGreaterThanOrEqual(fit.barLeft - 1);
+        expect(kid.right, kid.id).toBeLessThanOrEqual(fit.barRight + 1);
+        expect(kid.top, kid.id).toBeGreaterThanOrEqual(fit.barTop - 1);
+        expect(kid.bottom, kid.id).toBeLessThanOrEqual(fit.barBottom + 1);
+        if (width === 390 && kid.id !== 'ui5-name') {
+          expect(kid.w, kid.id).toBeGreaterThanOrEqual(44);
+          expect(kid.h, kid.id).toBeGreaterThanOrEqual(44);
+        }
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
 test('axe finds no serious or critical issues on the lab in either theme', async ({ page }) => {
   const errors = await install(page);
   await page.goto('/?ui=5&resume=0');

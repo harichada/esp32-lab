@@ -142,17 +142,30 @@
     overflow: hidden;
   }
   .logo {
-    flex: none;
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    width: max-content;
+    height: auto;
+    min-width: max-content;
+    max-width: none;
+    overflow: visible;
+    white-space: nowrap;
     color: var(--ink);
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
     text-decoration: none;
     font-family: Newsreader, var(--font-ui);
     font-weight: 650;
     font-size: 18px;
+    line-height: 1;
     letter-spacing: -0.02em;
     min-height: 36px;
     display: inline-flex;
     align-items: center;
+    justify-content: flex-start;
   }
+  .full, .short { white-space: nowrap; }
   .short { display: none; }
   .name {
     flex: 1 1 auto;
@@ -170,6 +183,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex: 0 0 auto;
     min-height: 36px;
     min-width: 36px;
     border-radius: var(--r-md);
@@ -178,6 +192,7 @@
     color: var(--ink);
     font: 600 13px/1 var(--font-ui);
     padding: 0 10px;
+    white-space: nowrap;
     cursor: pointer;
     user-select: none;
   }
@@ -210,12 +225,14 @@
     .logo { font-size: 16px; }
   }
   @media (max-width: 640px) {
-    .bar { height: 52px; }
+    .bar { height: 52px; gap: 2px; padding: 0 4px; }
     .cmd, .name, .logo, :global(#ui5-theme-slot button) {
       min-height: 44px;
       min-width: 44px;
     }
-    #ui5-tools { display: none; }
-    .name { min-width: 44px; padding: 0 4px; }
+    .cmd { padding: 0 6px; }
+    #ui5-tools, #ui5-theme-slot { display: none; }
+    .name { flex: 1 1 0; min-width: 44px; width: auto; padding: 0 4px; }
+    .logo { min-width: max-content; }
   }
 </style>

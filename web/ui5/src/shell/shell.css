@@ -12,6 +12,94 @@ html[data-ui="5"] #ui5-top {
   height: 100%;
 }
 
+html[data-ui="5"] #ui5-logo {
+  width: max-content;
+  height: auto;
+  min-width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+html[data-ui="5"] #stageWrap {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px);
+  background-size:
+    var(--grid-minor-size) var(--grid-minor-size),
+    var(--grid-minor-size) var(--grid-minor-size),
+    var(--grid-major-size) var(--grid-major-size),
+    var(--grid-major-size) var(--grid-major-size);
+}
+
+html[data-ui="5"] body.m,
+html[data-ui="5"] body.m #main,
+html[data-ui="5"] body.m #center,
+html[data-ui="5"] body.m #stageWrap {
+  background-color: var(--paper);
+}
+
+html[data-ui="5"] body.m #stageWrap::before,
+html[data-ui="5"] body.m #stageWrap::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  animation: none !important;
+}
+
+html[data-ui="5"] body.view3d #stageWrap {
+  background: #07090d;
+  background-image: none;
+}
+
+html[data-ui="5"] #bCopy {
+  background-color: var(--accent-fill) !important;
+  background-image: linear-gradient(var(--accent-fill), var(--accent-fill)) !important;
+  color: var(--on-accent) !important;
+  -webkit-text-fill-color: var(--on-accent) !important;
+  border: 0 !important;
+  border-radius: var(--r-pill) !important;
+  box-shadow: none !important;
+  font-family: var(--font-ui) !important;
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+html[data-ui="5"] #ui5-sheet #bTheme {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  width: auto !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  margin: 8px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  background: var(--raised);
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+}
+
+html[data-ui="5"] #ui5-sheet #bTheme .tb-lab {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  clip: auto;
+}
+
 html[data-ui="5"] #uiSwitch {
   display: none !important;
 }
