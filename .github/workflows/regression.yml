@@ -45,7 +45,7 @@ jobs:
         env:
           SIM_PROJECT_DIR: ${{ runner.temp }}/regression-projects
           SIM_BUILD_DIR: ${{ runner.temp }}/regression-builds
-        run: python -m unittest tests.health_route_test tests.auth_test tests.pico_flag_test tests.missions_flag_test tests.learn_flag_test tests.ui4_flag_test -v
+        run: python -m unittest tests.health_route_test tests.auth_test tests.pico_flag_test tests.missions_flag_test tests.learn_flag_test tests.ui4_flag_test tests.ui5_flag_test -v
 
   browser:
     name: Browser persistence (mocked)
@@ -62,5 +62,6 @@ jobs:
         with:
           python-version: '3.13'
       - run: npm ci
+      - run: npm run build:ui5
       - run: npx playwright install --with-deps chromium
       - run: npm run test:smoke -- --timeout=60000
