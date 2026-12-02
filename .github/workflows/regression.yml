@@ -3,7 +3,7 @@ name: Core regressions
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, release/glass-hud]
   workflow_dispatch:
 
 permissions:
@@ -45,7 +45,7 @@ jobs:
         env:
           SIM_PROJECT_DIR: ${{ runner.temp }}/regression-projects
           SIM_BUILD_DIR: ${{ runner.temp }}/regression-builds
-        run: python -m unittest tests.health_route_test tests.auth_test tests.pico_flag_test tests.missions_flag_test tests.learn_flag_test tests.ui4_flag_test -v
+        run: python -m unittest tests.health_route_test tests.auth_test tests.pico_flag_test tests.missions_flag_test tests.learn_flag_test tests.ui4_flag_test tests.ui6_flag_test -v
 
   browser:
     name: Browser persistence (mocked)
@@ -64,3 +64,29 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:smoke -- --timeout=60000
+
+  hud:
+    name: Glass HUD (types, ?ui=6, axe)
+    # Same runner pin as the browser job: Playwright 1.58 has no Chromium build for 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:hud -- --timeout=90000
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hud-evidence
+          path: hud-evidence/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -2,12 +2,15 @@
   "name": "esp32-lab",
   "private": true,
   "scripts": {
-    "test:core": "node --test web/tests/projects.test.js web/tests/project_lifecycle.test.js web/tests/storage.test.js web/tests/compile_status.test.js web/tests/solver.test.js web/tests/netlist.test.js web/tests/jssketch.test.js web/tests/auth_ui.test.js web/tests/new_blank.test.js web/tests/ui3_flag.test.js web/tests/wire_shift.test.js web/tests/breadboard_span.test.js web/tests/breadboard_holes.test.js web/tests/canvas_dots.test.js web/tests/ui3_qa.test.js web/tests/pico.test.js web/tests/guest_parts.test.js web/tests/boards.test.js web/tests/missions.test.js web/tests/learn.test.js web/tests/ui4_flag.test.js web/tests/ui4_boardart.test.js",
+    "test:core": "node --test web/tests/projects.test.js web/tests/project_lifecycle.test.js web/tests/storage.test.js web/tests/compile_status.test.js web/tests/solver.test.js web/tests/netlist.test.js web/tests/jssketch.test.js web/tests/auth_ui.test.js web/tests/new_blank.test.js web/tests/ui3_flag.test.js web/tests/wire_shift.test.js web/tests/breadboard_span.test.js web/tests/breadboard_holes.test.js web/tests/canvas_dots.test.js web/tests/ui3_qa.test.js web/tests/pico.test.js web/tests/guest_parts.test.js web/tests/boards.test.js web/tests/missions.test.js web/tests/learn.test.js web/tests/ui4_flag.test.js web/tests/ui4_boardart.test.js web/tests/lab_bridge.test.js web/tests/lab_boards.test.js web/tests/lab_adapter.test.js",
     "test:smoke": "playwright test --config web/tests/e2e/playwright.config.ts project-lifecycle.spec.ts storage-full.spec.ts auth-off.spec.ts pico-blink.spec.ts board-picker.spec.ts classic-examples.spec.ts missions.spec.ts learn.spec.ts ui4-night.spec.ts",
-    "test:e2e": "playwright test --config web/tests/e2e/playwright.config.ts"
+    "test:e2e": "playwright test --config web/tests/e2e/playwright.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:hud": "playwright test --config web/tests/e2e/playwright.config.ts hud-shell.spec.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
-    "@playwright/test": "1.58.2"
+    "@playwright/test": "1.58.2",
+    "typescript": "^5.6.3"
   }
 }

@@ -1,0 +1,43 @@
+/* Glass HUD design tokens. Loaded only when data-ui="6". Dark is the designed look;
+   the light block keeps the same roles readable when the user switches theme. */
+html[data-ui="6"]{
+  --hud-canvas:#07090E;
+  --hud-grid:#111827;
+  --hud-panel:rgba(13,18,28,.78);
+  --hud-panel-solid:#0D121C;
+  --hud-border:rgba(255,255,255,.09);
+  --hud-border-strong:rgba(255,255,255,.2);
+  --hud-text:#E6EDF7;
+  --hud-muted:#9FB0C3;
+  --hud-cyan:#00F0FF;
+  --hud-emerald:#10B981;
+  --hud-amber:#F59E0B;
+  --hud-crimson:#EF4444;
+  --hud-on-accent:#04130D;
+  --hud-radius:12px;
+  --hud-blur:14px;
+  --hud-sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --hud-mono:"JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  --hud-h:56px;
+  --hud-shadow:0 14px 40px rgba(0,0,0,.45);
+}
+html[data-ui="6"][data-theme="light"]{
+  --hud-canvas:#EEF2F7;
+  --hud-grid:#D3DCE8;
+  --hud-panel:rgba(255,255,255,.84);
+  --hud-panel-solid:#FFFFFF;
+  --hud-border:rgba(10,20,40,.14);
+  --hud-border-strong:rgba(10,20,40,.34);
+  --hud-text:#0D1420;
+  --hud-muted:#445368;
+  --hud-cyan:#006E78;
+  --hud-emerald:#0A7350;
+  --hud-amber:#855600;
+  --hud-crimson:#B42318;
+  --hud-on-accent:#FFFFFF;
+  --hud-shadow:0 14px 40px rgba(20,30,50,.18);
+}
+@media (max-width:1380px){html[data-ui="6"]{--hud-h:100px}}
+@media (max-width:720px){html[data-ui="6"]{--hud-h:148px}}
+@font-face{font-family:"Inter";src:url("../../fonts/Inter-var.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("../../fonts/JetBrainsMono-400.woff2") format("woff2");font-weight:400;font-display:swap}

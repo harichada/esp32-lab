@@ -1,0 +1,223 @@
+/* Glass HUD shell (data-ui="6"): the floating top bar, the mode routes, and the board
+ * explorer mount. It sits over the existing page. Every legacy element and id stays in
+ * the document; the bar's buttons call the same commands the legacy toolbar calls. */
+(function (globalRoot) {
+  'use strict';
+  const root = /** @type {any} */ (globalRoot);
+  const doc = /** @type {Document} */ (root.document);
+  if (!doc || doc.documentElement.getAttribute('data-ui') !== '6') return;
+
+  const TABS = [['boards', 'Boards'], ['workbench', 'Workbench'], ['learn', 'Learn'], ['quiz', 'Quiz & Assemble'], ['compare', 'Compare']];
+  const BOARD_TITLES = { esp32: 'ESP32-WROOM-32 DevKit', pico: 'RP2040 Raspberry Pi Pico' };
+  /** Legacy regions that sit under the explorer and must not take focus while it covers them. */
+  const COVERED = ['#top', '#main', '#legalFoot', '#benchPhone'];
+  /** @type {ReturnType<typeof import('./router.js').start> | null} */
+  let router = null;
+  let board = /** @type {Lab.BoardId} */ ('esp32');
+  let lifecycle = /** @type {Lab.EventPayloads['lifecycle']} */ ({ state: 'idle', kind: null, text: 'Idle' });
+
+  const byId = (/** @type {string} */ id) => /** @type {HTMLElement} */ (doc.getElementById(id));
+  const bridge = () => /** @type {Lab.Bridge | null} */ (root.LabStateBridge || null);
+
+  function availableBoards() {
+    const B = root.Boards;
+    const list = B && B.available ? B.available() : ['esp32'];
+    return /** @type {Lab.BoardId[]} */ (list.filter((/** @type {string} */ id) => id === 'esp32' || id === 'pico'));
+  }
+  function initialBoard() {
+    const B = root.Boards, list = availableBoards();
+    let id = '';
+    try { id = B && B.readStore ? String(B.readStore() || '') : ''; } catch (e) { id = ''; }
+    if (!id && root.app && root.app.proj && B && B.boardKind) id = String(B.boardKind(root.app.proj));
+    return /** @type {Lab.BoardId} */ (list.indexOf(/** @type {Lab.BoardId} */ (id)) >= 0 ? id : 'esp32');
+  }
+
+  function buildBar() {
+    const bar = doc.createElement('div');
+    bar.id = 'hudBar';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Lab controls');
+    bar.innerHTML =
+      '<span class="hud-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>ESP32 Circuit Lab</span></span>' +
+      '<label class="hud-board"><span class="sr-only">Active board</span><select id="hudBoard"></select></label>' +
+      '<nav id="hudModes" aria-label="Lab modes"><ul>' + TABS.map((t) =>
+        '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + t[1].replace('&', '&amp;') + '</a></li>').join('') + '</ul></nav>' +
+      '<span class="hud-spring"></span>' +
+      '<button type="button" id="hudRun" class="hud-primary"><span class="hud-run-ic" aria-hidden="true">▶</span><span id="hudRunText">Run</span></button>' +
+      '<span id="hudBadge" class="hud-badge" data-state="idle">Idle</span>' +
+      '<button type="button" id="hudExamples" class="hud-btn">Examples</button>' +
+      '<button type="button" id="hudCmdk" class="hud-btn" aria-label="Command palette" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span class="hud-lbl" aria-hidden="true">Commands</span><kbd aria-hidden="true">Ctrl K</kbd></button>' +
+      '<button type="button" id="hudTheme" class="hud-btn hud-icon" aria-label="Toggle light or dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button>' +
+      '<button type="button" id="hudSignIn" class="hud-btn" hidden>Sign in</button>';
+    doc.body.insertBefore(bar, doc.body.firstChild);
+
+    const stage = doc.createElement('section');
+    stage.id = 'hudBoards';
+    stage.setAttribute('aria-labelledby', 'hudBoardsTitle');
+    stage.hidden = true;
+    doc.body.insertBefore(stage, bar.nextSibling);
+    return { bar: bar, stage: stage };
+  }
+
+  function paintBoards() {
+    const sel = /** @type {HTMLSelectElement} */ (byId('hudBoard'));
+    sel.textContent = '';
+    for (const id of availableBoards()) {
+      const opt = doc.createElement('option');
+      opt.value = id; opt.textContent = BOARD_TITLES[id];
+      sel.appendChild(opt);
+    }
+    sel.value = board;
+  }
+  function paintExamples() {
+    const B = root.Boards;
+    let n = -1;
+    try { n = B && B.count && root.Examples ? B.count(board) : -1; } catch (e) { n = -1; }
+    byId('hudExamples').textContent = n >= 0 ? 'Examples (' + n + ')' : 'Examples';
+  }
+  function paintRun() {
+    const busy = lifecycle.state === 'compiling', live = lifecycle.state === 'running';
+    const run = byId('hudRun'), badge = byId('hudBadge');
+    run.dataset.state = lifecycle.state;
+    byId('hudRunText').textContent = live || busy ? 'Stop' : 'Run';
+    (/** @type {HTMLElement} */ (run.querySelector('.hud-run-ic'))).textContent = live || busy ? '■' : '▶';
+    const runtime = lifecycle.kind === 'qemu' ? ' · QEMU firmware' : lifecycle.kind === 'js' ? ' · JS runtime' : '';
+    const text = live ? 'Running' + runtime : busy ? 'Compiling' : lifecycle.state === 'error' ? 'Error' : 'Idle';
+    badge.dataset.state = lifecycle.state;
+    badge.textContent = text;
+    badge.title = lifecycle.text || text;
+  }
+  function paintSignIn() {
+    const legacy = doc.getElementById('bSignIn'), mine = byId('hudSignIn');
+    mine.hidden = !legacy;
+    if (legacy) mine.textContent = (legacy.textContent || '').trim() || 'Sign in';
+  }
+
+  /** @param {boolean} covered */
+  function cover(covered) {
+    for (const sel of COVERED) {
+      const el = /** @type {any} */ (doc.querySelector(sel));
+      if (!el) continue;
+      el.inert = covered;
+      if (covered) el.setAttribute('aria-hidden', 'true'); else el.removeAttribute('aria-hidden');
+    }
+  }
+  function closeLearnPanel() {
+    const panel = doc.getElementById('learnPanel');
+    if (panel && !panel.hidden) panel.hidden = true;
+  }
+
+  /** @param {string} mode */
+  function applyMode(mode) {
+    doc.body.dataset.hudMode = mode;
+    doc.querySelectorAll('#hudModes a').forEach((a) => {
+      if (a.getAttribute('data-mode') === mode) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    const explorer = root.HudExplorer, stage = byId('hudBoards');
+    const overBoard = mode !== 'workbench';
+    stage.hidden = !overBoard;
+    cover(overBoard);
+    try {
+      if (explorer) { if (overBoard) { explorer.setBoard(board); explorer.show(); } else explorer.hide(); }
+    } catch (e) {
+      if (root.LabDiag) root.LabDiag.log('ui', 'The board explorer could not be shown.', String(e), 'error');
+    }
+    if (mode === 'boards' || mode === 'workbench') closeLearnPanel();
+    try {
+      if (mode === 'learn' && root.Lessons) root.Lessons.open(board);
+      if (mode === 'quiz' && root.Quiz) root.Quiz.open(board);
+      if (mode === 'compare' && root.Compare) root.Compare.open();
+    } catch (e) {
+      if (root.LabDiag) root.LabDiag.log('ui', 'The ' + mode + ' page could not be opened.', String(e), 'error');
+    }
+    const b = bridge();
+    if (b) b.emit('route', { mode: mode });
+    if (mode === 'workbench') root.dispatchEvent(new Event('resize'));   // the editor re-measures after being uncovered
+  }
+
+  /** Closing the lesson, quiz, or compare panel returns to the board. */
+  function watchLearnPanel() {
+    if (typeof MutationObserver !== 'function') return;
+    /** @type {MutationObserver | null} */
+    let panelWatch = null;
+    const check = () => {
+      const panel = doc.getElementById('learnPanel');
+      if (!panel) return;
+      if (!panelWatch) {
+        panelWatch = new MutationObserver(check);
+        panelWatch.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+      }
+      const mode = router ? router.mode() : '';
+      if (panel.hidden && (mode === 'learn' || mode === 'quiz' || mode === 'compare') && router) router.go('boards');
+    };
+    new MutationObserver(check).observe(doc.body, { childList: true });
+  }
+
+  /** @param {Lab.BoardId} id */
+  function setBoard(id) {
+    if (availableBoards().indexOf(id) < 0) return;
+    board = id;
+    if (root.Boards && root.Boards.remember) root.Boards.remember(id);
+    (/** @type {HTMLSelectElement} */ (byId('hudBoard'))).value = id;
+    paintExamples();
+    if (root.HudExplorer) root.HudExplorer.setBoard(id);
+    const b = bridge();
+    if (b) b.emit('board', { id: id });
+    const mode = router ? router.mode() : '';
+    if (mode === 'learn' && root.Lessons) root.Lessons.open(id);
+    if (mode === 'quiz' && root.Quiz) root.Quiz.open(id);
+  }
+
+  function wire() {
+    byId('hudBoard').addEventListener('change', (e) => setBoard(/** @type {Lab.BoardId} */ ((/** @type {HTMLSelectElement} */ (e.target)).value)));
+    byId('hudRun').addEventListener('click', () => {
+      const cmd = root.app && root.app.cmd;
+      if (!cmd) return;
+      if (lifecycle.state === 'running' || lifecycle.state === 'compiling') cmd.stop(); else cmd.run();
+    });
+    byId('hudExamples').addEventListener('click', () => {
+      if (router) router.go('workbench');
+      const legacy = doc.getElementById('bExamples');
+      // go() has already uncovered the workbench. The list opens after this click has finished bubbling,
+      // because the legacy page closes it on any click that lands outside it.
+      root.setTimeout(() => { if (legacy) legacy.click(); }, 0);
+    });
+    byId('hudCmdk').addEventListener('click', () => { if (root.app && root.app.openCommandPalette) root.app.openCommandPalette(); });
+    byId('hudTheme').addEventListener('click', () => { const legacy = doc.getElementById('bTheme'); if (legacy) legacy.click(); });
+    byId('hudSignIn').addEventListener('click', () => { const legacy = doc.getElementById('bSignIn'); if (legacy) legacy.click(); });
+  }
+
+  function boot() {
+    if (doc.getElementById('hudBar')) return;
+    const built = buildBar();
+    board = initialBoard();
+    paintBoards(); paintExamples(); paintRun(); paintSignIn();
+    wire();
+    if (root.HudExplorer) root.HudExplorer.mount(built.stage);
+    const b = bridge();
+    if (b) {
+      b.on('lifecycle', (ev) => { lifecycle = ev.payload; paintRun(); }, { replay: true });
+      b.on('netlist', paintExamples);
+    }
+    // The sign-in button is added by auth.js after the session check; mirror it when it appears.
+    if (typeof MutationObserver === 'function') {
+      const top = doc.getElementById('top');
+      if (top) new MutationObserver(paintSignIn).observe(top, { childList: true, subtree: true, characterData: true });
+    }
+    watchLearnPanel();
+    router = root.HudRouter.start(applyMode);
+    root.HudShell = { router: router, setBoard: setBoard, board: () => board };
+  }
+
+  function whenReady() {
+    if (root.app && root.app.cmd) { boot(); return; }
+    // The bar's buttons call app.cmd, so the bar is not built until the app has it.
+    let tries = 0;
+    const timer = root.setInterval(() => {
+      if (root.app && root.app.cmd) { root.clearInterval(timer); boot(); return; }
+      if (++tries === 400 && root.LabDiag) root.LabDiag.log('ui', 'The lab did not finish starting, so the Glass HUD bar is not shown yet. Reload the page.', null, 'error');
+    }, 25);
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', whenReady);
+  else whenReady();
+})(typeof window !== 'undefined' ? window : globalThis);

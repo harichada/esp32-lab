@@ -26,3 +26,4 @@ android/qemu/src/
 android/toolchain/out/
 android/toolchain/prebuilt/
 android/toolchain/src/
+hud-evidence/

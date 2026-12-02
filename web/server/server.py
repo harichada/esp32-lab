@@ -55,6 +55,9 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       Night Bench loads. Unset, 0, or anything else leaves the file unchanged. ?ui=4 forces it on
       for that visit, and ?ui=0, ?ui=1, or ?ui=off forces the current interface. It does not change
       the schematic default.
+      SIM_UI6 (default 0). 1, true, yes, or on puts <meta name="ui6" content="1"> on the lab page so
+      the client loads the Glass HUD (css/hud.css, js/lab/, js/lab3d/, js/hud/). ?ui=6 forces it for one
+      visit; ?ui=0, 1, 2, 3, or 4 wins over the tag. Off, the page is served unchanged.
       SIM_PICO (default on). Unset, empty, 1, true, yes, or on leaves the lab page without a pico
       tag; the client then loads the Raspberry Pi Pico. 0, false, no, or off is the kill switch and
       puts <meta name="pico" content="0"> on the page so the client skips that script. ?pico=0 forces
@@ -2892,6 +2895,7 @@ COMPILE_HINTS_META = b'<meta name="compilehints" content="1">'
 STATUS_STRIP_META = b'<meta name="statusstrip" content="1">'
 UI2_META = b'<meta name="ui2" content="1">'
 UI4_META = b'<meta name="ui4" content="1">'
+UI6_META = b'<meta name="ui6" content="1">'
 PICO_META = b'<meta name="pico" content="1">'
 PICO_OFF_META = b'<meta name="pico" content="0">'
 MISSIONS_META = b'<meta name="missions" content="1">'
@@ -2919,6 +2923,10 @@ def ui4_enabled(env=None):
     """True only when SIM_UI4 is an explicit on value. Default off."""
     env = os.environ if env is None else env
     return str(env.get('SIM_UI4', '0')).strip().lower() in _COMPILE_HINTS_ON
+def ui6_enabled(env=None):
+    """True only when SIM_UI6 is an explicit on value. Default off."""
+    env = os.environ if env is None else env
+    return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
 def pico_enabled(env=None):
     """True unless SIM_PICO is an explicit kill switch (0, false, no, off)."""
     env = os.environ if env is None else env
@@ -2982,6 +2990,8 @@ def lab_page(env=None):
         head.append(UI2_META)
     if ui4_enabled(env) and UI4_META not in body:
         head.append(UI4_META)
+    if ui6_enabled(env) and UI6_META not in body:
+        head.append(UI6_META)
     if not pico_enabled(env) and b'<meta name="pico"' not in body:
         head.append(PICO_OFF_META)
     if missions_enabled(env) and b'<meta name="missions"' not in body:

@@ -491,6 +491,7 @@ async function fetchRetry(u, o, n = 4) {
   app.serRows = []; let serRaf = 0;
   function serialClear() { app.serialText = ''; app.serRows = []; const el = $('#serial'); if (el) el.innerHTML = '<div class="empty-t">No serial output yet — press Run.</div>'; }
   function serialAppend(t) {
+    if (window.LabAdapter) LabAdapter.serial(t);
     app.serialText += t; if (app.serialText.length > 200000) app.serialText = app.serialText.slice(-150000);
     const parts = String(t).split('\n'), now = Date.now(), R = app.serRows;
     if (R.length && !R[R.length - 1].done) R[R.length - 1].s += parts[0]; else R.push({ t: now, s: parts[0] });
@@ -601,6 +602,7 @@ async function fetchRetry(u, o, n = 4) {
   function setStatus(kind, text) {
     const face = statusFace(kind, text);
     const dot = $('#stDot'); if (dot) dot.className = 'dot ' + kind;
+    if (window.LabAdapter) LabAdapter.status(kind, text, app);
     paintStatus(face.short, face.full);
     document.body.classList.toggle('busy', kind === 'busy');
     document.body.classList.toggle('running', kind === 'run');
@@ -1562,6 +1564,7 @@ async function fetchRetry(u, o, n = 4) {
     if (app.view3d && app.view3d.active && frame % 2 === 0) { try { app.view3d.sync(app.sim, app.sim._wireFlow || {}); } catch (e) { view3dFail(e); } }
     if (app.schematic && app.schematic.active) { try { if (frame % 8 === 0) app.schematic.touch(); app.schematic.sync(); } catch (e) { console.error(e); } }
     if (frame % 6 === 0) updatePanels();
+    if (window.LabAdapter) LabAdapter.frame(app);   // Glass HUD only: copy solved values into the bridge
     requestAnimationFrame(tick);
   }
   function updateWireFlow() {
@@ -1584,6 +1587,7 @@ async function fetchRetry(u, o, n = 4) {
   }
   function renderWarnings() {
     const w = collectWarnings();
+    if (window.LabAdapter) LabAdapter.warnings(w);
     const list = $('#warnList'); if (list) list.innerHTML = w.length ? w.map((x) => `<div class="w">⚠ ${x.id ? '<b>' + x.id + '</b>: ' : ''}${P.esc(x.msg)}</div>`).join('') : 'none';
     const box = $('#warnBox'); if (box) { box.hidden = !w.length; box.innerHTML = w.slice(0, 4).map((x) => `⚠ ${x.id || ''} ${P.esc(x.msg)}`).join('<br>'); }
     if (app.editor) for (const [id, g] of app.editor.partEls) g.classList.toggle('warn', w.some((x) => x.id === id));
@@ -2236,7 +2240,7 @@ async function fetchRetry(u, o, n = 4) {
         if (window.Bom) Bom.sync(document.getElementById('bomView'), app.proj);
       }, beforeEdit,
       netKey: (x, y) => { app.sim.netAt(x, y); return app.sim.uf.find(Math.round(x) + ',' + Math.round(y)); },
-      selected: (s) => { renderInspector(s); if (s) { /* keep current tab */ } },
+      selected: (s) => { renderInspector(s); if (window.LabAdapter) LabAdapter.selected(s); },
       shownPart: () => shownPartId,
       warnings: () => renderWarnings(),
       hover, state: (p) => app.sim ? app.sim.partState(p) : null, running: () => !!app.run || !espPart(), press,
