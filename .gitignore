@@ -1,4 +1,5 @@
 node_modules/
+web/ui5-assets/
 test-results/
 playwright-report/
 build/
