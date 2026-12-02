@@ -147,8 +147,16 @@ test('the chosen theme persists across reload', async ({ page }) => {
   const { errors } = await install(page);
   await page.goto('/?ui=5&resume=0');
   await ready(page);
-  await page.evaluate(() => (window as unknown as { __UI5: { setTheme: (t: string) => void } }).__UI5.setTheme('dark'));
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+  await page.locator('#bTheme').click();
+  const chosen = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    stored: localStorage.getItem('osb.theme'),
+  }));
+  expect(chosen.theme).toBe('dark');
+  expect(chosen.stored).toBe('dark');
   await page.reload();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
   await ready(page);
   const kept = await page.evaluate(() => ({
     ui: document.documentElement.getAttribute('data-ui'),

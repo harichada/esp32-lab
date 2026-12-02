@@ -8,10 +8,10 @@ initTheme();
 const api = { flags, theme, setTheme, app };
 (window as unknown as { __UI5?: unknown }).__UI5 = api;
 
-const themeButton = document.getElementById('bTheme');
-if (themeButton) {
-  themeButton.addEventListener('click', () => {
-    const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-    setTheme(current);
-  });
-}
+document.addEventListener('click', (event) => {
+  const target = event.target;
+  const el = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+  if (!el || !el.closest('#bTheme')) return;
+  const next = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  setTheme(next);
+});
