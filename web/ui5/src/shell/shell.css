@@ -4,6 +4,7 @@
   left: 0;
   right: 0;
   height: var(--space-topbar);
+  overflow: visible;
   z-index: 50;
 }
 
@@ -198,8 +199,109 @@ html[data-ui="5"] #ui5-tools-panel .tb,
 html[data-ui="5"] #ui5-sheet .tb {
   position: static;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0;
+}
+
+html[data-ui="5"] #ui5-tools-panel #bExamples,
+html[data-ui="5"] #ui5-tools-panel #bMore,
+html[data-ui="5"] #ui5-sheet #bExamples,
+html[data-ui="5"] #ui5-sheet #bMore {
+  display: inline-flex !important;
+}
+
+html[data-ui="5"] #ui5-tools-panel #selExample,
+html[data-ui="5"] #ui5-sheet #selExample {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+html[data-ui="5"] #ui5-tools-panel .tb :is(button, label.btn),
+html[data-ui="5"] #ui5-sheet .tb :is(button, label.btn) {
+  width: 100%;
+  justify-content: flex-start;
   gap: 8px;
+}
+
+html[data-ui="5"] #ui5-tools-panel :is(.tb-lab, .ex-lab, #bProjects span, .cmdk span, .cmdk kbd),
+html[data-ui="5"] #ui5-sheet :is(.tb-lab, .ex-lab, #bProjects span, .cmdk span, .cmdk kbd) {
+  position: static !important;
+  display: inline !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+}
+
+html[data-ui="5"] #ui5-tools-panel #tbMore,
+html[data-ui="5"] #ui5-sheet #tbMore {
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+html[data-ui="5"] #ui5-tools-panel #tbMore.open,
+html[data-ui="5"] #ui5-sheet #tbMore.open {
+  display: flex;
+}
+
+html[data-ui="5"] #ui5-tools-panel .ex-list,
+html[data-ui="5"] #ui5-sheet .ex-list {
+  z-index: 90;
+}
+
+html[data-ui="5"] body.c-dock {
+  --ui5-dock-h: 0px;
+}
+
+html[data-ui="5"] body.c-dock #dock,
+html[data-ui="5"] body.c-dock #dockResizer,
+html[data-ui="5"] body.m.c-dock #dock,
+html[data-ui="5"] body.c-dock #dock.ui5-in-sheet {
+  display: none !important;
+}
+
+html[data-ui="5"] body.c-palette #palette,
+html[data-ui="5"] body.m.c-palette #palette,
+html[data-ui="5"] body.c-palette #palette.ui5-in-sheet {
+  display: none !important;
+}
+
+html[data-ui="5"] body.c-side #side,
+html[data-ui="5"] body.c-side #sideResizer,
+html[data-ui="5"] body.m.c-side #side {
+  display: none !important;
+}
+
+html[data-ui="5"] .reopen {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--ui5-dock-h, 280px) + 12px);
+  z-index: 80;
+}
+
+html[data-ui="5"] body.c-dock .reopen {
+  bottom: 12px;
+}
+
+html[data-ui="5"] #ui5-dockhead [data-collapse="dock"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
 }
 
 @media (max-width: 640px) {
@@ -244,6 +346,41 @@ html[data-ui="5"] #ui5-sheet .tb {
   html[data-ui="5"] body.m #palette.ui5-in-sheet {
     padding-top: 0 !important;
     height: auto !important;
+  }
+  html[data-ui="5"] body.m #palette .panel-h,
+  html[data-ui="5"] body.m #side .panel-h,
+  html[data-ui="5"] body.m #ui5-dockhead [data-collapse="dock"] {
+    display: flex !important;
+  }
+  html[data-ui="5"] body.m #side.m-sheet {
+    display: flex !important;
+    visibility: visible !important;
+    transform: none !important;
+    position: fixed !important;
+    left: 8px;
+    right: 8px;
+    top: auto !important;
+    bottom: calc(var(--space-bottomBarPhone) + 8px);
+    height: 180px;
+    max-height: 32%;
+    z-index: 32;
+    padding: 0 !important;
+    border-radius: var(--r-md);
+  }
+  html[data-ui="5"] body.m.c-side #side.m-sheet {
+    display: none !important;
+  }
+  html[data-ui="5"] .reopen {
+    bottom: calc(var(--space-bottomBarPhone) + 8px);
+  }
+  html[data-ui="5"] body.m.c-palette .reopen,
+  html[data-ui="5"] body.m.c-dock .reopen,
+  html[data-ui="5"] body.m.c-side .reopen {
+    display: flex !important;
+  }
+  html[data-ui="5"] body.m.c-dock #dock.ui5-in-sheet,
+  html[data-ui="5"] body.m.c-palette #palette.ui5-in-sheet {
+    display: none !important;
   }
   html[data-ui="5"] .tb button,
   html[data-ui="5"] .tb .iconbtn,

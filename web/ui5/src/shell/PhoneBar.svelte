@@ -63,13 +63,12 @@
       selectTab('serial');
       place(dock, slot);
     } else if (item === 'more') {
-      const theme = document.getElementById('bTheme');
-      if (theme) slot.appendChild(theme);
-      place(dock, slot);
       if (tools) {
         if (!tools.dataset.ui5Parent) tools.dataset.ui5Parent = 'ui5-tools-panel';
         slot.appendChild(tools);
       }
+      const theme = document.getElementById('bTheme');
+      if (theme && theme.parentElement !== tools) slot.appendChild(theme);
     } else if (item === 'parts') {
       place(palette, slot);
     }
@@ -111,7 +110,7 @@
       return;
     }
     item = next;
-    snap = next === 'code' ? 'full' : 'peek';
+    snap = next === 'code' || next === 'more' ? 'full' : 'peek';
     if (!open) {
       history.pushState({ ui5: true, sheet: next }, '', location.href);
       pushed = true;

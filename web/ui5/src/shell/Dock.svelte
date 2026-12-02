@@ -108,6 +108,10 @@
     const head = document.getElementById('ui5-dockhead');
     // After #tabs, so the lab's querySelector('[data-tab=dev]') still hits the original button.
     if (dock && head && head.parentElement !== dock) dock.appendChild(head);
+    const hideDock = document.querySelector('#tabs [data-collapse="dock"]');
+    if (hideDock instanceof HTMLElement && head && hideDock.parentElement !== head) head.appendChild(hideDock);
+    const reopen = document.querySelector('.reopen');
+    if (reopen && reopen.parentElement !== document.body) document.body.appendChild(reopen);
     unhideTabs();
     window.addEventListener('projectchange', unhideTabs);
     let stored = 280;

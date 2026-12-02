@@ -337,6 +337,78 @@ test('the logo, top bar, and canvas match the theme at 1440 and 390', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('tools menu and panel collapse work at 1440 and 390', async ({ page }) => {
+  const errors = await install(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await page.goto('/?ui=5&ex=blink&resume=0');
+    await ready(page);
+    if (width === 1440) {
+      await page.locator('#ui5-tools').click();
+      const panel = page.locator('#ui5-tools-panel');
+      await expect(panel).toBeVisible();
+      const box = await panel.boundingBox();
+      expect(box && box.height).toBeGreaterThan(40);
+      expect(box && box.y).toBeGreaterThanOrEqual(56);
+      for (const id of ['bExamples', 'bProjects', 'bSave', 'bDownload', 'bImport', 'bMore']) {
+        await expect(panel.locator('#' + id)).toBeVisible();
+      }
+      await page.locator('#bExamples').click();
+      await expect(page.locator('#exList')).toBeVisible();
+      await expect(page.locator('#exList [role="option"]').first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      if (await page.locator('#ui5-tools-panel').isVisible()) await page.locator('#ui5-tools').click();
+    } else {
+      await page.locator('#ui5-phone [data-phone="more"]').click();
+      const sheet = page.locator('#ui5-sheet');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.locator('#dock')).toHaveCount(0);
+      const tools = sheet.locator('.tb');
+      const toolBox = await tools.boundingBox();
+      expect(toolBox && toolBox.y).toBeLessThan(420);
+      for (const id of ['bExamples', 'bProjects', 'bSave', 'bDownload', 'bImport', 'bMore']) {
+        await expect(sheet.locator('#' + id)).toBeVisible();
+      }
+      await page.locator('#bExamples').click();
+      await expect(page.locator('#exList')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+
+    async function cycle(kind: 'palette' | 'dock' | 'side') {
+      if (width === 390 && kind === 'palette') {
+        await page.locator('#ui5-phone [data-phone="parts"]').click();
+        await expect(page.locator('#ui5-sheet')).toBeVisible();
+      }
+      if (width === 390 && kind === 'dock') {
+        await page.locator('#ui5-phone [data-phone="code"]').click();
+        await expect(page.locator('#ui5-sheet')).toBeVisible();
+      }
+      const collapse = page.locator('[data-collapse="' + kind + '"]');
+      await expect(collapse).toBeVisible();
+      await collapse.click();
+      await expect(page.locator('body')).toHaveClass(new RegExp('\\bc-' + kind + '\\b'));
+      await expect(page.locator('#' + (kind === 'palette' ? 'palette' : kind === 'dock' ? 'dock' : 'side'))).toBeHidden();
+      const reopen = page.locator('[data-reopen="' + kind + '"]');
+      await expect(reopen).toBeVisible();
+      await reopen.click();
+      await expect(page.locator('body')).not.toHaveClass(new RegExp('\\bc-' + kind + '\\b'));
+      if (width === 390 && (kind === 'palette' || kind === 'dock')) {
+        await expect(page.locator('#ui5-sheet #' + (kind === 'palette' ? 'palette' : 'dock'))).toBeVisible();
+      } else {
+        await expect(page.locator('#' + (kind === 'palette' ? 'palette' : kind === 'dock' ? 'dock' : 'side'))).toBeVisible();
+      }
+    }
+    await cycle('palette');
+    await cycle('dock');
+    if (width === 390) {
+      await page.getByRole('button', { name: 'Back' }).click();
+      await expect(page.locator('#ui5-sheet')).toBeHidden();
+    }
+    await cycle('side');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('axe finds no serious or critical issues on the lab in either theme', async ({ page }) => {
   const errors = await install(page);
   await page.goto('/?ui=5&resume=0');

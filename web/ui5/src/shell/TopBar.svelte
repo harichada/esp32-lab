@@ -63,6 +63,22 @@
     run();
   }
 
+  function placeTools() {
+    const btn = document.getElementById('ui5-tools');
+    const panel = document.getElementById('ui5-tools-panel');
+    const bar = document.getElementById('ui5-top');
+    if (!btn || !panel) return;
+    const box = btn.getBoundingClientRect();
+    const floor = bar ? bar.getBoundingClientRect().bottom : box.bottom;
+    panel.style.top = Math.round(Math.max(box.bottom, floor) + 4) + 'px';
+    panel.style.left = Math.max(8, Math.round(box.left)) + 'px';
+  }
+
+  function toggleTools() {
+    placeTools();
+    toolsOpen = !toolsOpen;
+  }
+
   onMount(() => {
     const theme = document.getElementById('bTheme');
     const slot = document.getElementById('ui5-theme-slot');
@@ -70,6 +86,16 @@
     const tools = document.querySelector('header#top .tb');
     const panel = document.getElementById('ui5-tools-panel');
     if (tools && panel && tools.parentElement !== panel) panel.appendChild(tools);
+    const proj = document.getElementById('tbProj');
+    const fold = document.getElementById('tbFold');
+    const more = document.getElementById('bMore');
+    const menu = document.getElementById('tbMore');
+    const keepProjects = () => {
+      if (proj && fold && more && proj.parentElement !== fold) fold.insertBefore(proj, more);
+    };
+    keepProjects();
+    const projWatch = new MutationObserver(keepProjects);
+    if (menu) projWatch.observe(menu, { childList: true });
     const close = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
@@ -78,7 +104,12 @@
       toolsOpen = false;
     };
     document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
+    window.addEventListener('resize', placeTools);
+    return () => {
+      projWatch.disconnect();
+      document.removeEventListener('click', close);
+      window.removeEventListener('resize', placeTools);
+    };
   });
 </script>
 
@@ -104,7 +135,7 @@
       }
     }}
   />
-  <span id="ui5-tools" class="cmd" role="button" tabindex="0" aria-expanded={toolsOpen} aria-controls="ui5-tools-panel" onclick={() => (toolsOpen = !toolsOpen)} onkeydown={(event) => press(event, () => (toolsOpen = !toolsOpen))}>
+  <span id="ui5-tools" class="cmd" role="button" tabindex="0" aria-expanded={toolsOpen} aria-controls="ui5-tools-panel" onclick={toggleTools} onkeydown={(event) => press(event, toggleTools)}>
     Tools
   </span>
   <div id="ui5-tools-panel" class="tools" hidden={!toolsOpen}></div>
@@ -139,7 +170,7 @@
     border-bottom: 1px solid var(--line);
     box-shadow: var(--e1);
     font-family: var(--font-ui);
-    overflow: hidden;
+    overflow: visible;
   }
   .logo {
     flex: 0 0 auto;
@@ -205,13 +236,14 @@
     border-color: transparent;
   }
   .tools {
-    position: absolute;
-    top: calc(100% + 4px);
+    position: fixed;
+    top: 60px;
     left: 8px;
-    z-index: 60;
-    min-width: 220px;
+    z-index: 80;
+    min-width: 240px;
     max-width: min(420px, calc(100vw - 16px));
     padding: 8px;
+    overflow: visible;
     background: var(--card);
     color: var(--ink);
     border: 1px solid var(--line);
