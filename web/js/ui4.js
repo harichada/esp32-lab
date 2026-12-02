@@ -205,7 +205,7 @@
       '<div class="night-hero">' +
         '<p class="night-kicker">Night Bench</p>' +
         '<h1 id="nightLandTitle">Wire it. Run it.</h1>' +
-        '<p class="night-lead">A dark bench for ESP32 and Pico sketches. Copper marks the work. Green shows up only while a sketch is running.</p>' +
+        '<p class="night-lead">A hands-on bench for ESP32 and Pico sketches. Pick a board, explore its pins, and start building.</p>' +
         '<div class="night-hero-art">' + Art.hero('esp32') + '</div>' +
       '</div>' +
       '<div class="night-pick"><h2>Pick a board</h2><div class="night-cards">' + cards + '</div></div>';

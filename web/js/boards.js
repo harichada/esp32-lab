@@ -144,7 +144,24 @@
     for (let i = 0; i < n; i++) s += '<circle cx="' + (x + i * gap) + '" cy="' + y + '" r="2.1"/>';
     return s;
   }
+  let previewSequence = 0;
   function art(id) {
+    const P = root.Parts;
+    const spec = P && P.T && P.T[id === 'pico' ? 'pico' : 'esp32'];
+    if (spec && root.document) {
+      const part = { id: 'board-preview', type: spec.type, x: 0, y: 0, rot: 0, props: Object.assign({}, spec.props) };
+      const box = P.gfxBox(part);
+      if (box) {
+        const prefix = 'board-preview-' + (++previewSequence) + '-';
+        const defs = root.document.querySelector('#stage defs');
+        let drawing = (defs ? '<defs>' + defs.innerHTML + '</defs>' : '') + spec.svg(part, null);
+        drawing = drawing.replace(/id="([^"]+)"/g, (_, name) => 'id="' + prefix + name + '"')
+          .replace(/url\(#([^)]*)\)/g, (_, name) => 'url(#' + prefix + name + ')')
+          .replace(/\sdata-pin="[^"]*"/g, '');
+        return '<svg class="board-art board-render" viewBox="' + [box.x - 16, box.y - 16, box.w + 32, box.h + 32].join(' ') +
+          '" aria-hidden="true" focusable="false">' + drawing + '</svg>';
+      }
+    }
     if (id === 'pico') {
       return '<svg class="board-art" viewBox="0 0 168 78" aria-hidden="true"><rect x="28" y="16" width="128" height="46" rx="6" fill="#1f6b45"/><rect x="10" y="30" width="20" height="18" rx="2" fill="#d5dbe3"/>' +
         '<g fill="#e7edf4">' + dots(40, 22, 12, 9) + dots(40, 56, 12, 9) + '</g></svg>';
@@ -169,7 +186,8 @@
       const draw = (root.Boards && root.Boards.art) || art;
       const button = '<button type="button" class="' + cls + '" data-board="' + id + '">' + draw(id) +
         '<span class="board-copy"><strong>' + esc(info.title) + '</strong><span class="board-line">' + esc(info.line) + '</span>' +
-        '<span class="board-count">' + n + ' example' + (n === 1 ? '' : 's') + '</span></span></button>';
+        '<span class="board-count">' + n + ' example' + (n === 1 ? '' : 's') + '</span>' +
+        '<span class="board-enter">Explore this board <span aria-hidden="true">&#8594;</span></span></span></button>';
       const extra = cardExtras(id);
       if (!extra) return button;
       return '<div class="board-slot">' + button + '<div class="learn-card-links">' + extra + '</div></div>';
@@ -184,6 +202,14 @@
       ).join('');
       return '<h3 class="board-level">' + esc(group.level) + '</h3><div class="board-grid">' + tiles + '</div>';
     }).join('');
+  }
+  function presentation(board) {
+    const info = INFO[board] || INFO.esp32;
+    return '<div class="board-focus"><div class="board-focus-copy"><h3>' + esc(info.title) + '</h3>' +
+      '<p>' + esc(info.line) + '</p><span class="board-mode">' +
+      (board === 'pico' ? 'JavaScript · Browser simulation' : 'Arduino C++ · Virtual ESP32') +
+      '</span></div><div class="board-focus-art" aria-label="' + esc(info.title) + ' preview">' +
+      art(board) + '</div></div>';
   }
 
   let homeForce = false;
@@ -207,7 +233,7 @@
         ? '<button type="button" class="board-choice board-primary" data-ex="pico-blink"><strong>Open Pico Blink</strong><span class="board-line">The starter sketch. It blinks an LED on GP15 and the onboard LED on GP25.</span></button>'
         : '<button type="button" class="board-choice board-primary" data-ex="blink"><strong>Open Blink</strong><span class="board-line">The starter sketch. It blinks the LED on GPIO 2.</span></button>';
       const change = choice.single ? '' : '<button type="button" data-change="1">Change board</button>';
-      body.innerHTML = '<div class="board-actions">' + starter +
+      body.innerHTML = presentation(choice.board) + '<div class="board-actions">' + starter +
         '<button type="button" data-blank="' + choice.board + '">New blank project</button>' + change +
         '</div><div class="board-groups" id="boardGallery">' + galleryHtml(choice.board, 'board-ex') + '</div>';
     }
@@ -220,9 +246,25 @@
     if (!el || el.hidden) return;
     paintHome({ refocus: false });
   }
-  function onHomeClick(e) {
-    const t = e.target.closest && e.target.closest('[data-board],[data-change],[data-blank],[data-ex]');
+  async function onHomeClick(e) {
+    const t = e.target.closest && e.target.closest('[data-board],[data-change],[data-blank],[data-ex],[data-editor]');
     if (!t) return;
+    if (t.hasAttribute('data-editor')) {
+      if (root.app && !root.app.proj) {
+        try {
+          await root.app.ensureExamples();
+          if (!root.app.importProject(root.Examples.newBlank(readStore() || 'esp32'))) return;
+        } catch (err) {
+          console.warn('Could not open the editor', err);
+          root.app.cmd.toast('Could not open the editor. Please try again.', true);
+          return;
+        }
+      }
+      hideHome();
+      const stage = root.document.getElementById('stage');
+      if (stage) stage.focus();
+      return;
+    }
     if (t.hasAttribute('data-change')) { clearBoardQuery(); homeForce = true; paintHome(); return; }
     if (t.dataset.board) { clearBoardQuery(); homeForce = false; remember(t.dataset.board); paintHome(); return; }
     const board = resolve(false).board || 'esp32';
@@ -249,7 +291,10 @@
       el = doc.createElement('section');
       el.id = 'boardHome';
       el.setAttribute('aria-labelledby', 'boardHomeTitle');
-      el.innerHTML = '<div class="board-wrap"><h2 id="boardHomeTitle">Start a circuit</h2><p id="boardHomeLead" class="board-line"></p><div id="boardHomeBody"></div></div>';
+      el.innerHTML = '<div class="board-wrap"><div class="board-home-head"><div><h2 id="boardHomeTitle">Start a circuit</h2>' +
+        '<p id="boardHomeLead" class="board-line"></p></div><button type="button" class="board-editor" data-editor>Open editor ' +
+        '<span aria-hidden="true">&#8599;</span></button></div><div id="boardHomeBody"></div>' +
+        '<p class="board-home-note">Your bench, your pace. Place a part, connect its pins, and bring your code to life.</p></div>';
       (parent || doc.getElementById('main') || doc.body).appendChild(el);
       el.addEventListener('click', onHomeClick);
     }
@@ -263,8 +308,12 @@
     picoEnabled: picoEnabled, tagAll: tagAll, boardOf: boardOf, levelOf: levelOf,
     examplesFor: examplesFor, grouped: grouped, count: count, boardKind: boardKind, runAsLabel: runAsLabel, available: available,
     readStore: readStore, remember: remember, queryBoard: queryBoard, clearBoardQuery: clearBoardQuery, choose: choose, resolve: resolve,
-    art: art, cardsHtml: cardsHtml, galleryHtml: galleryHtml, mount: mount, refreshHome: refreshHome, hideHome: hideHome,
+    art: art, cardsHtml: cardsHtml, galleryHtml: galleryHtml, presentation: presentation, mount: mount, refreshHome: refreshHome, hideHome: hideHome,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Boards = api;
+  if (root.document) {
+    const button = root.document.getElementById('bBoards');
+    if (button) button.addEventListener('click', () => mount());
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

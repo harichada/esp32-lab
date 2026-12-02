@@ -45,6 +45,7 @@
     document.body.classList.remove('c-dock');
     if (app().proj) ed().fit();
     syncChrome();
+    new MutationObserver(syncChrome).observe($('#bRun'), { attributes: true, attributeFilter: ['disabled', 'class'] });
     if (window.__ui2NeedStart && !app().proj) showStart();
     if (!document.body.classList.contains('m')) openDock('code');
   }
@@ -91,6 +92,7 @@
       </div>
       <div class="ui2-actions">
         <button type="button" id="ui2Run" class="primary">${ic('i-play')}<span>Run</span></button>
+        <button type="button" id="ui2Boards">Boards</button>
         <button type="button" id="ui2New">${ic('i-plus')} New</button>
         <button type="button" id="ui2Examples">Examples</button>
         <button type="button" id="ui2More" aria-haspopup="menu" aria-expanded="false" aria-label="More">${ic('i-more')}</button>
@@ -110,6 +112,7 @@
     $('#ui2Run').onclick = () => { const b = document.getElementById(document.body.classList.contains('running') ? 'bStop' : 'bRun'); if (b) b.click(); if (!document.body.classList.contains('m')) openDock('code'); };
     $('#ui2New').onclick = () => { if (window.__ui2NeedStart && !app().proj) { showStart(); return; } newChooser($('#ui2New')); };
     $('#ui2Examples').onclick = () => showExamples();
+    $('#ui2Boards').onclick = () => showStart();
     $('#ui2More').onclick = () => openMenu($('#ui2More'));
     $('#ui2Sign').onclick = () => {
       const state = window.clAuth && clAuth.getState && clAuth.getState();
@@ -135,13 +138,20 @@
   }
   function syncChrome() {
     const run = $('#ui2Run'), onRun = document.body.classList.contains('running');
+    const building = $('#bRun') && $('#bRun').disabled;
     if (run) {
-      run.innerHTML = onRun ? ic('i-stop') + '<span>Stop</span>' : ic('i-play') + '<span>Run</span>';
-      run.setAttribute('aria-label', onRun ? 'Stop' : 'Run');
+      const label = onRun ? 'Stop' : building ? 'Building…' : 'Run';
+      run.innerHTML = (onRun ? ic('i-stop') : ic('i-play')) + '<span>' + label + '</span>';
+      run.setAttribute('aria-label', label);
+      run.disabled = !!building && !onRun;
+      run.setAttribute('aria-busy', building ? 'true' : 'false');
     }
     document.querySelectorAll('#ui2Phone [data-a="run"], #ui2CodeRun').forEach((button) => {
-      button.innerHTML = onRun ? ic('i-stop') + '<span>Stop</span>' : ic('i-play') + '<span>Run</span>';
-      button.setAttribute('aria-label', onRun ? 'Stop' : 'Run');
+      const label = onRun ? 'Stop' : building ? 'Building…' : 'Run';
+      button.innerHTML = (onRun ? ic('i-stop') : ic('i-play')) + '<span>' + label + '</span>';
+      button.setAttribute('aria-label', label);
+      button.disabled = !!building && !onRun;
+      button.setAttribute('aria-busy', building ? 'true' : 'false');
     });
     const sch = document.body.classList.contains('viewsch');
     const mode = document.body.classList.contains('view3d') ? '3d' : sch ? 'schematic' : '2d';
@@ -328,7 +338,7 @@
     const dock = $('#dock'); if (!dock) return;
     const bar = document.createElement('div');
     bar.id = 'ui2DockBar';
-    bar.innerHTML = '<button type="button" data-tab="code">Code</button><button type="button" data-tab="serial">Serial</button><button type="button" data-tab="scope">Scope</button><button type="button" id="ui2CodeMove" title="Move panel" aria-label="Move code panel">⋮</button><button type="button" id="ui2DockGrip" aria-label="Resize code drawer"></button>';
+    bar.innerHTML = '<button type="button" data-tab="code">Code</button><button type="button" data-tab="serial">Serial</button><button type="button" data-tab="scope">Scope</button><button type="button" data-tab="net">Network</button><button type="button" id="ui2CodeMove" title="Move panel" aria-label="Move code panel">⋮</button><button type="button" id="ui2DockGrip" aria-label="Resize code drawer"></button>';
     dock.prepend(bar);
     bar.onclick = (e) => {
       if (e.target.closest('#ui2CodeMove')) { showPanelMenu('code', e.target.closest('#ui2CodeMove')); return; }
@@ -364,6 +374,16 @@
       }
     });
     grip.addEventListener('pointerup', () => { dragStart = null; });
+    grip.addEventListener('keydown', (e) => {
+      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const sideways = document.body.classList.contains('ui2-code-left') || document.body.classList.contains('ui2-code-right');
+      const current = sideways ? dock.getBoundingClientRect().width : dock.getBoundingClientRect().height;
+      const delta = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 40 : -40;
+      const maximum = sideways ? window.innerWidth - 180 : window.innerHeight - 160;
+      document.documentElement.style.setProperty('--ui2dock', Math.max(120, Math.min(maximum, current + delta)) + 'px');
+      document.body.classList.remove('ui2-dock-min');
+    });
   }
   function openDock(tab) {
     dockTab = tab;
@@ -385,7 +405,7 @@
     bar.id = 'ui2PhoneDock';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Code panels and simulation');
-    bar.innerHTML = '<div class="ui2-phone-tabs" role="tablist" aria-label="Code panels"><button type="button" role="tab" data-tab="code">Code</button><button type="button" role="tab" data-tab="serial">Serial</button><button type="button" role="tab" data-tab="scope">Scope</button></div><button type="button" id="ui2CodeRun" class="primary" aria-label="Run">' + ic('i-play') + '<span>Run</span></button>';
+    bar.innerHTML = '<div class="ui2-phone-tabs" role="tablist" aria-label="Code panels"><button type="button" role="tab" data-tab="code">Code</button><button type="button" role="tab" data-tab="serial">Serial</button><button type="button" role="tab" data-tab="scope">Scope</button><button type="button" role="tab" data-tab="net">Network</button></div><button type="button" id="ui2CodeRun" class="primary" aria-label="Run">' + ic('i-play') + '<span>Run</span></button>';
     const head = dock.querySelector('.m-sh-h');
     if (head) head.after(bar); else dock.prepend(bar);
     bar.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) openDock(b.dataset.tab); };
@@ -811,10 +831,12 @@
     if (phone) pop.classList.add('ui2-pop-sheet');
     let items = [
       ['Projects', 'bProjects'], ['Examples', 'ui2Examples'], ['Save', 'bSave'], ['Download', 'bDownload'], ['Import', 'fileIn'],
+      ['Boards', 'ui2Boards'], ['Network output', 'panel:net'], ['Parts list', 'panel:bom'], ['Build log', 'panel:build'],
       ['Breadboard view', 'view:2d'], ['Schematic view', 'view:schematic'], ['3D view', 'view:3d'],
       ['Command palette', 'bCmdk'], ['Keyboard shortcuts', 'bKeys'], ['Theme', 'bTheme'],
       ['Getting started', 'guide'], ['Restart', 'bRestart'], ['Reset', 'bReset'], ['About', 'about'],
     ];
+    if (app() && app().proj && app().proj.devices) items.splice(7, 0, ['Devices', 'panel:dev']);
     const auth = window.clAuth && clAuth.getState && clAuth.getState();
     if (auth && auth.enabled && auth.signed_in) items = [['Save current project to account', 'account-save'], ['Sign out', 'bSignOut'], ...items];
     else if (auth && auth.enabled && (auth.available || auth.status === 'error' || auth.status === 'loading')) {
@@ -854,6 +876,7 @@
       else if (go === 'account-save' && window.clAuth) clAuth.saveCurrentProject();
       else if (go === 'guide') showStart();
       else if (go.indexOf('view:') === 0) setView(go.slice(5));
+      else if (go.indexOf('panel:') === 0) openDock(go.slice(6));
       else if (go === 'about') { syncFirm(); openDock('about'); if (document.body.classList.contains('m') && window.Mobile) Mobile.openDock('about'); }
       else {
         const mAlias = go === 'bSignIn' ? 'mSignIn' : go === 'bSignOut' ? 'mSignOut' : null;
@@ -902,6 +925,7 @@
         <p>Examples are read-only; editing makes your own copy. You can reopen this guide from Getting started in the menu.</p>`;
     }
     fillStartGallery(d);
+    if (window.Boards && choice.board) body.insertAdjacentHTML('afterbegin', Boards.presentation(choice.board));
     if (window.LearnHost && LearnHost.attach) LearnHost.attach(body, choice);
     const focus = body.querySelector('[data-go="guide"]') || body.querySelector('[data-board]') || body.querySelector('[data-go="pico-blink"]') || body.querySelector('button');
     if (focus && !(opts && opts.refocus === false)) focus.focus();
@@ -917,7 +941,7 @@
     d = document.createElement('div');
     d.id = 'ui2Start'; d.className = 'modal';
     d.innerHTML = `<div class="ui2-card" role="dialog" aria-modal="true" aria-labelledby="ui2StartTitle" tabindex="0">
-      <h2 id="ui2StartTitle">Start a circuit</h2>
+      <div class="board-home-head"><h2 id="ui2StartTitle">Start a circuit</h2><button type="button" data-go="editor" class="board-editor">Open editor &#8599;</button></div>
       <div id="ui2StartBody"></div>
       <button type="button" data-go="close">Close</button>
     </div>`;
@@ -946,7 +970,7 @@
         return;
       }
       const go = b.dataset.go;
-      if (go === 'close') { d.hidden = true; return; }
+      if (go === 'close') { d.hidden = true; $('#ui2Boards').focus(); return; }
       {
         const choices = d.querySelectorAll('.ui2-choice');
         choices.forEach((choice) => { choice.disabled = true; });
@@ -957,6 +981,13 @@
       }
       if (b.dataset.ex) {
         if (await app().cmd.loadExample(b.dataset.ex)) { d.hidden = true; window.__ui2NeedStart = false; syncId(); }
+        return;
+      }
+      if (go === 'editor') {
+        if (!app().proj && !app().importProject(window.Examples.newBlank(window.Boards && Boards.readStore() || 'esp32'))) return;
+        d.hidden = true;
+        window.__ui2NeedStart = false;
+        ed().svg.focus();
         return;
       }
       if (d.hidden) return;

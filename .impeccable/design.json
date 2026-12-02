@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T15:10:33.140Z",
+  "title": "Design System: Circuit Lab",
+  "extensions": {
+    "shadows": [
+      {
+        "name": "--bench-shadow",
+        "value": "0 1px 0 #fff9 inset,0 3px 10px -6px #281c0a30,0 18px 40px -28px #281c0a70",
+        "purpose": "web\\css\\workbench.css light root; --sh1/--sh2 panel, board-card, and tool-pill elevation."
+      },
+      {
+        "name": "--bench-dialog-shadow",
+        "value": "0 2px 0 #fff8 inset,0 24px 60px -26px #281c0a70",
+        "purpose": "web\\css\\workbench.css light root; --sh3 dialogs, menus, and learning sheets."
+      },
+      {
+        "name": "[data-theme=\"dark\"] --bench-shadow",
+        "value": "0 2px 6px -3px #0005,0 18px 40px -28px #0009",
+        "purpose": "web\\css\\workbench.css dark-root override of --bench-shadow."
+      },
+      {
+        "name": "[data-theme=\"dark\"] --bench-dialog-shadow",
+        "value": "0 24px 60px -24px #000b",
+        "purpose": "web\\css\\workbench.css dark-root override of --bench-dialog-shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "--t",
+        "value": "180ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "web\\css\\workbench.css shared button background, border-color, color, and box-shadow transitions."
+      },
+      {
+        "name": "prefers-reduced-motion:reduce",
+        "value": "transition:none;animation:none",
+        "purpose": "web\\css\\workbench.css final media query targets buttons, board renders, overlays, sheets, toasts, banners, cards, spinners, progress, and wire flow; also resets board rotation and scroll behavior."
+      }
+    ],
+    "breakpoints": [
+      { "name": "max-width:1180px", "value": "1180px" },
+      { "name": "max-width:720px", "value": "720px" },
+      { "name": "pointer:coarse or max-width:720px", "value": "(pointer:coarse), (max-width:720px)" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary pill",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "web\\css\\workbench.css: shared button plus button.primary; charcoal action pill.",
+      "html": "<button type=\"button\" class=\"ds-primary\">Run</button>",
+      "css": ".ds-primary{min-height:34px;height:auto;padding:7px 13px;gap:7px;border:1px solid var(--bench-ink);border-radius:999px;background:var(--bench-ink);color:var(--bench-raised);font:500 13px/1.3 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-primary:hover{background:var(--bench-secondary);border-color:var(--bench-secondary);color:var(--bench-raised)}.ds-primary:active{transform:translateY(1px)}.ds-primary:disabled{opacity:.55;cursor:not-allowed;transform:none}.ds-primary[aria-busy=\"true\"]{opacity:1;cursor:progress;background:var(--l2);color:var(--txt2);border-color:var(--line2)}.ds-primary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-primary{min-height:44px}}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none;animation:none}}"
+    },
+    {
+      "name": "Secondary pill",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "web\\css\\workbench.css: shared button/.btn default, hover, press, disabled, busy, and focus states.",
+      "html": "<button type=\"button\" class=\"ds-secondary\">Save</button>",
+      "css": ".ds-secondary{min-height:34px;height:auto;padding:7px 13px;gap:7px;border:1px solid var(--line);border-radius:999px;background:var(--l1);color:var(--txt);font:500 13px/1.3 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-secondary:hover{background:var(--l3);border-color:var(--line2)}.ds-secondary:active{transform:translateY(1px)}.ds-secondary:disabled{opacity:.55;cursor:not-allowed;transform:none}.ds-secondary[aria-busy=\"true\"]{opacity:1;cursor:progress;background:var(--l2);color:var(--txt2);border-color:var(--line2)}.ds-secondary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-secondary{min-height:44px}}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none;animation:none}}"
+    },
+    {
+      "name": "Search input",
+      "kind": "input",
+      "refersTo": "pal-search-input",
+      "description": "web\\css\\workbench.css: .pal-search input and shared input rules; existing shells retain field layout.",
+      "html": "<div class=\"ds-pal-search\"><input type=\"search\" class=\"ds-search\" aria-label=\"Search parts\" placeholder=\"Search parts\"></div>",
+      "css": ".ds-pal-search{padding:12px}.ds-search{font-family:var(--font);font-size:13px;color:var(--txt);background-color:var(--bg);border-color:var(--line);height:34px;min-height:34px;border-radius:10px}.ds-search::placeholder{color:var(--mut);opacity:1}.ds-search:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-search{min-height:44px;height:44px;font-size:16px}}"
+    },
+    {
+      "name": "Board-card frame",
+      "kind": "card",
+      "refersTo": "board-choice",
+      "description": "web\\css\\workbench.css: .board-choice and .board-copy; frame only. Production keeps existing SVG/3D board artwork.",
+      "html": "<button type=\"button\" class=\"ds-board-choice\"><span class=\"ds-board-copy\"><strong>ESP32</strong><span class=\"ds-board-line\">Arduino C++</span></span></button>",
+      "css": ".ds-board-choice{position:relative;display:flex;flex-direction:column;align-items:stretch;height:auto;min-height:360px;padding:24px;gap:20px;text-align:left;white-space:normal;background:var(--l1);color:var(--txt);border:1px solid var(--line);border-radius:26px;box-shadow:var(--sh1);font:500 13px/1.3 var(--font);letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-board-choice:hover{background:var(--l1);border-color:var(--acc);box-shadow:var(--sh2)}.ds-board-choice:active{transform:translateY(1px)}.ds-board-choice:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}.ds-board-copy{display:flex;flex-direction:column;gap:10px}.ds-board-copy strong{font:500 28px/1.2 var(--bench-serif);color:var(--txt)}.ds-board-line{font:14px/1.5 var(--font);color:var(--txt2)}@media(max-width:720px){.ds-board-choice{min-height:280px;padding:20px;gap:14px}.ds-board-copy strong{font-size:26px}}@media(prefers-reduced-motion:reduce){.ds-board-choice{transition:none;animation:none}}"
+    },
+    {
+      "name": "Output tab",
+      "kind": "nav",
+      "refersTo": "tabs-button-on",
+      "description": "web\\css\\workbench.css: .tabs, .tabs button, and .tabs button.on; selected fill without an underline.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\" aria-label=\"Output\"><button type=\"button\" class=\"ds-tab ds-on\" role=\"tab\" aria-selected=\"true\">Code</button><button type=\"button\" class=\"ds-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\">Serial</button></div>",
+      "css": ".ds-tabs{height:42px;border-color:var(--line)}.ds-tab{height:36px;min-height:36px;padding:7px 13px;gap:7px;border:1px solid var(--line);border-radius:999px;background:var(--l1);color:var(--txt);font:500 13px/1.3 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-tab:hover{background:var(--l3);border-color:var(--line2)}.ds-tab.ds-on{background:var(--acc-bg);color:var(--acc)}.ds-tab.ds-on::after{display:none}.ds-tab:active{transform:translateY(1px)}.ds-tab:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-tab{min-height:44px}}@media(prefers-reduced-motion:reduce){.ds-tab{transition:none;animation:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Board and circuit are the experience, not a dashboard.",
+    "dos": [
+      "Keep the board/circuit central, advanced tools reachable, and direct editor access available.",
+      "Preserve simulator, wiring, inspector, schematic, 3D, output, learning, authentication, guest restrictions, local saves, explicit account snapshots, import/export, and saved interface/theme settings.",
+      "Distinguish ESP32 server-compiled Arduino C++, browser JavaScript, circuit-only mode, and Pico browser simulation."
+    ],
+    "donts": [
+      "Replace Circuit Lab's own SVG/3D assets, identity, content, or legal attribution with reference-site assets.",
+      "Change backend contracts, project formats, supported boards, or the framework-free stack for visual consistency.",
+      "Add invented hardware, performance, pricing, or capacity claims, or turn the bench into a dashboard."
+    ]
+  }
+}

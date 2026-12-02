@@ -22,7 +22,7 @@
       if (btn.parentNode !== slot) slot.appendChild(btn);
       return;
     }
-    const main = document.getElementById('main') || document.body;
+    const main = document.getElementById('tbMore') || document.getElementById('main') || document.body;
     if (btn.parentNode !== main) main.appendChild(btn);
   }
   function boot() {
@@ -33,7 +33,7 @@
       btn.type = 'button';
       btn.id = 'uiSwitch';
       btn.className = 'ui-switch';
-      btn.textContent = ui3 ? 'Switch back' : 'Try the new interface';
+      btn.textContent = ui3 ? 'Switch back' : 'Interface';
       btn.setAttribute('aria-label', ui3 ? 'Switch back to the current interface' : 'Try the new interface');
       btn.addEventListener('click', () => go(ui3 ? '1' : '3'));
     }

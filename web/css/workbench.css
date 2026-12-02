@@ -1,0 +1,405 @@
+/* Shared, reference-led workbench language. Existing shells own behavior and layout.
+   Canvas artwork, pin coordinates, project data and simulator contracts are unchanged. */
+html:root:root:root {
+  --bench-paper:#f1eadc;
+  --bench-raised:#fbf7ee;
+  --bench-low:#e8dfcc;
+  --bench-hover:#efe8d9;
+  --bench-ink:#1d1b16;
+  --bench-secondary:#514b40;
+  --bench-muted:#6b6254;
+  --bench-rule:#d2c9b9;
+  --bench-strong-rule:#b7ae9f;
+  --bench-teal:#0d7d8a;
+  --bench-teal-ink:#0c717c;
+  --bench-teal-soft:#dfedeb;
+  --bench-sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --bench-serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --bench-mono:"JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  --bench-shadow:0 1px 0 #fff9 inset,0 3px 10px -6px #281c0a30,0 18px 40px -28px #281c0a70;
+  --bench-dialog-shadow:0 2px 0 #fff8 inset,0 24px 60px -26px #281c0a70;
+  --bg:var(--bench-paper);--l0:var(--bench-raised);--l1:var(--bench-raised);
+  --l2:var(--bench-hover);--l3:var(--bench-hover);--l4:var(--bench-low);
+  --txt:var(--bench-ink);--txt2:var(--bench-secondary);--mut:var(--bench-muted);
+  --line:var(--bench-rule);--line2:var(--bench-strong-rule);--hair:#1d1b1612;
+  --acc:var(--bench-teal-ink);--acc-d:var(--bench-teal-ink);
+  --acc-bg:var(--bench-teal-soft);--acc2:var(--bench-teal);
+  --ok:#24613f;--warn:#865619;--err:#a1312a;
+  --canvas:#e9e4d8;--grid:#c7bfaf;--grid2:#bdb5a6;
+  --font:var(--bench-sans);--mono:var(--bench-mono);
+  --f-sans:var(--bench-sans);--f-mono:var(--bench-mono);
+  --ink-0:var(--bg);--ink-1:var(--l1);--ink-2:var(--l2);--ink-3:var(--l3);--ink-4:var(--l4);
+  --tx-1:var(--txt);--tx-2:var(--txt2);--tx-3:var(--mut);
+  --line-2:var(--line2);--line-3:var(--line2);
+  --volt:var(--acc);--volt-bg:var(--acc-bg);--copper:var(--acc);--copper-hi:var(--acc);
+  --signal:var(--ok);--signal-bg:#e1eee4;--fault:var(--err);--fault-bg:#f5e3df;--amber:var(--warn);
+  --pp-0:var(--bg);--pp-1:var(--l1);--pp-2:var(--l2);
+  --pp-line:var(--line);--pp-tx-1:var(--txt);--pp-tx-2:var(--txt2);--pp-tx-3:var(--mut);--pp-copper:var(--acc);
+  --sh1:var(--bench-shadow);--sh2:var(--bench-shadow);--sh3:var(--bench-dialog-shadow);
+  --e1:var(--sh1);--e2:var(--sh2);--e3:var(--sh3);
+  --r1:6px;--r2:12px;--r3:20px;--palW:228px;--sideW:264px;
+  --t:180ms cubic-bezier(.16,1,.3,1);
+  color-scheme:light;scrollbar-color:var(--bench-strong-rule) transparent;
+}
+html:root:root:root[data-theme="dark"] {
+  --bench-paper:#202723;--bench-raised:#2b332e;--bench-low:#354039;--bench-hover:#303b34;
+  --bench-ink:#f4efe3;--bench-secondary:#d7d0c1;--bench-muted:#b9b3a6;
+  --bench-rule:#48554b;--bench-strong-rule:#627066;
+  --bench-teal:#80d0cf;--bench-teal-ink:#80d0cf;--bench-teal-soft:#293f3c;
+  --bench-shadow:0 2px 6px -3px #0005,0 18px 40px -28px #0009;
+  --bench-dialog-shadow:0 24px 60px -24px #000b;
+  --canvas:#242e28;--grid:#414e44;--grid2:#4b594e;--ok:#a1d7ad;--warn:#edc98c;--err:#ffb0a5;
+  --signal-bg:#304734;--fault-bg:#4b322c;color-scheme:dark;
+}
+html:root:root:root body {
+  background:var(--bg);color:var(--txt);font-family:var(--font);
+  font-feature-settings:normal;font-size:14px;
+}
+html:root:root:root body.m {
+  --acc:var(--bench-teal-ink);--glass:var(--l1);--glass2:var(--l0);
+  --hud:var(--bench-strong-rule);--hudl:var(--line);
+}
+html:root:root:root ::selection {background:var(--acc-bg)}
+html:root:root:root button,html:root:root:root .btn {
+  min-height:34px;height:auto;padding:7px 13px;gap:7px;
+  border:1px solid var(--line);border-radius:999px;
+  background:var(--l1);color:var(--txt);font:500 13px/1.3 var(--font);
+  box-shadow:none;letter-spacing:0;text-transform:none;
+  transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t);
+}
+html:root:root:root button:hover,html:root:root:root .btn:hover {background:var(--l3);border-color:var(--line2)}
+html:root:root:root button:active {transform:translateY(1px)}
+html:root:root:root button.primary,html:root:root:root button.board-primary,html:root:root:root #mIgnite,html:root:root:root #mIgnite.live {
+  background:var(--bench-ink);color:var(--bench-raised);border-color:var(--bench-ink);
+  border-radius:999px;box-shadow:none;
+}
+html:root:root:root button.primary:hover,html:root:root:root button.board-primary:hover {
+  background:var(--bench-secondary);color:var(--bench-raised);border-color:var(--bench-secondary);
+}
+html:root:root:root button:disabled,html:root:root:root .btn[aria-disabled="true"] {opacity:.55;cursor:not-allowed;transform:none}
+html:root:root:root button[aria-busy="true"] {opacity:1;cursor:progress;background:var(--l2);color:var(--txt2);border-color:var(--line2)}
+html:root:root:root button:focus-visible,html:root:root:root .btn:focus-visible,html:root:root:root a:focus-visible,
+html:root:root:root input:focus-visible,html:root:root:root select:focus-visible,html:root:root:root textarea:focus-visible,
+html:root:root:root summary:focus-visible,html:root:root:root [tabindex]:focus-visible {
+  outline:2px solid var(--acc);outline-offset:3px;box-shadow:none;
+}
+html:root:root:root .iconbtn {display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;min-width:34px;border-color:transparent;color:var(--txt2)}
+html:root:root:root .iconbtn.sm {height:30px;width:30px;min-width:30px;min-height:30px}
+html:root:root:root input,html:root:root:root select,html:root:root:root textarea {font-family:var(--font);color:var(--txt);background-color:var(--l0);border-color:var(--line)}
+html:root:root:root input:not([type="checkbox"]):not([type="range"]),html:root:root:root select {height:34px;min-height:34px;border-radius:10px;font-size:13px}
+html:root:root:root input::placeholder,html:root:root:root textarea::placeholder {color:var(--mut);opacity:1}
+html:root:root:root input[type="checkbox"] {accent-color:var(--acc)}
+html:root:root:root input[type="checkbox"]:checked {background:var(--acc)}
+html:root:root:root select option {background:var(--l1);color:var(--txt)}
+html:root:root:root .logo,html:root:root:root .ui2-mark {background:var(--acc-bg);color:var(--acc);box-shadow:none;border-radius:8px}
+html:root:root:root .brand {font-family:var(--font);font-size:15px}
+html:root:root:root .brand-t {letter-spacing:-.02em}
+html:root:root:root header#top {height:58px;background:var(--l1);border-bottom:1px solid var(--line);gap:10px;box-shadow:none;padding:0 16px}
+html:root:root:root header#top .runctl {background:transparent;border:0;padding:0;gap:3px}
+html:root:root:root header#top .runctl .run {height:36px;padding:0 20px;min-width:94px}
+html:root:root:root .runctl #bStop {color:var(--err)}
+html:root:root:root .runctl #bRestart,html:root:root:root .runctl #bReset {color:var(--txt2)}
+html:root:root:root .status {min-width:0;max-width:22ch;border-radius:999px;background:transparent;border-color:transparent;color:var(--txt2);font-size:12px}
+html:root:root:root .dot.run {background:var(--ok);box-shadow:none;animation:none}
+html:root:root:root #bForce2d {border-radius:999px;background:var(--l2);font-size:12px;min-width:0}
+html:root:root:root #legalFoot {background:var(--bg);color:var(--mut);border-color:var(--line);font:11px/1.4 var(--font)}
+html:root:root:root #legalFoot a {color:var(--txt2)}
+html:root:root:root:not([data-ui]) body:not(.m) #main {height:calc(100% - 80px);padding:12px;gap:10px}
+html:root:root:root:not([data-ui]) body:not(.m) #palette,
+html:root:root:root:not([data-ui]) body:not(.m) #side {border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--sh1)}
+html:root:root:root:not([data-ui]) body:not(.m) #stageWrap {border:1px solid var(--line);border-radius:20px 20px 0 0}
+html:root:root:root:not([data-ui]) body:not(.m) #dock {border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;overflow:hidden}
+html:root:root:root:not([data-ui]) body:not(.m) #dockResizer {height:6px;border:1px solid var(--line);border-top:0}
+html:root:root:root:not([data-ui]) body:not(.m) #sideResizer {background:transparent;border:0}
+html:root:root:root .panel-h,html:root:root:root .pcat,html:root:root:root .board-level {
+  font:600 12px/1.4 var(--font);letter-spacing:0;text-transform:none;color:var(--txt2);
+}
+html:root:root:root .panel-h {height:42px}
+html:root:root:root .pal-search {padding:12px}
+html:root:root:root .pal-search input {background:var(--bg)}
+html:root:root:root .pal-search .ic {left:23px}
+html:root:root:root body:not(.m) #palette .pgrid {grid-template-columns:minmax(0,1fr);gap:8px}
+html:root:root:root body:not(.m) #palette .pitem {
+  display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 10px;
+  min-height:72px;padding:10px;border-radius:12px;background:var(--l1);box-shadow:none;
+}
+html:root:root:root body:not(.m) #palette .pitem > svg {grid-column:1;grid-row:1 / 3;width:64px;height:52px}
+html:root:root:root body:not(.m) #palette .pitem > span {text-align:left;white-space:normal;font-size:12px;color:var(--txt)}
+html:root:root:root body:not(.m) #palette .pitem .pitem-lock {grid-column:2;position:static;justify-content:flex-start;width:auto;height:auto;font-size:11px}
+html:root:root:root .pitem:hover {background:var(--l3);border-color:var(--acc);transform:none}
+html:root:root:root .pitem-locked {opacity:.85}
+html:root:root:root #stageWrap {background:var(--canvas)}
+html:root:root:root .canvas-tools,html:root:root:root .zoom-tools {
+  background:var(--l1);border:1px solid var(--line);border-radius:999px;
+  padding:5px;gap:3px;box-shadow:var(--sh1);backdrop-filter:none;
+}
+html:root:root:root .canvas-tools {max-width:calc(100% - 24px);flex-wrap:wrap}
+html:root:root:root .canvas-tools button,html:root:root:root .canvas-tools .tgl {min-height:34px}
+html:root:root:root .canvas-tools .wire-color {color:var(--txt2);font:500 12px var(--font);letter-spacing:0;text-transform:none}
+html:root:root:root .canvas-tools select {height:30px;min-height:30px}
+html:root:root:root body:not(.m) .zoom-tools {top:60px;bottom:auto;right:12px}
+html:root:root:root body:not(.m) #minimap {bottom:82px}
+html:root:root:root .hint {background:var(--l1);border-color:var(--line);color:var(--txt2);box-shadow:var(--sh1)}
+html:root:root:root .projbanner .pb-ex,html:root:root:root .projbanner .pb-my {background:var(--l1);border-color:var(--line);color:var(--txt);border-radius:999px;backdrop-filter:none}
+html:root:root:root #warnBox {background:var(--l1);border-color:var(--warn);color:var(--warn);border-radius:12px}
+html:root:root:root .tip,html:root:root:root .ctxmenu,html:root:root:root .ex-list,html:root:root:root .auth-menu,html:root:root:root .ui2-pop,html:root:root:root .ui2-panel-menu {
+  background:var(--l1);color:var(--txt);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh3);
+}
+html:root:root:root .tabs {height:42px;border-color:var(--line)}
+html:root:root:root .tabs button {height:36px;min-height:36px;border-radius:999px;font-size:13px}
+html:root:root:root .tabs button.on {background:var(--acc-bg);color:var(--acc)}
+html:root:root:root .tabs button.on::after {display:none}
+html:root:root:root .codewrap,html:root:root:root .gutter,html:root:root:root .code-hl,html:root:root:root #code {font-family:var(--mono)}
+html:root:root:root .codewrap {background:var(--l0);border-color:var(--line);border-radius:12px}
+html:root:root:root .codewrap:focus-within {outline:2px solid var(--acc);outline-offset:2px}
+html:root:root:root #runtimeDetails {flex:none}
+html:root:root:root #runtimeDetails summary {cursor:pointer;color:var(--txt2);font:12px/1.5 var(--font);padding:6px 0}
+html:root:root:root #runtimeDetails #modeNote {display:block!important;margin-top:8px}
+html:root:root:root #uiSwitch.ui-switch {position:static;transform:none;inset:auto;height:32px;min-height:32px;z-index:auto;box-shadow:none;background:var(--l1);color:var(--txt);border-color:var(--line);font:500 12px/1.3 var(--font);padding:6px 12px}
+html:root:root:root body.m #uiSwitch.ui-switch {display:none}
+html:root:root:root body.m .codewrap {min-height:240px}
+html:root:root:root .code-hl {color:var(--txt)}
+html:root:root:root #code {font:inherit;background:transparent;color:transparent;caret-color:var(--acc);border:0;border-radius:0}
+html:root:root:root #code::selection {background:var(--acc-bg);color:transparent}
+html:root:root:root .tk-c {color:var(--mut)}
+html:root:root:root .tk-k,html:root:root:root .tk-p {color:#8a376e}
+html:root:root:root .tk-t,html:root:root:root .tk-m {color:#0c717c}
+html:root:root:root .tk-s {color:#326540}
+html:root:root:root .tk-n {color:#885014}
+html:root:root:root .tk-f {color:#285c8e}
+html:root:root:root[data-theme="dark"] .tk-k,html:root:root:root[data-theme="dark"] .tk-p {color:#e9b6dd}
+html:root:root:root[data-theme="dark"] .tk-t,html:root:root:root[data-theme="dark"] .tk-m {color:#80d0cf}
+html:root:root:root[data-theme="dark"] .tk-s {color:#afd7aa}
+html:root:root:root[data-theme="dark"] .tk-n {color:#edc98c}
+html:root:root:root[data-theme="dark"] .tk-f {color:#a5cbed}
+html:root:root:root .term {background:var(--l0);color:var(--txt2);border-color:var(--line);border-radius:12px}
+html:root:root:root .term .ln.net,html:root:root:root .term .ln.in,html:root:root:root .nlr.k-http,html:root:root:root .nlr.k-tcp {color:var(--acc)}
+html:root:root:root .term .ln.http,html:root:root:root .nlr.k-dns {color:var(--txt)}
+html:root:root:root .term .ln.boot,html:root:root:root .term .ln.sys,html:root:root:root .term .empty-t {color:var(--mut)}
+html:root:root:root .execution-hint {font:13px/1.45 var(--font);color:var(--txt2)}
+html:root:root:root .filetabs button {font-family:var(--mono);border-radius:8px}
+html:root:root:root .insp-body {padding:16px;gap:10px}
+html:root:root:root #insp h2 {font-family:var(--font);font-size:16px}
+html:root:root:root #ro,html:root:root:root table.pins {font-family:var(--mono);font-size:12px}
+html:root:root:root .modal {background:#1d1b1666;backdrop-filter:blur(4px)}
+html:root:root:root .modal-box,html:root:root:root .ui2-card,html:root:root:root .cmdk-box {
+  background:var(--l1);color:var(--txt);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh3);
+}
+html:root:root:root .modal-box h2,html:root:root:root .ui2-card h2,html:root:root:root #learnPanel h2,html:root:root:root #missionsPanel h2 {
+  font-family:var(--bench-serif);font-weight:500;letter-spacing:-.02em;font-size:26px;line-height:1.18;
+}
+html:root:root:root .toast {background:var(--l1);color:var(--txt);border-color:var(--line);border-radius:14px;box-shadow:var(--sh2);border-left-width:1px}
+html:root:root:root .toast::before {display:none}
+html:root:root:root .prj-card,html:root:root:root .proj-row,html:root:root:root .nb-opt {background:var(--l1);border-color:var(--line);border-radius:14px}
+html:root:root:root #compileStrip,html:root:root:root .status-strip,html:root:root:root .m-compile-toast {
+  background:var(--l1);color:var(--txt);border-color:var(--line2);font-family:var(--font);
+}
+
+/* The entry is a bench with real board renderings, not a collection of dashboards. */
+html:root:root:root #boardHome {background:var(--bg);padding:36px 32px 28px}
+html:root:root:root #boardHome .board-wrap {width:min(1120px,100%)}
+html:root:root:root .board-home-head {display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:28px}
+html:root:root:root #boardHome h2,html:root:root:root #ui2StartTitle {font:500 clamp(32px,4vw,52px)/1.1 var(--bench-serif);letter-spacing:-.025em;margin:0 0 12px}
+html:root:root:root #boardHome .board-line {color:var(--txt2);font-size:15px;max-width:60ch;margin:0}
+html:root:root:root .board-editor {flex:none;min-height:44px;padding:0 18px;background:var(--l1)}
+html:root:root:root .board-pick,html:root:root:root #ui2Start .board-pick,html:root:root:root .ui3-pick-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;
+}
+html:root:root:root .board-slot {gap:14px}
+html:root:root:root .board-choice,html:root:root:root #ui2Start .board-choice,html:root:root:root .ui3-pick .board-choice {
+  position:relative;display:flex;flex-direction:column;align-items:stretch;
+  height:auto;min-height:360px;padding:24px;gap:20px;text-align:left;white-space:normal;
+  background:var(--l1);border:1px solid var(--line);border-radius:26px;box-shadow:var(--sh1);
+}
+html:root:root:root .board-choice:hover,html:root:root:root #ui2Start .board-choice:hover {background:var(--l1);border-color:var(--acc);box-shadow:var(--sh2)}
+html:root:root:root .board-choice .board-art,html:root:root:root #ui2Start .board-choice .board-art {
+  width:100%;max-width:none;height:210px;object-fit:contain;flex:none;
+}
+html:root:root:root .board-render {overflow:visible;filter:drop-shadow(4px 14px 10px #281c0a33);transform:rotate(-7deg);pointer-events:none}
+html:root:root:root .board-copy {display:flex;flex-direction:column;gap:10px}
+html:root:root:root .board-copy strong {font:500 28px/1.2 var(--bench-serif);color:var(--txt)}
+html:root:root:root .board-copy .board-line {font:14px/1.5 var(--font);color:var(--txt2)}
+html:root:root:root .board-count {color:var(--acc);font:500 12px/1.5 var(--mono);letter-spacing:0;text-transform:none}
+html:root:root:root .board-enter {display:flex;align-items:center;justify-content:space-between;font:600 13px/1.3 var(--font);color:var(--acc);padding-top:8px}
+html:root:root:root .board-enter span {font-size:22px}
+html:root:root:root .board-home-note {color:var(--mut);margin:32px 0 0;font-size:13px}
+html:root:root:root .board-focus {display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center;gap:24px;min-height:290px;margin:0 0 24px}
+html:root:root:root .board-focus h3 {font:500 clamp(30px,4vw,48px)/1.1 var(--bench-serif);margin:0 0 16px;letter-spacing:-.02em}
+html:root:root:root .board-focus p {font-size:15px;line-height:1.55;max-width:42ch;color:var(--txt2)}
+html:root:root:root .board-mode {font:12px/1.6 var(--mono);color:var(--acc)}
+html:root:root:root .board-focus-art {display:grid;place-items:center;min-height:260px;background:var(--canvas);border-radius:28px}
+html:root:root:root .board-focus-art .board-art {width:85%;max-width:520px;height:230px}
+html:root:root:root .board-actions {display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}
+html:root:root:root .board-actions .board-choice {min-height:0;max-width:360px;padding:18px 24px;border-radius:18px;gap:6px}
+html:root:root:root .board-actions .board-primary {background:var(--bench-ink);color:var(--bench-raised)}
+html:root:root:root .board-actions .board-primary strong,html:root:root:root .board-actions .board-primary .board-line {color:inherit!important}
+html:root:root:root .board-actions [data-blank],html:root:root:root .board-actions [data-change] {align-self:center;min-height:44px}
+html:root:root:root .board-level {margin:26px 0 12px}
+html:root:root:root .board-grid {grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+html:root:root:root .board-ex {height:auto;min-height:76px;border-radius:14px;padding:16px;flex-direction:column;align-items:flex-start;white-space:normal;text-align:left}
+html:root:root:root .board-ex strong {font-size:14px;line-height:1.35}
+html:root:root:root .learn-card-links {gap:8px}
+html:root:root:root .learn-card-links button,html:root:root:root .learn-bar button {min-height:44px;border-radius:999px}
+html:root:root:root #ui2Start {align-items:stretch;background:var(--bg);padding:24px;z-index:70}
+html:root:root:root #ui2Start .ui2-card {width:min(1120px,100%);max-width:none;max-height:none;min-height:100%;margin:0 auto;border:0;background:transparent;border-radius:0;box-shadow:none;padding:16px 0}
+html:root:root:root #ui2StartBody {display:block}
+html:root:root:root #ui2StartBody > .ui2-choice:not(.board-choice):not(.board-ex) {display:inline-flex;width:auto;min-height:44px;margin:0 8px 12px 0;padding:12px 20px;border-radius:999px}
+html:root:root:root #ui2StartGallery .board-grid {grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+html:root:root:root #ui2StartGallery .board-ex {padding:16px;min-height:76px}
+html:root:root:root #ui2StartBody > p {font-size:14px;color:var(--txt2)}
+html:root:root:root #ui2Start .board-count {color:var(--acc)}
+html:root:root:root #ui2Start .board-choice .board-copy {text-align:left}
+
+/* Optional shells retain their mechanics but share the same materials. */
+html:root:root:root #ui2top,html:root:root:root #ui3top {background:var(--l1);border-color:var(--line);box-shadow:none}
+html:root:root:root #ui2top {grid-template-columns:minmax(150px,1fr) auto minmax(200px,1fr);gap:8px}
+html:root:root:root #ui2top button,html:root:root:root #ui3top button {min-height:32px}
+html:root:root:root .ui2-views {border-radius:999px;background:var(--bg)}
+html:root:root:root .ui2-views button {border-radius:999px}
+html:root:root:root #ui2Run {background:var(--bench-ink);color:var(--bench-raised);min-width:86px}
+html:root:root:root body.running #ui2Run {background:var(--err);color:var(--bg);border-color:transparent}
+html:root:root:root[data-ui="2"][data-theme="light"] #ui2top #ui2Name {color:var(--txt)!important;-webkit-text-fill-color:var(--txt)!important}
+html:root:root:root #ui2SideTabs,html:root:root:root #ui2DockBar,html:root:root:root #ui2PhoneDock {background:var(--l1);border-color:var(--line)}
+html:root:root:root #ui2DockBar button {border-radius:999px}
+html:root:root:root #ui2DockBar button.on {background:var(--acc-bg);color:var(--acc);box-shadow:none}
+html:root:root:root .ui2-sets button[aria-checked="true"] {background:var(--acc-bg);border-color:var(--acc);color:var(--acc)}
+html:root:root:root #ui2Chips button,html:root:root:root #ui2Recent button {border-radius:999px;background:var(--l1)}
+html:root:root:root #ui2Lock {background:var(--acc-bg);color:var(--acc);border-color:var(--line)}
+html:root:root:root .ui2-ex-thumb {background:var(--bg);border-radius:12px}
+html:root:root:root .ui2-ex {background:var(--l1);border-color:var(--line);border-radius:18px;box-shadow:var(--sh1)}
+html:root:root:root .ui2-card {background:var(--l1)}
+html:root:root:root #ui2Phone {background:var(--l1);border-color:var(--line)}
+html:root:root:root #ui2Phone [data-a="run"],html:root:root:root #ui2CodeRun {background:var(--bench-ink);color:var(--bench-raised)!important;border-radius:999px}
+html:root:root:root body.running #ui2Phone [data-a="run"],html:root:root:root body.running #ui2CodeRun {background:var(--err)}
+html:root:root:root #ui2Phone button[data-a="wire"][aria-pressed="true"],html:root:root:root #ui2Phone button[data-a="wire"][aria-pressed="true"] span {background:var(--acc-bg);color:var(--acc)!important;-webkit-text-fill-color:var(--acc)}
+html:root:root:root #ui2Connect,html:root:root:root #ui2WireBanner,html:root:root:root .m-sheet,html:root:root:root #mMore,html:root:root:root #mPartMenu {
+  background:var(--l1);border-color:var(--line);color:var(--txt);box-shadow:var(--sh3);
+}
+html:root:root:root body.m .m-sh-t,html:root:root:root body.m .proj-title {color:var(--txt);font-family:var(--font);letter-spacing:0;text-shadow:none;text-transform:none}
+html:root:root:root #mHub,html:root:root:root #mFitPill,html:root:root:root #mMenu,html:root:root:root #ui2Fit {background:var(--l1);color:var(--txt);border-color:var(--line);box-shadow:var(--sh1)}
+html:root:root:root #ui3home,html:root:root:root #nightLand {background:var(--bg);color:var(--txt)}
+html:root:root:root .ui3-card,html:root:root:root .ui3-tile,html:root:root:root .night-card,html:root:root:root .night-hero-art {background:var(--l1);color:var(--txt);border-color:var(--line);box-shadow:var(--sh1);border-radius:20px}
+html:root:root:root .ui3-card h2,html:root:root:root #nightLandTitle {font-family:var(--bench-serif);font-weight:500}
+html:root:root:root .night-kicker {display:none}
+html:root:root:root .ui3-lede,html:root:root:root .night-lead {color:var(--txt2)}
+
+/* Learning content is a readable field notebook beside the active circuit. */
+html:root:root:root #learnPanel,html:root:root:root #missionsPanel {
+  background:var(--l1);color:var(--txt);border:1px solid var(--line);box-shadow:var(--sh3);
+  border-radius:22px;padding:20px;
+}
+html:root:root:root #learnPanel h3 {font:500 22px/1.2 var(--bench-serif);letter-spacing:0;text-transform:none;color:var(--txt);margin:28px 0 12px}
+html:root:root:root #learnPanel p {font-size:14px;line-height:1.65}
+html:root:root:root .learn-specs {gap:0;border-top:1px solid var(--line)}
+html:root:root:root .learn-specs li {padding:14px 8px;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+html:root:root:root .learn-specs strong {font-family:var(--mono);font-size:13px;color:var(--txt)}
+html:root:root:root .learn-kicker {color:var(--txt2);font-family:var(--font);letter-spacing:0;text-transform:none}
+html:root:root:root .learn-svg {background:var(--bg)}
+html:root:root:root .learn-leader {stroke:var(--mut)}
+html:root:root:root .learn-spot rect {fill:var(--l1);stroke:var(--line2)}
+html:root:root:root .learn-spot.is-hot rect,html:root:root:root .learn-spot.is-hint rect {fill:var(--acc-bg);stroke:var(--acc)}
+html:root:root:root .learn-code {background:var(--bg);font:13px/1.6 var(--mono);border:1px solid var(--line);border-radius:14px}
+html:root:root:root .learn-code code {background:transparent;padding:0;font-size:inherit}
+html:root:root:root .learn-compare {border-top:1px solid var(--line)}
+html:root:root:root #missionsList button {background:var(--l1);border-color:var(--line);border-radius:14px}
+html:root:root:root #missionsList button.on,html:root:root:root #missionsList button[aria-pressed="true"] {background:var(--acc-bg);color:var(--acc)}
+html:root:root:root #missionsPanel h3 {font-family:var(--font);color:var(--txt2);text-transform:none;letter-spacing:0}
+html:root:root:root #missionSteps li {background:var(--l0);border-color:var(--line);border-radius:14px}
+html:root:root:root #missionResult {border-color:var(--line);background:var(--l2);color:var(--txt)}
+html:root:root:root #missionResult[data-state="pass"] {color:var(--ok)}
+html:root:root:root #missionResult[data-state="fail"] {color:var(--err)}
+html:root:root:root .inst {--ic:var(--acc);--il:var(--line);--ib:var(--l0);background:var(--l1);color:var(--txt);border-color:var(--line)}
+html:root:root:root .inst .ib,html:root:root:root .inst .ik,html:root:root:root .iseg button {background:var(--l2);color:var(--txt2);border-color:var(--line);clip-path:none;border-radius:8px;box-shadow:none}
+html:root:root:root .inst-brand b,html:root:root:root .tel-h,html:root:root:root .im b,html:root:root:root .ich-v {text-shadow:none;color:var(--txt)}
+html:root:root:root #benchPhone,html:root:root:root #benchOutputTabs {display:none}
+html:root:root:root .bench-board-link {margin:12px 16px;justify-content:center;min-height:44px}
+html:root:root:root body.m.bench-nav #benchPhone {
+  position:fixed;display:flex;align-items:center;justify-content:space-around;gap:4px;
+  left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));height:64px;
+  padding:6px;z-index:60;border:1px solid var(--line);border-radius:24px;
+  background:var(--l1);box-shadow:var(--sh2);
+}
+html:root:root:root body.m.bench-nav #benchPhone button {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  flex:1;min-width:0;min-height:48px;gap:3px;padding:5px 2px;
+  border:0;background:transparent;color:var(--txt2);font-size:11px;border-radius:16px;
+}
+html:root:root:root body.m.bench-nav #benchPhone button[aria-pressed="true"] {background:var(--acc-bg);color:var(--acc)}
+html:root:root:root body.m.bench-nav #benchPhone [data-bench="run"] {background:var(--bench-ink);color:var(--bench-raised)}
+html:root:root:root body.m.bench-nav.running #benchPhone [data-bench="run"] {background:var(--err);color:var(--bg)}
+html:root:root:root body.m.bench-nav #mDial,html:root:root:root body.m.bench-nav #mIgnite,
+html:root:root:root body.m.bench-nav #mTicker,html:root:root:root body.m.bench-nav #mParts {display:none!important}
+html:root:root:root body.m.bench-nav .m-sheet {bottom:calc(80px + env(safe-area-inset-bottom));padding-bottom:8px;max-height:calc(100% - var(--mTop) - 96px)}
+html:root:root:root body.m.bench-nav #benchOutputTabs {display:flex;gap:4px;padding:4px 12px 10px;overflow-x:auto;flex:none}
+html:root:root:root body.m.bench-nav #benchOutputTabs button {min-height:44px;padding:8px 14px;flex:none}
+html:root:root:root body.m.bench-nav #benchOutputTabs button[aria-pressed="true"] {color:var(--acc);background:var(--acc-bg)}
+html:root:root:root body.m.bench-nav .canvas-tools,html:root:root:root body.m.bench-nav .zoom-tools {bottom:100px;border-radius:999px;gap:2px}
+html:root:root:root body.m.bench-nav .zoom-tools {top:12px;bottom:auto;right:12px;left:auto;flex-direction:row;height:54px;width:auto;max-width:none;transform:none}
+html:root:root:root body.m.bench-nav .zoom-tools #zoomPct,
+html:root:root:root body.m.bench-nav .zoom-tools #bFit,
+html:root:root:root body.m.bench-nav .zoom-tools #bMap {display:none!important}
+html:root:root:root body.m.bench-nav .zoom-tools > button {flex:0 0 44px}
+html:root:root:root body.m.bench-nav .canvas-tools .view-toggle {display:none!important}
+html:root:root:root body.m.bench-nav .hint {font:12px/1.4 var(--font);letter-spacing:0;border-radius:999px;bottom:158px}
+html:root:root:root body.m.bench-nav .projbanner #bCopy {font:600 13px/1.3 var(--font);letter-spacing:0;text-transform:none;border-radius:999px;background:var(--l1);color:var(--acc);border-color:var(--line)}
+html:root:root:root body.m.bench-nav #status,html:root:root:root body.m.bench-nav #stText {font:12px/1.4 var(--font);letter-spacing:0;text-transform:none}
+html:root:root:root body.m.bench-nav header#top {height:var(--mTop)}
+html:root:root:root body.m.bench-nav #mSel {bottom:160px;background:var(--l1);border-color:var(--line);box-shadow:var(--sh2)}
+html:root:root:root body.m.bench-nav .hint {bottom:158px}
+html:root:root:root body.m.bench-nav #bFitPill {color:var(--txt)}
+html:root:root:root body.m.bench-nav #mHub {font-family:var(--font)}
+html:root:root:root body.m.bench-nav #boardHome {padding-bottom:96px}
+html:root:root:root body.m.bench-nav:has(#boardHome:not([hidden])) #benchPhone {display:none}
+
+@media (max-width:1180px) {
+  html:root:root:root header#top {padding:0 10px;gap:6px}
+  html:root:root:root header#top .brand-t {display:none}
+  html:root:root:root header#top .status {max-width:13ch}
+  html:root:root:root #ui2top {grid-template-columns:minmax(130px,1fr) auto auto}
+  html:root:root:root #ui2New {display:none}
+  html:root:root:root #ui2Save {display:none}
+}
+@media (max-width:720px) {
+  html:root:root:root #boardHome {padding:20px 16px}
+  html:root:root:root .board-home-head {gap:12px;margin-bottom:20px;align-items:flex-start;flex-direction:column}
+  html:root:root:root #boardHome h2,html:root:root:root #ui2StartTitle {font-size:34px}
+  html:root:root:root .board-pick,html:root:root:root #ui2Start .board-pick,html:root:root:root .ui3-pick-grid {grid-template-columns:minmax(0,1fr);gap:16px}
+  html:root:root:root .board-choice,html:root:root:root #ui2Start .board-choice,html:root:root:root .ui3-pick .board-choice {min-height:280px;padding:20px;gap:14px}
+  html:root:root:root .board-choice .board-art,html:root:root:root #ui2Start .board-choice .board-art {height:170px}
+  html:root:root:root .board-copy strong {font-size:26px}
+  html:root:root:root .board-focus {grid-template-columns:minmax(0,1fr);gap:16px}
+  html:root:root:root .board-focus-copy {order:2}
+  html:root:root:root .board-focus-art {min-height:180px}
+  html:root:root:root .board-focus-art .board-art {height:170px}
+  html:root:root:root .board-focus h3 {font-size:32px}
+  html:root:root:root .board-actions {flex-direction:column;align-items:stretch}
+  html:root:root:root .board-actions .board-choice {max-width:none}
+  html:root:root:root .board-actions [data-change],html:root:root:root .board-actions [data-blank] {align-self:stretch}
+  html:root:root:root #ui2Start {padding:16px}
+  html:root:root:root #ui2StartGallery .board-grid {grid-template-columns:minmax(0,1fr)}
+  html:root:root:root .board-home-note {margin-top:24px;max-width:34ch}
+  html:root:root:root .modal-box {max-width:calc(100vw - 24px);padding:20px}
+  html:root:root:root #learnPanel,html:root:root:root #missionsPanel {border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+  html:root:root:root #learnPanel h2 {font-size:24px}
+  html:root:root:root .learn-specs {grid-template-columns:repeat(2,minmax(0,1fr))}
+  html:root:root:root #ui2PhoneDock .ui2-phone-tabs {overflow-x:auto;min-width:0}
+  html:root:root:root #ui2PhoneDock [data-tab] {min-width:60px;min-height:44px}
+  html:root:root:root body.m #palette .pitem {background:var(--l1);border-color:var(--line);box-shadow:none;border-radius:14px}
+  html:root:root:root body.m .m-sheet::before,html:root:root:root body.m .m-sheet::after {display:none}
+  html:root:root:root .ui2-phone-tabs {scrollbar-width:thin}
+  html:root:root:root .board-editor {min-height:44px}
+}
+@media (pointer:coarse), (max-width:720px) {
+  html:root:root:root button,html:root:root:root .btn,html:root:root:root .tgl {min-height:44px}
+  html:root:root:root .iconbtn,html:root:root:root .iconbtn.sm {min-height:44px;min-width:44px;width:44px;height:44px}
+  html:root:root:root input:not([type="checkbox"]):not([type="range"]),html:root:root:root select {min-height:44px;height:44px;font-size:16px}
+  html:root:root:root #ui2Phone button {min-height:48px}
+  html:root:root:root #ui2DockGrip {min-width:44px}
+}
+@media (prefers-reduced-motion:reduce) {
+  html:root:root:root button,html:root:root:root .btn,html:root:root:root .board-render,html:root:root:root .modal,html:root:root:root .m-sheet {transition:none;animation:none}
+  html:root:root:root .toast,html:root:root:root .projbanner,html:root:root:root .ui3-card,html:root:root:root .night-card {animation:none}
+  html:root:root:root .runspin,html:root:root:root .view3d-spin,html:root:root:root .prog i,html:root:root:root .w-flow {animation:none}
+  html:root:root:root .board-render {transform:none}
+  html:root:root:root * {scroll-behavior:auto}
+}
