@@ -97,6 +97,18 @@ html:root:root:root .brand-t {letter-spacing:-.02em}
 html:root:root:root header#top {height:58px;background:var(--l1);border-bottom:1px solid var(--line);gap:10px;box-shadow:none;padding:0 16px}
 html:root:root:root header#top .runctl {background:transparent;border:0;padding:0;gap:3px}
 html:root:root:root header#top .runctl .run {height:36px;padding:0 20px;min-width:94px}
+html:root:root:root body:not(.m) .tb-fold {display:inline-flex;position:relative;align-items:center;gap:6px}
+html:root:root:root body:not(.m) #bMore {display:inline-flex;flex:none}
+html:root:root:root body:not(.m) #tbMore {
+  display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:40;
+  min-width:220px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 80px);overflow:auto;
+  flex-direction:column;align-items:stretch;gap:2px;padding:8px;
+  background:var(--l1);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh3);
+}
+html:root:root:root body:not(.m) #tbMore.open {display:flex}
+html:root:root:root body:not(.m) #tbMore.open :is(button,.btn) {width:100%;justify-content:flex-start}
+html:root:root:root body:not(.m) #tbMore.open .cmdk {min-width:0}
+html:root:root:root body:not(.m) #tbMore.open :is(.cmdk span,.cmdk kbd,.tb-lab,#bProjects span) {display:inline!important;position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto}
 html:root:root:root .runctl #bStop {color:var(--err)}
 html:root:root:root .runctl #bRestart,html:root:root:root .runctl #bReset {color:var(--txt2)}
 html:root:root:root .status {min-width:0;max-width:22ch;border-radius:999px;background:transparent;border-color:transparent;color:var(--txt2);font-size:12px}

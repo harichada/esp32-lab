@@ -195,3 +195,46 @@ test('workbench shell exposes output and keyboard resizing without changing save
   await expect(page.locator('#ui2Start')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test('switching back keeps More and the interface choice reachable at desktop widths', async ({ page }) => {
+  const errors = await install(page);
+  for (const width of [1440, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/?ui=3&ex=blink&resume=0');
+    await ready(page);
+    await expect(page.locator('#ui3top')).toBeVisible();
+    if (width > 1080) await page.locator('#uiSwitch').click();
+    else {
+      await page.locator('#ui3tabs [data-phone="more"]').click();
+      await page.locator('#ui3more [data-go="classic"]').click();
+    }
+    await ready(page);
+    await expect(page.locator('html')).not.toHaveAttribute('data-ui', '3');
+    const more = page.locator('#bMore');
+    await expect(more).toBeVisible();
+    await more.click();
+    await expect(page.locator('#tbMore')).toHaveClass(/open/);
+    const switcher = page.locator('#uiSwitch');
+    await expect(switcher).toBeVisible();
+    await expect(switcher).toBeInViewport();
+    if (width === 1440) await page.screenshot({ path: test.info().outputPath('more-after-switch-back.png') });
+    await switcher.click();
+    await ready(page);
+    await expect(page.locator('html')).toHaveAttribute('data-ui', '3');
+  }
+  expect(errors).toEqual([]);
+});
+
+test('phone More still offers the interface choice after switching back', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?ui=3&resume=0');
+  await ready(page);
+  await page.locator('#ui3Classic').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-ui', '3');
+  await page.locator('#mMenu').click();
+  await expect(page.locator('#mMore')).toBeVisible();
+  await page.locator('#mTryUi').click();
+  await expect(page.locator('html')).toHaveAttribute('data-ui', '3');
+  expect(errors).toEqual([]);
+});
