@@ -1,6 +1,6 @@
 # ADR-0008: Our own RP2040 emulator
 
-Date: 2026-12-03. Status: stage 1 of 5 built; not yet connected to the lab.
+Date: 2026-12-03. Status: stage 1 built; stage 2 part built (the chip runs real compiled firmware); not yet connected to the lab.
 
 ## Problem
 A Pico sketch runs in the in-browser JavaScript runtime (`web/js/jssketch.js`). The sketch is JavaScript written to look like Arduino. It is not compiled, it has no libraries, buses, or interrupts, and it cannot be flashed to a real board. The owner wants the Pico to be usable for real prototyping.
@@ -14,14 +14,18 @@ A Pico sketch runs in the in-browser JavaScript runtime (`web/js/jssketch.js`). 
 ## Stages
 1. Processor core, memory bus, event clock, SysTick, interrupt controller, system control block. **Built**: `web/js/rp2040/{bus,cpu,ppb}.js`, `web/tests/rp2040_cpu.test.js`.
 2. Clocks, resets, GPIO, timer, UART; the boot path; the server compile path; the bridge to the solver and the serial monitor.
+   **Built**: our ROM with the SDK's routines and the float library (`rom.js`, `float.js`), housekeeping (`system.js`), pins and the hardware divider (`gpio.js`), the flash interface (`xip.js`), the timer, the UARTs, the UF2 reader, and `machine.js`. Compiled Arduino-Pico sketches boot and run: LED timing, serial both ways, a pin interrupt, division, float and double arithmetic (`web/tests/rp2040_machine.test.js`; the firmware tests need a local Pico toolchain and are skipped without one).
+   **Still to do**: USB serial (Arduino's `Serial` and MicroPython's prompt both use it), the server compile path, and the bridge to the solver and serial monitor.
 3. ADC, PWM, GPIO interrupts.
 4. I2C and SPI, connected to the lab's virtual parts.
 5. PIO, the second core, USB serial, flash storage, the watchdog.
 
 ## Known limits, stated here until the UI can state them
 - Unprivileged mode is not enforced (CONTROL.nPRIV is stored only), and the memory protection unit's registers protect nothing.
-- WFE and SEV do nothing, so a loop that waits with WFE spins instead of sleeping.
+- WFE sleeps until an interrupt it could take is pending, as WFI does. SEVONPEND is not modelled.
 - A level-held interrupt is pended again when its handler returns, not sampled continuously.
-- Stage 1's tests are hand-assembled programs. Real compiled firmware has not run on the core yet; that is the first job of stage 2.
-- The RP2040's boot ROM is not present. Stage 2 has to provide the ROM routines the SDK calls (memory copy, bit counting, floating point) as host routines of our own.
+- The ROM is our own. Its floating-point routines give IEEE 754 results, which are at least as accurate as the real ROM's but not bit-identical in every case, and a call costs a few cycles, not the real routine's time.
+- Oscillators and PLLs lock instantly. The real-time clock reports running but does not keep time. The interpolators, the inter-core FIFO, and the flash mirrors above 2 MB are not built.
+- The UART hands bytes over at once: baud rate, framing and line errors are not simulated.
+- MicroPython's official firmware boots, but its prompt is on USB serial, which is not built yet. A languages list for the lab waits on that.
 - The Pico W's radio is a separate chip and is out of scope.

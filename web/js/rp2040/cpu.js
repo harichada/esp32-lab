@@ -5,7 +5,7 @@
  * Cortex-M0+ Technical Reference Manual (table 3-1). No third-party emulator code.
  *
  * What is modelled: every ARMv6-M instruction, the flags, both stack pointers, PRIMASK and CONTROL,
- * exception entry and return with priorities and nesting, level-sensitive interrupt lines, WFI sleep,
+ * exception entry and return with priorities and nesting, level-sensitive interrupt lines, WFI and WFE sleep,
  * and HardFault escalation and lockup. Not modelled: unprivileged mode restrictions (CONTROL.nPRIV is
  * stored but not enforced) and the memory protection unit. */
 (function (globalRoot) {
@@ -33,8 +33,12 @@
     const prio = new Int8Array(EXC_COUNT), line = new Uint8Array(32);
     let dirty = true, nextExc = 0, wake = false;
     let sleeping = false, lockup = false, vtor = 0;
+    /** The event register: WFE passes straight through once when it is set. */
+    let event = 0;
     /** Address of the instruction being executed, for a fault raised part-way through it. */
     let current = 0;
+    /** Set by the host to make run() return at once, for a reset that must not let another instruction through. */
+    let halted = false;
     /** @type {((imm: number) => boolean) | null} */ let onBreak = null;
 
     function resetState() {
@@ -42,7 +46,7 @@
       pending.fill(0); active.fill(0); enabled.fill(0); prio.fill(0); line.fill(0);
       for (let n = 0; n < EXC.IRQ0; n++) enabled[n] = 1;       // system exceptions cannot be disabled
       prio[EXC.NMI] = -2; prio[EXC.HARDFAULT] = -1;
-      dirty = true; nextExc = 0; wake = false; sleeping = false; lockup = false; vtor = 0;
+      dirty = true; nextExc = 0; wake = false; sleeping = false; lockup = false; vtor = 0; event = 0;
     }
 
     /** @param {boolean} toPsp */
@@ -124,6 +128,7 @@
       // A level-sensitive line that is still asserted pends its interrupt again.
       if (was >= EXC.IRQ0 && line[was - EXC.IRQ0]) pending[was] = 1;
       dirty = true;
+      event = 1;                                             // returning from an exception is an event for WFE
     }
 
     /** Branch from BX, BLX or POP: an exception return in handler mode, otherwise the Thumb bit must be set. @param {number} target @param {number} at */
@@ -389,7 +394,12 @@
           hardFault(at); return 1;
         case 0xf:
           if (op & 0xf) { hardFault(at); return 1; }         // IT does not exist in ARMv6-M
-          if (((op >>> 4) & 15) === 3) sleeping = true;      // WFI. NOP, YIELD, WFE and SEV do nothing here
+          switch ((op >>> 4) & 15) {
+            case 3: sleeping = true; break;                  // WFI
+            case 2: if (event) event = 0; else sleeping = true; break;   // WFE: sleep unless an event is already waiting
+            case 4: event = 1; break;                        // SEV
+            default:                                         // NOP and YIELD
+          }
           return 1;
         default: hardFault(at); return 1;
       }
@@ -431,7 +441,8 @@
       },
       /** Run until the cycle counter reaches a limit. Sleep (WFI) skips ahead to the next clock event. @param {number} limit */
       run(limit) {
-        while (cpu.cycles < limit && !lockup) {
+        halted = false;
+        while (cpu.cycles < limit && !lockup && !halted) {
           if (cpu.cycles >= clock.next) clock.fire(cpu.cycles);
           if (dirty) scan();
           try {
@@ -449,6 +460,8 @@
         }
         return cpu.cycles;
       },
+      /** Make run() return before the next instruction. */
+      halt() { halted = true; },
       /** Execute exactly one instruction, or take one exception. For tests and single-stepping. */
       step() {
         if (lockup) return 0;

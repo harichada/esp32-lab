@@ -13,6 +13,7 @@
 
   const ROM_BASE = 0x00000000, ROM_SIZE = 0x4000;
   const FLASH_BASE = 0x10000000;
+  const XIP_WINDOW = 0x04000000;        // 0x10000000-0x13ffffff is flash and its mirrors; the XIP control blocks sit above it
   const SRAM_BASE = 0x20000000, SRAM_SIZE = 0x42000;      // 264 kB: four 64 kB banks and two 4 kB banks
   /** Thrown for an access to an address with nothing behind it, or one that is not aligned. The processor turns it into a HardFault. */
   const BUS_FAULT = { fault: 'bus' };
@@ -112,7 +113,7 @@
         if (addr & 3) throw BUS_FAULT;
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) return sram32[i >>> 2]; throw BUS_FAULT; }
-        if (top === 1) { const i = addr - FLASH_BASE; if (i < flashSize) return flash32[i >>> 2]; throw BUS_FAULT; }
+        if (top === 1) { const i = addr - FLASH_BASE; if (i < flashSize) return flash32[i >>> 2]; if (i < XIP_WINDOW) throw BUS_FAULT; return periphRead(addr); }
         if (top === 0) { if (addr < ROM_SIZE) return rom32[addr >>> 2]; throw BUS_FAULT; }
         return periphRead(addr);
       },
@@ -121,7 +122,7 @@
         if (addr & 1) throw BUS_FAULT;
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) return sram16[i >>> 1]; throw BUS_FAULT; }
-        if (top === 1) { const i = addr - FLASH_BASE; if (i < flashSize) return flash16[i >>> 1]; throw BUS_FAULT; }
+        if (top === 1) { const i = addr - FLASH_BASE; if (i < flashSize) return flash16[i >>> 1]; if (i < XIP_WINDOW) throw BUS_FAULT; return (periphRead(addr & ~3) >>> ((addr & 2) * 8)) & 0xffff; }
         if (top === 0) { if (addr < ROM_SIZE) return rom16[addr >>> 1]; throw BUS_FAULT; }
         return (periphRead(addr & ~3) >>> ((addr & 2) * 8)) & 0xffff;
       },
@@ -129,7 +130,7 @@
       read8(addr) {
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) return sram[i]; throw BUS_FAULT; }
-        if (top === 1) { const i = addr - FLASH_BASE; if (i < flashSize) return flash[i]; throw BUS_FAULT; }
+        if (top === 1) { const i = addr - FLASH_BASE; if (i < flashSize) return flash[i]; if (i < XIP_WINDOW) throw BUS_FAULT; return (periphRead(addr & ~3) >>> ((addr & 3) * 8)) & 0xff; }
         if (top === 0) { if (addr < ROM_SIZE) return rom[addr]; throw BUS_FAULT; }
         return (periphRead(addr & ~3) >>> ((addr & 3) * 8)) & 0xff;
       },
@@ -138,7 +139,7 @@
         if (addr & 3) throw BUS_FAULT;
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) { sram32[i >>> 2] = value; return; } throw BUS_FAULT; }
-        if (top <= 1) throw BUS_FAULT;                       // ROM and XIP flash are read-only to the program
+        if (top === 0 || (top === 1 && addr - FLASH_BASE < XIP_WINDOW)) throw BUS_FAULT;   // ROM and XIP flash are read-only to the program
         periphWrite(addr, value);
       },
       /** @param {number} addr @param {number} value */
@@ -146,7 +147,7 @@
         if (addr & 1) throw BUS_FAULT;
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) { sram16[i >>> 1] = value; return; } throw BUS_FAULT; }
-        if (top <= 1) throw BUS_FAULT;
+        if (top === 0 || (top === 1 && addr - FLASH_BASE < XIP_WINDOW)) throw BUS_FAULT;
         // A narrow write to a register reaches it as the value repeated across the word (datasheet 2.1.4).
         const v = value & 0xffff;
         periphWrite(addr & ~3, (v | (v << 16)) >>> 0);
@@ -155,7 +156,7 @@
       write8(addr, value) {
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) { sram[i] = value; return; } throw BUS_FAULT; }
-        if (top <= 1) throw BUS_FAULT;
+        if (top === 0 || (top === 1 && addr - FLASH_BASE < XIP_WINDOW)) throw BUS_FAULT;
         const v = value & 0xff;
         periphWrite(addr & ~3, (v | (v << 8) | (v << 16) | (v << 24)) >>> 0);
       },
