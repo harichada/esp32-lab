@@ -10,5 +10,5 @@
     "types": [],
     "skipLibCheck": true
   },
-  "include": ["web/js/lab/**/*", "web/js/lab3d/**/*", "web/js/hud/**/*"]
+  "include": ["web/js/lab/**/*", "web/js/lab3d/**/*", "web/js/hud/**/*", "web/js/rp2040/**/*"]
 }
