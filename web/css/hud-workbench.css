@@ -8,6 +8,8 @@ html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #top #bTheme,
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #top #status,
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #top #bForce2d{display:none}
 /* The bar's Examples button opens this list. The slot is parked under that button; its own trigger is not shown. */
+/* While the compile strip is showing it takes the top of the canvas, so the floating tools sit below it. */
+html[data-ui="6"] body:not(.m):has(#compileStrip:not([hidden])) .canvas-tools{transform:translateY(42px)}
 html[data-ui="6"] body:not(.m) #top #exSlot{position:fixed;z-index:57;top:calc(var(--hud-h) - 8px);right:214px;width:0;height:0;min-width:0;padding:0;margin:0;border:0}
 html[data-ui="6"] body:not(.m) #top #bExamples,
 html[data-ui="6"] body:not(.m) #top #selExample,

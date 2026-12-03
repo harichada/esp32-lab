@@ -8,6 +8,8 @@ html[data-ui="6"] #top .brand{display:none}
 /* The phone layout is position:fixed against the viewport, so its own offset variable carries the bar's height. */
 html[data-ui="6"] body.m{--mTop:calc(54px + var(--hud-h) + env(safe-area-inset-top))}
 html[data-ui="6"] body.m #top{top:var(--hud-h)}
+/* --mTop is where the page starts, so it includes the HUD bar. The header itself is only its own 54 px. */
+html[data-ui="6"] body.m header#top{height:calc(var(--mTop) - var(--hud-h))!important}
 /* The explorer covers the workbench; the phone tab bar belongs to the workbench only. */
 html[data-ui="6"] body:not([data-hud-mode="workbench"]) #benchPhone{display:none}
 html[data-ui="6"] body:not(.m) #top #bRun{display:none}
@@ -40,7 +42,7 @@ html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-icon{width:34px;padding:0;justify
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-btn kbd{font:500 11px var(--hud-mono);color:var(--hud-muted);border:1px solid var(--hud-border);border-radius:5px;padding:1px 5px}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-primary{background:var(--hud-emerald);border-color:transparent;color:var(--hud-on-accent);font-weight:700;min-width:82px;justify-content:center}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-primary[data-state="running"],html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-primary[data-state="compiling"]{background:transparent;border-color:var(--hud-crimson);color:var(--hud-text)}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-badge{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px 5px 22px;border-radius:999px;
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-badge{flex:none;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px 5px 22px;border-radius:999px;
   border:1px solid var(--hud-border);font:500 12px var(--hud-mono);font-variant-numeric:tabular-nums;color:var(--hud-muted);position:relative}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-badge::before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--hud-muted)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-badge[data-state="running"]{color:var(--hud-emerald);border-color:var(--hud-emerald)}
@@ -129,6 +131,12 @@ html[data-ui="6"] #hudBoards.is-fallback .hud-stage{display:none}
 html[data-ui="6"] #hudBoards.is-fallback .hud-panel{position:static;transform:none;width:auto;max-width:720px;max-height:none;margin:14px auto}
 html[data-ui="6"] #hudBoards.is-fallback .hud-dock{display:none}
 
+/* ---- one row, but tight: with Sign in shown and a run in progress the palette button keeps only its icon,
+   so the status badge is never the thing that gets squeezed ---- */
+@media (min-width:1381px) and (max-width:1640px){
+  html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-lbl{display:none}
+  html[data-ui="6"] #hudCmdk kbd{display:none}
+}
 /* ---- below 1380 px one row cannot hold every control, so the bar becomes two rows ---- */
 @media (max-width:1380px){
   html[data-ui="6"] #hudBar{flex-wrap:wrap;align-content:center;row-gap:6px;padding:6px 12px}
@@ -157,6 +165,11 @@ html[data-ui="6"] #hudBoards.is-fallback .hud-dock{display:none}
   /* Touch targets: 40 px tall controls on a phone. Three rows of them fit the bar's 148 px. */
   html[data-ui="6"] #hudBar{row-gap:5px;padding:6px 10px}
   html[data-ui="6"] #hudModes{flex:0 0 100%}   /* three rows on a phone: the tabs keep a row to themselves */
+  /* All five tabs stay on screen: they share the row, and the longest label drops its second half. */
+  html[data-ui="6"] #hudModes ul{gap:0}
+  html[data-ui="6"] #hudModes li{flex:1 1 auto;min-width:0}
+  html[data-ui="6"] #hudBar #hudModes a{padding:9px 4px;text-align:center;overflow:hidden;text-overflow:ellipsis}
+  html[data-ui="6"] #hudModes .hud-tab-more{display:none}
   html[data-ui="6"] #hudBar .hud-btn,html[data-ui="6"] #hudBar .hud-primary,html[data-ui="6"] #hudBar .hud-board select{height:40px}
   html[data-ui="6"] #hudBar .hud-icon{width:40px}
   html[data-ui="6"] #hudBar #hudModes a{padding:9px 11px}
@@ -179,4 +192,11 @@ html[data-ui="6"] #hudBoards.is-fallback .hud-dock{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   html[data-ui="6"] #hudBar *,html[data-ui="6"] #hudBoards *{transition:none!important;animation:none!important}
+}
+/* The narrowest phones: slightly smaller tab text, so all five labels are whole. */
+@media (max-width:380px){
+  html[data-ui="6"] #hudBar #hudModes a{padding:9px 1px;font-size:12.5px;letter-spacing:-.01em}
+}
+@media (max-width:340px){
+  html[data-ui="6"] #hudBar #hudModes a{font-size:11.5px}
 }

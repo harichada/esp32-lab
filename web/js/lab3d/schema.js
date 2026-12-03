@@ -78,6 +78,15 @@
     if (!str(s.copperTarget) || !ids.has(s.copperTarget)) out.push('copperTarget must name a component');
     for (const h of s.holes) if (!h || !num(h.x) || !num(h.z) || !num(h.r) || h.r <= 0) out.push('a mounting hole is malformed');
     for (const t of s.silk) if (!t || !str(t.text) || !num(t.x) || !num(t.z) || !num(t.size)) out.push('a silk label is malformed');
+    if (s.bottom !== undefined) {
+      const b = s.bottom;
+      if (!b || typeof b !== 'object') out.push('bottom must be an object');
+      else {
+        if ((b.silk !== undefined && !Array.isArray(b.silk)) || (b.pads !== undefined && !Array.isArray(b.pads))) out.push('bottom.silk and bottom.pads must be arrays');
+        else for (const t of b.silk || []) if (!t || !str(t.text) || !num(t.x) || !num(t.z) || !num(t.size)) out.push('an underside silk label is malformed');
+        if (Array.isArray(b.pads)) for (const t of b.pads) if (!t || !num(t.x) || !num(t.z) || !num(t.r) || t.r <= 0 || (t.label !== undefined && !str(t.label))) out.push('an underside pad is malformed');
+      }
+    }
     return out;
   }
 

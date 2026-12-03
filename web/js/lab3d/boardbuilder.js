@@ -121,6 +121,10 @@
       maskMat = mats.sheet('mask:' + s.id, tx.maskTexture(engine, s, opts.bare ? { bare: true, pads: opts.pads || [] } : undefined), { transparent: true, roughness: 0.78 });
       maskMat.transparent = false;
       group.add(new T.Mesh(sheetGeo(top + 0.02), maskMat));
+      // The underside: the same sheet shape just under the body, drawn on its back face so it looks down.
+      const underMat = mats.sheet('under:' + s.id, tx.bottomTexture(engine, s, { bare: !!opts.bare }), { roughness: 0.78 });
+      underMat.side = T.BackSide;
+      group.add(new T.Mesh(sheetGeo(-0.02), underMat));
     }
 
     // ---- headers: pins and plastic below the board, a solder joint or a bare pad on top ----

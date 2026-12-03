@@ -170,3 +170,25 @@ test('app.js calls the bridge only through a guarded adapter, and view3d.js is u
   for (const line of app.split('\n').filter((l) => /LabAdapter\./.test(l))) assert.match(line, /if \(window\.LabAdapter\)/);
   assert.doesNotMatch(read('js/view3d.js'), /Lab3D|LabStateBridge|LabAdapter/);
 });
+
+test('the underside: the Pico lists its pin labels and six test points, and a malformed underside is refused', () => {
+  assert.equal(pico.bottom.pinLabels, true);
+  assert.deepEqual(pico.bottom.pads.map((p) => p.label), ['TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'TP6']);
+  for (const p of pico.bottom.pads) assert.ok(Math.abs(p.x) + p.r < pico.pcb.w / 2 && Math.abs(p.z) + p.r < pico.pcb.d / 2, p.label + ' is on the board');
+  assert.equal(esp.bottom, undefined, 'the DevKit carrier has no maker drawing, so nothing is claimed for its underside');
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  let bad = clone(pico); bad.bottom.pads[0].r = 0;
+  assert.ok(schema.validate(bad).some((m) => /underside pad/.test(m)));
+  bad = clone(pico); bad.bottom.silk[0].text = '';
+  assert.ok(schema.validate(bad).some((m) => /underside silk/.test(m)));
+  bad = clone(pico); bad.bottom.pads = 5;
+  assert.ok(schema.validate(bad).some((m) => /must be arrays/.test(m)));
+  bad = clone(pico); bad.bottom = 3;
+  assert.ok(schema.validate(bad).some((m) => /bottom must be an object/.test(m)));
+});
+
+test('the underside vias come from the same routing as the X-ray copper', () => {
+  const tex = read('js/lab3d/textures.js');
+  assert.equal((tex.match(/routes\(s\)/g) || []).length >= 3, true, 'routes() is defined once and used by both textures');
+  assert.match(read('js/lab3d/boardbuilder.js'), /bottomTexture\(engine, s/);
+});

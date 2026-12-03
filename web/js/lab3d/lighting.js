@@ -44,7 +44,10 @@
     const rim = new T.DirectionalLight(0xfde68a, 0.75);
     rim.position.set(60, 35, -70);
     const fill = new T.HemisphereLight(0xcfe3ff, 0x10141c, engine.softGL ? 0.55 : 0.45);
-    scene.add(key, rim, fill);
+    // A bounce from below, so the underside of a board is readable when it is turned over. It faces up, so it adds nothing to the top face.
+    const under = new T.DirectionalLight(0xdbe7f5, engine.softGL ? 0.8 : 0.7);
+    under.position.set(20, -90, 30);
+    scene.add(key, rim, fill, under);
 
     let hasEnv = false;
     /** @type {any} */
@@ -66,7 +69,7 @@
       envIntensity: hasEnv ? ENV_INTENSITY : 0,
       hasEnv: hasEnv,
       dispose() {
-        scene.remove(key, rim, fill);
+        scene.remove(key, rim, fill, under);
         scene.environment = null;
         if (target) target.dispose();
         bin.disposeAll();

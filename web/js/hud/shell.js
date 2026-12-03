@@ -41,7 +41,7 @@
       '<span class="hud-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>ESP32 Circuit Lab</span></span>' +
       '<label class="hud-board"><span class="sr-only">Active board</span><select id="hudBoard"></select></label>' +
       '<nav id="hudModes" aria-label="Lab modes"><ul>' + TABS.map((t) =>
-        '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + t[1].replace('&', '&amp;') + '</a></li>').join('') + '</ul></nav>' +
+        '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + t[1].replace(/ (&.*)$/, '<span class="hud-tab-more"> $1</span>').replace('&', '&amp;') + '</a></li>').join('') + '</ul></nav>' +
       '<span class="hud-spring"></span>' +
       '<button type="button" id="hudRun" class="hud-primary"><span class="hud-run-ic" aria-hidden="true">▶</span><span id="hudRunText">Run</span></button>' +
       '<span id="hudBadge" class="hud-badge" data-state="idle">Idle</span>' +
@@ -172,7 +172,16 @@
       const legacy = doc.getElementById('bExamples');
       // go() has already uncovered the workbench. The list opens after this click has finished bubbling,
       // because the legacy page closes it on any click that lands outside it.
-      root.setTimeout(() => { if (legacy) legacy.click(); }, 0);
+      root.setTimeout(() => {
+        // On a phone the examples are a picker in the More sheet; the desktop button is not shown there.
+        if (doc.body.classList.contains('m') && root.Mobile && root.Mobile.setSheet) {
+          root.Mobile.setSheet('more');
+          const pick = doc.getElementById('mSelExample');
+          if (pick) { if (pick.scrollIntoView) pick.scrollIntoView({ block: 'center' }); pick.focus(); }
+          return;
+        }
+        if (legacy) legacy.click();
+      }, 0);
     });
     byId('hudCmdk').addEventListener('click', () => { if (root.app && root.app.openCommandPalette) root.app.openCommandPalette(); });
     byId('hudTheme').addEventListener('click', () => { const legacy = doc.getElementById('bTheme'); if (legacy) legacy.click(); });

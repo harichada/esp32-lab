@@ -178,6 +178,14 @@ declare namespace Lab {
     pins: PinInfo[];
     components: BoardComponent[];
     silk: { text: string; x: number; z: number; size: number; rot?: number }[];
+    /** What is printed and exposed on the underside. Through-hole pads and vias are drawn for every board. */
+    bottom?: {
+      /** True when the maker prints the pin names on this side too. */
+      pinLabels?: boolean;
+      silk?: { text: string; x: number; z: number; size: number; rot?: number }[];
+      /** Exposed round pads such as test points. */
+      pads?: { x: number; z: number; r: number; label?: string }[];
+    };
     /** Where the dimensions come from, shown in the UI. */
     sources: string[];
     /** True when the copper drawn in X-ray mode is an illustration, not the maker's artwork. */

@@ -256,10 +256,12 @@
     const w = engine.canvas.clientWidth, h = engine.canvas.clientHeight;
     engine.camera.updateMatrixWorld();   // the rig has just moved the camera; project with this frame's matrices
     let moved = false;
+    // Every named part sits on the top face. From below the board hides them, so their badges go too.
+    const above = engine.camera.position.y > 0;
     for (let i = 0; i < callouts.length; i++) {
       const c = callouts[i];
       proj.copy(c.anchor).project(engine.camera);
-      const shown = proj.z > -1 && proj.z < 1 && Math.abs(proj.x) < 1.02 && Math.abs(proj.y) < 1.02;
+      const shown = above && proj.z > -1 && proj.z < 1 && Math.abs(proj.x) < 1.02 && Math.abs(proj.y) < 1.02;
       const x = Math.round((proj.x * 0.5 + 0.5) * w), y = Math.round((-proj.y * 0.5 + 0.5) * h);
       if (shown !== c.shown || x !== c.x || y !== c.y) moved = true;
       c.shown = shown; c.x = x; c.y = y;
@@ -270,6 +272,8 @@
     let n = 0;
     for (let i = 0; i < calloutOrder.length; i++) {
       const c = calloutOrder[i];
+      // A hidden badge cannot hold focus. The canvas takes it, so the keyboard still orbits back to the top face.
+      if (!c.shown && doc.activeElement === c.el) engine.canvas.focus({ preventScroll: true });
       c.el.style.visibility = c.shown ? '' : 'hidden';
       if (!c.shown) continue;
       if (!c.w) { c.w = c.el.offsetWidth; c.h = c.el.offsetHeight; }

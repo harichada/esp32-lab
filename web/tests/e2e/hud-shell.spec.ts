@@ -204,6 +204,15 @@ test('camera presets, X-ray, and selection work from buttons and from the keyboa
     await expect(page.locator(`[data-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true');
     expect((await hud(page)).view).toBe(view);
   }
+  // From below the board hides every named part, so their badges go; the underside itself is drawn.
+  await page.locator('[data-view="bottom"]').click();
+  await expect.poll(() => page.locator('.hud-callout').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden').length)).toBe(0);
+  await page.waitForTimeout(700);
+  await shot(page, 'boards-esp32-bottom-1440x900');
+  expect((await hud(page)).stats.calls).toBeLessThan(60);
+  await page.locator('[data-view="hero"]').click();
+  await expect.poll(() => page.locator('.hud-callout').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden').length)).toBeGreaterThan(5);
+
   await page.locator('#hudXray').click();
   await expect(page.locator('#hudXray')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#hudXrayNote')).toBeVisible();

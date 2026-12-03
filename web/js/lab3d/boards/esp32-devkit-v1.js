@@ -120,6 +120,7 @@
       'Espressif ESP32 Series datasheet (ADC, input-only, and strapping pins)',
       'Arduino-ESP32 core (default bus pins)',
       'DevKit V1 carrier: typical measured outline and part placement; the maker publishes no drawing',
+      'Underside: header pads only; the vias follow the illustrative copper',
     ],
     illustrativeCopper: true,
   };

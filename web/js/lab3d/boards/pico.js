@@ -11,7 +11,10 @@
  * - RP2040 datasheet: QFN-56, 7 x 7 mm.
  * - arduino-pico core defaults: Serial1 TX GP0 / RX GP1, I2C SDA GP4 / SCL GP5,
  *   SPI RX GP16 / CS GP17 / SCK GP18 / TX GP19.
- * - The positions of the parts on the board face are approximate. */
+ * - Raspberry Pi Pico datasheet, underside: every pin is labelled on the silkscreen, and there are six
+ *   test points, TP1 ground, TP2 USB DM, TP3 USB DP, TP4 GPIO23 (regulator power-save, not for use),
+ *   TP5 GPIO25 (the LED), TP6 BOOTSEL.
+ * - The positions of the parts on the board face and of the test points are approximate. */
 (function (globalRoot) {
   'use strict';
   const root = /** @type {any} */ (globalRoot);
@@ -99,11 +102,20 @@
       { text: 'LED', x: -19.4, z: 3.9, size: 0.9 },
       { text: 'DEBUG', x: 20.4, z: 0, size: 0.9, rot: 90 },
     ],
+    bottom: {
+      pinLabels: true,
+      pads: [
+        { x: -19.6, z: -1.6, r: 0.75, label: 'TP1' }, { x: -19.6, z: 1.6, r: 0.75, label: 'TP2' },
+        { x: -15.4, z: 1.6, r: 0.75, label: 'TP3' }, { x: -15.4, z: -1.6, r: 0.75, label: 'TP4' },
+        { x: -10.2, z: -1.6, r: 0.75, label: 'TP5' }, { x: -10.2, z: 1.6, r: 0.75, label: 'TP6' },
+      ],
+      silk: [{ text: 'Raspberry Pi Pico', x: 9, z: 0, size: 1.5 }],
+    },
     sources: [
-      'Raspberry Pi Pico datasheet (outline, holes, header pitch, pinout)',
+      'Raspberry Pi Pico datasheet (outline, holes, header pitch, pinout, underside pin labels and test points)',
       'RP2040 datasheet (package size)',
       'arduino-pico core (default bus pins)',
-      'Part positions on the board face are approximate',
+      'Part and test-point positions are approximate; the vias on the underside follow the illustrative copper',
     ],
     illustrativeCopper: true,
   };

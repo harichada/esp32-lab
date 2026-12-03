@@ -94,6 +94,37 @@
     return toTexture(engine, c);
   }
 
+  /**
+   * The illustrative routing, in millimetres: one trace from each header pad to the target part, with a via
+   * at the bend. The X-ray copper and the underside both draw from this, so the two views agree.
+   * @param {Lab.Board3DSchema} s
+   * @returns {{ x: number, z: number, lane: number, tx: number, tz: number, wide: boolean }[]}
+   */
+  function routes(s) {
+    const target = s.components.find((q) => q.id === s.copperTarget);
+    if (!target) return [];
+    /** @type {Map<string, any[]>} */
+    const rows = new Map();
+    for (const p of Lab3D.schema.pinPositions(s)) { const list = rows.get(p.row) || []; list.push(p); rows.set(p.row, list); }
+    /** @type {{ x: number, z: number, lane: number, tx: number, tz: number, wide: boolean }[]} */
+    const out = [];
+    for (const list of rows.values()) {
+      const n = list.length;
+      list.forEach((p, i) => {
+        const side = p.z < 0 ? -1 : 1;
+        out.push({
+          x: p.x, z: p.z,
+          // Each pad gets its own lane between the header and the target, then runs along x to the part.
+          lane: side * (Math.abs(p.z) - 1.6 - (i % 6) * 0.42),
+          tx: Math.max(target.x - target.w / 2, Math.min(target.x + target.w / 2, target.x - target.w / 2 + (i + 0.5) * target.w / n)),
+          tz: side * (target.d / 2),
+          wide: p.info.kind === 'ground' || p.info.kind === 'power',
+        });
+      });
+    }
+    return out;
+  }
+
   /** Illustrative copper: one trace from each signal and power pad to the target part. @param {any} engine @param {Lab.Board3DSchema} s */
   function copperTexture(engine, s) {
     const size = sheetSize(engine, s), k = size.k;
@@ -103,28 +134,76 @@
     g.clearRect(0, 0, c.width, c.height);
     if (!target) return toTexture(engine, c);
     g.strokeStyle = COPPER; g.fillStyle = COPPER; g.lineJoin = 'round'; g.lineCap = 'round';
-    const pins = Lab3D.schema.pinPositions(s);
-    const rows = new Map();
-    for (const p of pins) { if (!rows.has(p.row)) rows.set(p.row, []); rows.get(p.row).push(p); }
-    for (const list of rows.values()) {
-      const n = list.length;
-      list.forEach((/** @type {any} */ p, /** @type {number} */ i) => {
-        const side = p.z < 0 ? -1 : 1;
-        const ground = p.info.kind === 'ground';
-        // Each pad gets its own lane between the header and the target, then runs along x to the part.
-        const lane = side * (Math.abs(p.z) - 1.6 - (i % 6) * 0.42);
-        const tx = Math.max(target.x - target.w / 2, Math.min(target.x + target.w / 2, target.x - target.w / 2 + (i + 0.5) * target.w / n));
-        const tz = side * (target.d / 2);
-        g.lineWidth = Math.max(1.5, (ground || p.info.kind === 'power' ? 0.5 : 0.24) * k);
-        g.beginPath();
-        g.moveTo(X(p.x), Z(p.z)); g.lineTo(X(p.x), Z(lane)); g.lineTo(X(tx), Z(lane)); g.lineTo(X(tx), Z(tz));
-        g.stroke();
-        g.beginPath(); g.arc(X(tx), Z(lane), 0.34 * k, 0, Math.PI * 2); g.fill();   // via at the bend
-      });
+    for (const r of routes(s)) {
+      g.lineWidth = Math.max(1.5, (r.wide ? 0.5 : 0.24) * k);
+      g.beginPath();
+      g.moveTo(X(r.x), Z(r.z)); g.lineTo(X(r.x), Z(r.lane)); g.lineTo(X(r.tx), Z(r.lane)); g.lineTo(X(r.tx), Z(r.tz));
+      g.stroke();
+      g.beginPath(); g.arc(X(r.tx), Z(r.lane), 0.34 * k, 0, Math.PI * 2); g.fill();   // via at the bend
     }
     g.fillStyle = COPPER; g.globalAlpha = 0.55;
     g.fillRect(X(target.x - target.w / 2), Z(target.z - target.d / 2), target.w * k, target.d * k);
     g.globalAlpha = 1;
+    return toTexture(engine, c);
+  }
+
+  /**
+   * The underside: solder mask, the through-hole pads, the vias of the illustrative routing with the trace
+   * between pad and via showing as a ridge under the mask, and whatever the schema lists for this side
+   * (pin labels, test points, text). The sheet is seen from below, which mirrors it across z, so every
+   * label is drawn mirrored here and reads the right way round on the board.
+   * @param {any} engine @param {Lab.Board3DSchema} s @param {{ bare?: boolean }} [o]
+   */
+  function bottomTexture(engine, s, o) {
+    const PAD = o && o.bare ? DULL : GOLD, b = s.bottom || {};
+    const k = (engine.softGL ? 768 : 1536) / Math.max(s.pcb.w, s.pcb.d);
+    const c = canvas(s.pcb.w * k, s.pcb.d * k), g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+    const X = (/** @type {number} */ x) => (x + s.pcb.w / 2) * k, Z = (/** @type {number} */ z) => (z + s.pcb.d / 2) * k;
+    /** @param {string} text @param {number} x @param {number} z @param {number} mm @param {number} rad @param {CanvasTextAlign} align */
+    function label(text, x, z, mm, rad, align) {
+      g.save();
+      g.translate(X(x), Z(z)); g.scale(1, -1); g.rotate(rad);
+      g.font = '600 ' + Math.max(8, Math.round(mm * k)) + 'px ' + FONT; g.textAlign = align; g.textBaseline = 'middle';
+      g.fillStyle = SILK; g.fillText(text, 0, 0);
+      g.restore();
+    }
+    g.fillStyle = s.pcb.color; g.fillRect(0, 0, c.width, c.height);
+    g.globalAlpha = 0.022; g.strokeStyle = '#ffffff'; g.lineWidth = 1;
+    for (let i = 0; i < c.width; i += Math.max(3, Math.round(k * 0.5))) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, c.height); g.stroke(); }
+    // Copper under the mask reads as a slightly lighter ridge.
+    g.globalAlpha = 0.085; g.lineJoin = 'round'; g.lineCap = 'round';
+    const list = routes(s);
+    for (const r of list) {
+      g.lineWidth = Math.max(1.5, (r.wide ? 0.5 : 0.24) * k);
+      g.beginPath(); g.moveTo(X(r.x), Z(r.z)); g.lineTo(X(r.x), Z(r.lane)); g.lineTo(X(r.tx), Z(r.lane)); g.stroke();
+    }
+    g.globalAlpha = 1;
+    for (const r of list) {
+      g.fillStyle = PAD; g.beginPath(); g.arc(X(r.tx), Z(r.lane), 0.34 * k, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#07090e'; g.beginPath(); g.arc(X(r.tx), Z(r.lane), 0.15 * k, 0, Math.PI * 2); g.fill();
+    }
+    const pins = Lab3D.schema.pinPositions(s);
+    for (const p of pins) {
+      if (s.pcb.castellated) {
+        g.fillStyle = PAD;
+        g.fillRect(X(p.x) - 0.8 * k, p.z < 0 ? 0 : c.height - 1.3 * k, 1.6 * k, 1.3 * k);
+      }
+      g.fillStyle = PAD; g.beginPath(); g.arc(X(p.x), Z(p.z), 0.95 * k, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#07090e'; g.beginPath(); g.arc(X(p.x), Z(p.z), 0.5 * k, 0, Math.PI * 2); g.fill();
+      if (b.pinLabels) {
+        // A label starts just inside its pad, or just inside a mounting hole that sits in its way.
+        const side = p.z < 0 ? -1 : 1;
+        let start = Math.abs(p.z) - 1.5;
+        for (const h of s.holes) if (h.z * side > 0 && Math.abs(h.x - p.x) < h.r + 1.3) start = Math.min(start, Math.abs(h.z) - h.r - 1.1);
+        label(p.name.replace(/\.\d+$/, ''), p.x, side * start, 1.05, -Math.PI / 2, side < 0 ? 'left' : 'right');
+      }
+    }
+    for (const h of s.holes) { g.fillStyle = PAD; g.beginPath(); g.arc(X(h.x), Z(h.z), (h.r + 0.7) * k, 0, Math.PI * 2); g.fill(); }
+    for (const t of b.pads || []) {
+      g.fillStyle = PAD; g.beginPath(); g.arc(X(t.x), Z(t.z), t.r * k, 0, Math.PI * 2); g.fill();
+      if (t.label) label(t.label, t.x + t.r + 0.4, t.z, 0.9, 0, 'left');
+    }
+    for (const t of b.silk || []) label(t.text, t.x, t.z, t.size, (t.rot || 0) * Math.PI / 180, 'center');
     return toTexture(engine, c);
   }
 
@@ -164,5 +243,5 @@
     return toTexture(engine, c);
   }
 
-  Lab3D.textures = { maskTexture: maskTexture, copperTexture: copperTexture, markTexture: markTexture, sheetSize: sheetSize };
+  Lab3D.textures = { maskTexture: maskTexture, copperTexture: copperTexture, bottomTexture: bottomTexture, routes: routes, markTexture: markTexture, sheetSize: sheetSize };
 })(typeof window !== 'undefined' ? window : globalThis);

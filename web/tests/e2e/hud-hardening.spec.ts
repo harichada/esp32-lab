@@ -201,7 +201,7 @@ test('the Projects dialog import uses the same limits as the toolbar import', as
 });
 
 for (const state of ['idle', 'running with Sign in shown']) {
-  test(`the top bar keeps every control on screen from 721 to 1400 px, ${state}`, async ({ page }) => {
+  test(`the top bar keeps every control on screen and whole from 320 to 1920 px, ${state}`, async ({ page }) => {
     const errors = await install(page);
     await page.setViewportSize({ width: 1024, height: 900 });
     await page.goto('/?ui=6&ex=potjs&resume=0#boards');
@@ -210,10 +210,11 @@ for (const state of ['idle', 'running with Sign in shown']) {
       await page.locator('#hudRun').click();
       await expect(page.locator('#hudBadge')).toContainText('Running', { timeout: 20_000 });
       // The widest the row gets: a sign-in button as auth.js would add it.
-      await page.evaluate(() => { const b = document.getElementById('hudSignIn') as HTMLElement; b.hidden = false; b.textContent = 'Sign in'; });
+      // The longest status the badge shows, as during a real firmware run.
+      await page.evaluate(() => { const b = document.getElementById('hudSignIn') as HTMLElement; b.hidden = false; b.textContent = 'Sign in'; (document.getElementById('hudBadge') as HTMLElement).textContent = 'Running · QEMU'; });
     }
     const bad: string[] = [];
-    for (const width of [320, 360, 390, 480, 600, 720, 721, 740, 768, 800, 820, 860, 900, 960, 1000, 1024, 1040, 1041, 1100, 1200, 1280, 1380, 1381, 1400]) {
+    for (const width of [320, 360, 390, 480, 600, 720, 721, 740, 768, 800, 820, 860, 900, 960, 1000, 1024, 1040, 1041, 1100, 1200, 1280, 1380, 1381, 1400, 1440, 1536, 1640, 1641, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(60);
       const found = await page.evaluate(() => {
@@ -224,7 +225,9 @@ for (const state of ['idle', 'running with Sign in shown']) {
           if (e.hidden || !q.width) return;
           const id = e.id || e.className || e.tagName;
           if (q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5 || q.left < -0.5 || q.right > innerWidth + 0.5) out.push(id + ' is outside the bar (' + Math.round(q.top) + '..' + Math.round(q.bottom) + ' of ' + Math.round(r.height) + ')');
-          if (e.id !== 'hudModes' && e.id !== 'hudBadge' && e.scrollWidth > e.clientWidth + 1) out.push(id + ' is cut short');
+          // Above phone width nothing is cut short, the status badge included (it once shrank to "Id…").
+          if (e.id !== 'hudModes' && (e.id !== 'hudBadge' || innerWidth > 720) && e.scrollWidth > e.clientWidth + 1) out.push(id + ' is cut short');
+          if (e.id === 'hudModes' && e.scrollWidth > e.clientWidth + 1) out.push('the tabs do not all fit: ' + e.scrollWidth + ' in ' + e.clientWidth);
           boxes.push({ id, l: q.left, t: q.top, r: q.right, b: q.bottom });
         });
         for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -396,6 +399,70 @@ test('sustained run: thirty seconds of the workbench 3D view with a sketch runni
   expect(report.fps.min).toBeGreaterThan(process.env.CI ? 5 : 20);
   expect(s.calls).toBeLessThan(60);
   expect(report.heapMB.growth).toBeLessThan(8);                 // level, not climbing, over the run
+  expect(errors).toEqual([]);
+});
+
+test('phone: all five tabs are on screen, the legacy header keeps its own height, and Examples opens the picker', async ({ page }) => {
+  const errors = await install(page);
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/?ui=6&resume=0#workbench');
+    await appReady(page);
+    await expect(page.locator('body')).toHaveClass(/\bm\b/);
+    const m = await page.evaluate(() => {
+      const tabs = [...document.querySelectorAll('#hudModes a')].map((a) => { const r = a.getBoundingClientRect(); return { text: (a as HTMLElement).innerText.trim(), l: r.left, r: r.right, cut: a.scrollWidth > a.clientWidth + 1 }; });
+      const bar = document.getElementById('hudBar')!.getBoundingClientRect(), top = document.getElementById('top')!.getBoundingClientRect();
+      const title = document.querySelector('#boardHomeTitle')?.getBoundingClientRect();
+      return { tabs, bar: bar.bottom, top: [top.top, top.bottom], title: title ? title.top : null, w: innerWidth };
+    });
+    expect(m.tabs.map((t) => t.text)).toEqual(['Boards', 'Workbench', 'Learn', 'Quiz', 'Compare']);
+    for (const t of m.tabs) { expect(t.l, width + ' ' + t.text).toBeGreaterThanOrEqual(0); expect(t.r, width + ' ' + t.text).toBeLessThanOrEqual(m.w + 0.5); expect(t.cut, width + ' ' + t.text + ' is cut short').toBe(false); }
+    // The legacy header starts under the HUD bar and is its own 54 px, so it does not cover the page below it.
+    expect(m.top[0]).toBeCloseTo(m.bar, 0);
+    expect(m.top[1] - m.top[0]).toBeLessThanOrEqual(60);
+    if (m.title !== null) expect(m.title).toBeGreaterThanOrEqual(m.top[1]);
+  }
+  // The full name is still what assistive technology and wider screens get.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('#hudModes a[data-mode="quiz"]')).toHaveText('Quiz & Assemble');
+  expect(await page.locator('#hudModes a[data-mode="quiz"]').evaluate((a) => (a as HTMLElement).innerText.trim())).toBe('Quiz & Assemble');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?ui=6&resume=0#boards');
+  await appReady(page);
+  await page.locator('#hudExamples').click();
+  await expect(page).toHaveURL(/#workbench$/);
+  await expect.poll(() => page.evaluate(() => document.body.dataset.msheet)).toBe('more');
+  await expect(page.locator('#mSelExample')).toBeFocused();
+  await expect(page.locator('#mSelExample')).toBeInViewport();
+  expect(await page.locator('#mSelExample option').count()).toBeGreaterThan(3);
+  await shot(page, 'p5-phone-examples-390x844');
+  expect(errors).toEqual([]);
+});
+
+test('the compile strip does not cover the floating tools while a build is running', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?ui=6&ex=potjs&resume=0#workbench');
+  await appReady(page);
+  await expect(page.locator('#hudPartsBtn')).toBeVisible();
+  const before = (await page.locator('#hudPartsBtn').boundingBox())!;
+  // Show the strip the way the page does during a build: a fixed bar across the top of the canvas.
+  const strip = await page.evaluate(() => {
+    let el = document.getElementById('compileStrip');
+    if (!el) { el = document.createElement('div'); el.id = 'compileStrip'; el.className = 'compile-strip'; document.body.appendChild(el); }
+    el.hidden = false; el.textContent = 'Building your code\u2026 the first build takes longer.';
+    const top = document.getElementById('top')!.getBoundingClientRect().bottom;
+    el.style.setProperty('position', 'fixed'); el.style.setProperty('top', top + 'px'); el.style.setProperty('left', '0'); el.style.setProperty('right', '0');
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom };
+  });
+  for (const sel of ['#hudPartsBtn', '#hudViewSwitch']) {
+    const box = (await page.locator(sel).boundingBox())!;
+    expect(box.y, sel + ' is under the strip').toBeGreaterThanOrEqual(strip.bottom);
+  }
+  await page.evaluate(() => { (document.getElementById('compileStrip') as HTMLElement).hidden = true; });
+  await expect.poll(async () => (await page.locator('#hudPartsBtn').boundingBox())!.y).toBeCloseTo(before.y, 0);
   expect(errors).toEqual([]);
 });
 
