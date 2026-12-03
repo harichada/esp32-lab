@@ -32,7 +32,7 @@ html[data-ui="6"] #hudBoards .hud-asm-pads{display:flex;flex-direction:column;ga
 html[data-ui="6"] #hudBoards .hud-asm-pads .hud-pad{width:100%;justify-content:flex-start;height:auto;min-height:28px;padding:4px 10px;white-space:normal;text-align:left;font-weight:500}
 html[data-ui="6"] #hudBoards .hud-asm-none{color:var(--hud-muted);font-size:12px}
 
-/* ---- assemble and solder: its own canvas and a tray along the bottom ---- */
+/* ---- assemble and solder: its own canvas, the bench ---- */
 html[data-ui="6"] #hudBoards.is-build .hud-stage,
 html[data-ui="6"] #hudBoards.is-build .hud-index,
 html[data-ui="6"] #hudBoards.is-build .hud-dock,
@@ -42,16 +42,40 @@ html[data-ui="6"] #hudBoards #hudAssemble[hidden]{display:none}
 html[data-ui="6"] #hudBoards #hudAsmCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;background:transparent;border:0;border-radius:0;box-shadow:none;outline-offset:-3px}
 html[data-ui="6"] #hudBoards #hudAssemble.is-fallback #hudAsmCanvas{display:none}
 html[data-ui="6"] #hudBoards #hudAssemble.is-fallback .hud-loading{position:static;transform:none;margin:24px;max-width:560px;color:var(--hud-amber)}
-html[data-ui="6"] #hudBoards .hud-tray{left:14px;right:14px;bottom:14px;display:flex;gap:6px;padding:8px;overflow-x:auto}
-html[data-ui="6"] #hudBoards .hud-tray-item{flex:0 0 96px;width:96px;white-space:normal;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:0;height:auto;padding:6px 4px;border-radius:9px;
-  border:1px solid var(--hud-border-strong);background:transparent;color:var(--hud-text);font:500 11px var(--hud-sans);cursor:grab;touch-action:none}
-html[data-ui="6"] #hudBoards .hud-tray-item:hover{background:rgba(127,140,160,.16)}
-html[data-ui="6"] #hudBoards .hud-tray-item[aria-pressed="true"]{border-color:var(--hud-cyan);background:rgba(0,240,255,.1)}
-html[data-ui="6"] #hudBoards .hud-tray-item:disabled{opacity:.5;cursor:default}
-html[data-ui="6"] #hudBoards .hud-tray-thumb{width:48px;height:48px;display:block}
-html[data-ui="6"] #hudBoards .hud-tray-thumb img{width:48px;height:48px;display:block}
-html[data-ui="6"] #hudBoards .hud-tray-name{text-align:center;line-height:1.2;max-height:2.4em;overflow:hidden}
-html[data-ui="6"] #hudBoards .hud-tray-state{font:500 10px var(--hud-mono);color:var(--hud-emerald);min-height:1.2em}
+html[data-ui="6"] #hudBoards #hudAsmCanvas{cursor:default}
+/* the assembly panel: progress, the step card, the kit list */
+html[data-ui="6"] #hudBoards .hud-asm-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:600 13px var(--hud-sans)}
+html[data-ui="6"] #hudBoards #hudAsmTimer{font:600 13px var(--hud-mono);font-variant-numeric:tabular-nums;color:var(--hud-cyan)}
+html[data-ui="6"] #hudBoards .hud-asm-bar{display:block;width:100%;height:6px;margin:8px 0 6px;border:0;border-radius:3px;overflow:hidden;background:rgba(127,140,160,.22);appearance:none;-webkit-appearance:none}
+html[data-ui="6"] #hudBoards .hud-asm-bar::-webkit-progress-bar{background:rgba(127,140,160,.22)}
+html[data-ui="6"] #hudBoards .hud-asm-bar::-webkit-progress-value{background:var(--hud-emerald);border-radius:3px}
+html[data-ui="6"] #hudBoards .hud-asm-bar::-moz-progress-bar{background:var(--hud-emerald);border-radius:3px}
+html[data-ui="6"] #hudBoards .hud-asm-stepno{margin:0 0 4px;font:600 11px var(--hud-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-asm-step{margin:10px 0;padding:10px 12px;border:1px solid var(--hud-border-strong);border-left:3px solid var(--hud-amber);border-radius:9px;background:rgba(127,140,160,.08)}
+html[data-ui="6"] #hudBoards .hud-asm-step .hud-quiz-prompt{margin:0}
+html[data-ui="6"] #hudBoards #hudAsmPicked{margin:0 0 6px;font-size:12px;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-asm-what{margin:10px 0;padding:10px 12px;border-radius:9px;background:rgba(0,240,255,.06);border:1px solid var(--hud-border)}
+html[data-ui="6"] #hudBoards .hud-asm-what[hidden]{display:none}
+html[data-ui="6"] #hudBoards .hud-asm-what p:last-child{margin:0;font-size:12.5px;line-height:1.45}
+html[data-ui="6"] #hudBoards .hud-asm-pads[hidden]{display:none}
+html[data-ui="6"] #hudBoards #hudAsmQcText:empty{display:none}
+html[data-ui="6"] #hudBoards .hud-asm-kit{list-style:none;display:flex;flex-direction:column;gap:3px;margin:4px 0 10px;padding:0}
+html[data-ui="6"] #hudBoards .hud-kit-item{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;height:auto;padding:4px 8px;border:1px solid transparent;border-radius:8px;
+  background:transparent;color:var(--hud-text);font:500 12.5px var(--hud-sans);text-align:left;cursor:pointer}
+html[data-ui="6"] #hudBoards .hud-kit-item:hover:not(:disabled){background:rgba(127,140,160,.16)}
+html[data-ui="6"] #hudBoards .hud-kit-item.is-next{border-color:var(--hud-amber);background:rgba(245,158,11,.1)}
+html[data-ui="6"] #hudBoards .hud-kit-item[aria-pressed="true"]{border-color:var(--hud-cyan);background:rgba(0,240,255,.1)}
+html[data-ui="6"] #hudBoards .hud-kit-item:disabled{cursor:default}
+html[data-ui="6"] #hudBoards .hud-kit-no{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:600 10.5px var(--hud-mono);background:rgba(127,140,160,.22);color:var(--hud-text)}
+html[data-ui="6"] #hudBoards .hud-kit-item[data-state="soldered"] .hud-kit-no{background:var(--hud-emerald);color:#04130d}
+html[data-ui="6"] #hudBoards .hud-kit-name{flex:1 1 auto;min-width:0}
+html[data-ui="6"] #hudBoards .hud-kit-item[data-state="soldered"] .hud-kit-name{color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-kit-state{flex:none;font:600 10px var(--hud-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--hud-muted)}
+html[data-ui="6"] #hudBoards .hud-kit-item[data-state="soldered"] .hud-kit-state{color:var(--hud-emerald)}
+html[data-ui="6"] #hudBoards .hud-kit-item[data-state="placed"] .hud-kit-state{color:var(--hud-amber)}
+html[data-ui="6"] #hudBoards .hud-kit-item[data-state="hand"] .hud-kit-state{color:var(--hud-cyan)}
+html[data-ui="6"] #hudBoards .hud-chip[aria-pressed="true"]#hudAsmChallenge{border-color:var(--hud-amber);color:var(--hud-amber)}
+html[data-ui="6"] #hudBoards .hud-asm-qc:not(:disabled){border-color:var(--hud-emerald);color:var(--hud-emerald)}
 
 @media (max-width:1380px){
   html[data-ui="6"] #hudBoards .hud-quiz{width:308px}
@@ -60,5 +84,4 @@ html[data-ui="6"] #hudBoards .hud-tray-state{font:500 10px var(--hud-mono);color
 @media (max-width:720px){
   html[data-ui="6"] #hudBoards .hud-quiz{position:static;width:auto;max-height:none;margin:10px}
   html[data-ui="6"] #hudBoards #hudAssemble{position:relative;right:auto;height:56vh;min-height:300px}
-  html[data-ui="6"] #hudBoards .hud-tray{position:absolute;margin:0}
 }

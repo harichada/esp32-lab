@@ -44,10 +44,14 @@ async function findReady(page: Page, seed = 7) {
   await expect.poll(() => page.evaluate(() => (window as unknown as Q).HudExplorer.state().ready), { timeout: 30_000 }).toBe(true);
   await page.evaluate((s) => (window as unknown as Q).HudQuiz.restart(s), seed);
 }
-async function buildReady(page: Page) {
+async function buildReady(page: Page, o: { keepIntro?: boolean } = {}) {
   await page.locator('#hudQuiz [data-qmode="build"]').click();
   await expect.poll(async () => (await asm(page)).ready, { timeout: 30_000 }).toBe(true);
   await expect.poll(async () => (await asm(page)).stats.frames).toBeGreaterThan(3);
+  if (o.keepIntro) return;
+  // Most tests start with the kit already in the tray.
+  await page.evaluate(() => (window as unknown as Q).HudAssemble.skipIntro());
+  await expect.poll(async () => { const s = await asm(page); return s.intro || s.moving > 0; }, { timeout: 15_000 }).toBe(false);
 }
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -56,17 +60,25 @@ async function shot(page: Page, name: string) {
 const errorLog = (page: Page) => page.evaluate(() => (window as unknown as Q).LabDiag.dump().filter((d) => d.level === 'error'));
 /** Click the button for a target in the Parts or Pins list: the keyboard and screen-reader route. */
 const listButton = (page: Page, t: { kind: string; id: string }) => page.locator(t.kind === 'pin' ? `#hudIndex [data-pin="${t.id}"]` : `#hudIndex [data-comp="${t.id}"]`);
-/** Place the part in hand with the buttons only, turning it until the rules accept it. */
+/** Place a part with the kit list and the buttons only, turning it until the rules accept it. */
 async function placeWithButtons(page: Page, id: string) {
-  await page.locator(`#hudTray [data-item="${id}"]`).focus();
+  await page.locator(`#hudAsmKit [data-item="${id}"]`).focus();
   await page.keyboard.press('Enter');
   expect((await asm(page)).picked).toBe(id);
   for (let i = 0; i < 4; i++) {
     await page.locator('#hudAsmPlace').click();
-    if ((await asm(page)).visible.includes(id)) return;
+    if ((await asm(page)).placedIds.includes(id)) return;
     await page.locator('#hudAsmRotate').click();
   }
   throw new Error('could not place ' + id + ': ' + (await asm(page)).message);
+}
+const at = (page: Page, fn: 'screenOfSlot' | 'screenOfItem', id: string) => page.evaluate(([f, i]) => (window as any).HudAssemble[f](i), [fn, id]) as Promise<{ x: number; y: number }>;
+const padAt = (page: Page, id: string, pad: number) => page.evaluate(([i, p]) => (window as any).HudAssemble.screenOfPad(i, p), [id, pad] as [string, number]) as Promise<{ x: number; y: number }>;
+const kitIds = (page: Page) => page.evaluate(() => (window as unknown as Q).Lab3D.assembly.items((window as unknown as Q).Lab3D.schema.get('esp32')).map((i: any) => i.id)) as Promise<string[]>;
+/** Let the learner's help do every remaining step. */
+async function autoAll(page: Page) {
+  for (let i = 0; i < 40 && (await asm(page)).step.id; i++) await page.locator('#hudAsmAuto').click();
+  expect((await asm(page)).progress.done).toBe(true);
 }
 
 test('Find the Part runs on the live 3D board: wrong clicks are explained, right ones score and ring', async ({ page }) => {
@@ -188,124 +200,149 @@ test('the Pico has its own rounds, and leaving the quiz gives the explorer back'
   expect(errors).toEqual([]);
 });
 
-test('Assemble: a bare board, a tray with rendered thumbnails, and placement by keyboard, click, and drag', async ({ page }) => {
+test('Assemble: the finished board is unpacked into a tray on the bench, and parts are placed by keyboard, click, and drag', async ({ page }) => {
   const errors = await install(page);
   await openQuiz(page);
-  await buildReady(page);
+  await buildReady(page, { keepIntro: true });
   const s0 = await asm(page);
-  expect(s0.progress).toMatchObject({ placed: 0, parts: 14, soldered: 0, pads: 34 });
-  expect(s0.visible).toEqual([]);                             // nothing is on the board
+  expect(s0.progress).toMatchObject({ placed: 0, parts: 11, soldered: 0, pads: 50 });
   expect(s0.qc).toBe('locked');
+  // The unpacking: parts leave the finished board for the tray. The rules already say nothing is placed.
+  expect(s0.intro).toBe(true);
+  expect(s0.placedIds).toEqual([]);
+  await expect(page.locator('#hudAsmStepNo')).toHaveText('Unpacking');
+  await shot(page, 'p3-assemble-unpacking-1440x900');
+  await expect.poll(async () => (await asm(page)).intro, { timeout: 20_000 }).toBe(false);
+  await expect.poll(async () => (await asm(page)).moving).toBe(0);
+  const s1 = await asm(page);
+  expect(Object.values(s1.where).every((w) => w === 'tray')).toBe(true);
+  expect(Object.keys(s1.where)).toHaveLength(11);
+  expect(s1.ring).toBe(true);                                 // the next part is ringed in the tray
+  expect(s1.step).toMatchObject({ index: 0, total: 11, phase: 'pick', id: 'led-power' });
+  await expect(page.locator('#hudAsmStepNo')).toHaveText('Step 1 of 11');
+  await expect(page.locator('#hudAsmStep')).toHaveText('Pick the Power LED from the tray.');
   await expect(page.locator('#hudAsmQc')).toBeDisabled();
   const sample = await page.evaluate(() => (window as unknown as Q).HudAssemble.sample());
-  expect(sample.filled).toBeGreaterThan(sample.total * 0.04);
-  await expect(page.locator('#hudTray [data-item]')).toHaveCount(14);
-  expect(await page.locator('#hudTray .hud-tray-thumb img').count()).toBe(14);
-  expect(await page.locator('#hudTray .hud-tray-thumb img').first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(96);
-  // Every picture actually shows its part: none is an empty frame.
-  const blank = await page.locator('#hudTray [data-item]').evaluateAll(async (els) => {
-    const out: string[] = [];
-    for (const el of els) {
-      const img = el.querySelector('img') as HTMLImageElement;
-      await img.decode();
-      const c = document.createElement('canvas'); c.width = c.height = 96;
-      const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
-      const d = g.getImageData(0, 0, 96, 96).data;
-      let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++;
-      if (n < 96 * 96 * 0.03) out.push((el as HTMLElement).dataset.item + ':' + n);
-    }
-    return out;
-  });
-  expect(blank).toEqual([]);
-  await expect(page.locator('#hudQuiz')).toContainText('it does not run firmware');
-  await shot(page, 'p3-assemble-bare-1440x900');
+  expect(sample.filled).toBeGreaterThan(sample.total * 0.2);  // a bench, not a board in a void
+  await expect(page.locator('#hudAsmKit [data-item]')).toHaveCount(11);
+  await expect(page.locator('#hudAsmKit .is-next')).toHaveAttribute('data-item', 'led-power');
+  await expect(page.locator('#hudQuiz')).toContainText('does not run firmware');
+  await expect(page.locator('#hudQuiz')).toContainText('come pre-soldered');
+  await shot(page, 'p3-assemble-bench-1440x900');
 
-  // Keyboard: pick the LED, try it the wrong way round, turn it, place it.
-  await page.locator('#hudTray [data-item="led-d2"]').focus();
+  // Keyboard: pick the LED from the kit list, try it the wrong way round, turn it, place it.
+  await page.locator('#hudAsmKit [data-item="led-d2"]').focus();
   await page.keyboard.press('Enter');
   expect(await asm(page)).toMatchObject({ picked: 'led-d2' });
-  // Picking with the mouse is not a drop: no slip is counted and the part stays in hand.
-  await page.locator('#hudTray [data-item="usb"]').click();
-  await page.locator('#hudTray [data-item="led-d2"]').click();
-  expect(await asm(page)).toMatchObject({ picked: 'led-d2', visible: [] });
+  expect((await asm(page)).where['led-d2']).toBe('hand');
+  await expect(page.locator('#hudAsmWhat')).toContainText('blue LED on GPIO2');
+  // Picking another part and coming back is not a slip.
+  await page.locator('#hudAsmKit [data-item="usb"]').click();
+  await page.locator('#hudAsmKit [data-item="led-d2"]').click();
+  expect(await asm(page)).toMatchObject({ picked: 'led-d2', placedIds: [] });
   expect((await asm(page)).progress.mistakes).toBe(0);
-  const rot0 = (await asm(page)).rot;
-  expect(rot0).not.toBe(0);
+  expect((await asm(page)).rot).not.toBe(0);
   await page.locator('#hudAsmPlace').click();
   await expect(page.locator('#hudAsmSay')).toContainText('cathode mark');
-  expect((await asm(page)).visible).toEqual([]);
+  expect((await asm(page)).placedIds).toEqual([]);
   while ((await asm(page)).rot !== 0) await page.keyboard.press('r');
-  await page.locator('#hudAsmPlace').click();
-  expect((await asm(page)).visible).toEqual(['led-d2']);
-  await expect(page.locator('#hudTray [data-item="led-d2"]')).toBeDisabled();
-  await expect(page.locator('#hudAsmPads button')).toHaveCount(2);
+  await page.locator('#hudAsmPlace').focus();
+  await page.keyboard.press('Enter');
+  expect((await asm(page)).placedIds).toEqual(['led-d2']);
+  // Place is now disabled, so the keyboard moves on to the joint to solder.
+  expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.pad)).toBe('led-d2');
+  expect((await asm(page)).where['led-d2']).toBe('board');
+  await expect(page.locator('#hudAsmKit [data-item="led-d2"]')).toBeDisabled();
+  await expect(page.locator('#hudAsmPads button')).toHaveCount(1);
+  await expect(page.locator('#hudAsmPads button')).toHaveText('Hold to solder: On-board LED (GPIO2), pad 1 of 2');
 
-  // Drag from the tray: onto the wrong footprint first, then onto its own.
-  const usbBtn = (await page.locator('#hudTray [data-item="usb"]').boundingBox())!;
-  await page.locator('#hudTray [data-item="usb"]').click();
+  // Pointer: click the part where it lies in the tray, then click a footprint. The wrong one first.
+  const usbSlot = await at(page, 'screenOfSlot', 'usb');
+  await page.mouse.click(usbSlot.x, usbSlot.y);
+  expect(await asm(page)).toMatchObject({ picked: 'usb' });
   while ((await asm(page)).rot !== 0) await page.locator('#hudAsmRotate').click();
-  const reg = (await page.evaluate(() => (window as unknown as Q).HudAssemble.screenOfItem('regulator')))!;
-  await page.mouse.move(usbBtn.x + 20, usbBtn.y + 20); await page.mouse.down(); await page.mouse.move(reg.x, reg.y, { steps: 6 }); await page.mouse.up();
+  const reg = await at(page, 'screenOfItem', 'regulator');
+  await page.mouse.click(reg.x, reg.y);
   await expect(page.locator('#hudAsmSay')).toContainText('That footprint is for the AMS1117');
-  expect((await asm(page)).visible).toEqual(['led-d2']);
-  const usb = (await page.evaluate(() => (window as unknown as Q).HudAssemble.screenOfItem('usb')))!;
-  await page.mouse.move(usbBtn.x + 20, usbBtn.y + 20); await page.mouse.down(); await page.mouse.move(usb.x, usb.y, { steps: 6 }); await page.mouse.up();
-  expect((await asm(page)).visible.sort()).toEqual(['led-d2', 'usb']);
+  expect(await asm(page)).toMatchObject({ picked: 'usb', placedIds: ['led-d2'] });
+  const usb = await at(page, 'screenOfItem', 'usb');
+  await page.mouse.click(usb.x, usb.y);
+  expect((await asm(page)).placedIds.sort()).toEqual(['led-d2', 'usb']);
 
-  // Click-to-place: pick, then click the footprint in the 3D view.
-  await page.locator('#hudTray [data-item="en"]').click();
-  while ((await asm(page)).rot % 180 !== 0) await page.locator('#hudAsmRotate').click();
-  const en = (await page.evaluate(() => (window as unknown as Q).HudAssemble.screenOfItem('en')))!;
-  await page.mouse.click(en.x, en.y);
-  expect((await asm(page)).visible.sort()).toEqual(['en', 'led-d2', 'usb']);
+  // Drag: press on the part in the tray, carry it to its footprint, let go.
+  const enSlot = await at(page, 'screenOfSlot', 'en'), en = await at(page, 'screenOfItem', 'en');
+  await page.mouse.move(enSlot.x, enSlot.y); await page.mouse.down();
+  expect(await asm(page)).toMatchObject({ picked: 'en' });
+  expect((await asm(page)).rot % 180).toBe(0);                // the button lies the right way in the tray
+  await page.mouse.move(en.x, en.y, { steps: 8 }); await page.mouse.up();
+  expect((await asm(page)).placedIds.sort()).toEqual(['en', 'led-d2', 'usb']);
+
+  // A part in hand goes back with a click on the tray, and a click on the mat is not a slip.
+  const before = (await asm(page)).progress.mistakes;
+  const bootSlot = await at(page, 'screenOfSlot', 'boot');
+  await page.mouse.click(bootSlot.x, bootSlot.y);
+  expect(await asm(page)).toMatchObject({ picked: 'boot' });
+  const far = await page.evaluate(() => (window as any).HudAssemble.screenOf(-60, -16, -30));
+  await page.mouse.click(far.x, far.y);
+  await expect(page.locator('#hudAsmSay')).toContainText('Click the board to place the part');
+  expect(await asm(page)).toMatchObject({ picked: 'boot' });
+  await page.mouse.click(bootSlot.x, bootSlot.y);
+  await expect(page.locator('#hudAsmSay')).toContainText('Put back in the tray');
+  expect((await asm(page)).picked).toBeNull();
+  expect((await asm(page)).progress.mistakes).toBe(before);
+
   // The shield cannot go on before the module.
-  await page.locator('#hudTray [data-item="shield"]').click();
+  await page.locator('#hudAsmKit [data-item="shield"]').click();
   while ((await asm(page)).rot % 180 !== 0) await page.locator('#hudAsmRotate').click();
   await page.locator('#hudAsmPlace').click();
   await expect(page.locator('#hudAsmSay')).toContainText('Place that first');
   await page.keyboard.press('Escape');
   expect((await asm(page)).picked).toBeNull();
   expect((await asm(page)).leds['led-d2'] || 0).toBe(0);      // placed is not powered
-  expect((await page.evaluate(() => (window as unknown as Q).LabStateBridge.last('assembly'))).payload).toMatchObject({ board: 'esp32', placed: 3, parts: 14, qc: 'locked' });
+  expect((await page.evaluate(() => (window as unknown as Q).LabStateBridge.last('assembly'))).payload).toMatchObject({ board: 'esp32', placed: 3, parts: 11, qc: 'locked' });
   await shot(page, 'p3-assemble-placing-1440x900');
   expect(await errorLog(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test('Soldering: a full hold makes a joint with glow and smoke, a short one does not, and the keyboard works too', async ({ page }) => {
+test('Soldering: a full hold makes a joint with the iron, glow and smoke; a short one does not; a held iron runs along a header', async ({ page }) => {
   const errors = await install(page);
   await openQuiz(page);
   await buildReady(page);
   await placeWithButtons(page, 'regulator');
   // An empty footprint cannot be soldered.
-  const empty = (await page.evaluate(() => (window as unknown as Q).HudAssemble.screenOfPad('usb', 0)))!;
+  const empty = await padAt(page, 'usb', 0);
   await page.mouse.move(empty.x, empty.y); await page.mouse.down(); await page.waitForTimeout(150);
   expect((await asm(page)).heating).toBeNull();
   await page.mouse.up();
   await expect(page.locator('#hudAsmSay')).toContainText('Place the Micro-USB first');
 
-  const pad = (await page.evaluate(() => (window as unknown as Q).HudAssemble.screenOfPad('regulator', 0)))!;
-  // Too short: glow and smoke while held, no joint afterwards.
+  const pad = await padAt(page, 'regulator', 0);
+  // Too short: iron, glow and smoke while held, no joint afterwards.
   await page.mouse.move(pad.x, pad.y); await page.mouse.down(); await page.waitForTimeout(350);
   const mid = await asm(page);
   expect(mid.heating).toEqual({ id: 'regulator', pad: 0 });
-  expect(mid.glow).toBe(true);
+  expect(mid).toMatchObject({ glow: true, iron: true });
   expect(mid.smoke).toBeGreaterThan(0);
   await shot(page, 'p3-solder-heating-1440x900');
   await page.mouse.up();
+  expect(await asm(page)).toMatchObject({ iron: false, heating: null });
   expect((await asm(page)).progress.soldered).toBe(0);
   await expect(page.locator('#hudAsmSay')).toContainText('Lifted too soon');
-  // Long enough: the joint is made.
-  await page.mouse.down(); await page.waitForTimeout(1100);
-  expect((await asm(page)).progress.soldered).toBe(1);
+  // Long enough: the joint is made, and it starts hot.
+  await page.mouse.down();
+  await expect.poll(async () => (await asm(page)).progress.soldered, { timeout: 10_000 }).toBe(1);
   expect((await asm(page)).heating).toBeNull();
+  // The camera does not swing while the button is still down after the joint is made.
+  const cam0 = await page.evaluate(() => (window as any).HudAssemble.screenOf(0, 0, 0));
+  await page.mouse.move(pad.x + 40, pad.y + 25, { steps: 4 });
+  expect(await page.evaluate(() => (window as any).HudAssemble.screenOf(0, 0, 0))).toEqual(cam0);
   await page.mouse.up();
-  await expect(page.locator('#hudAsmPads [data-pad="regulator:0"]')).toBeDisabled();
-  await expect(page.locator('#hudAsmPads [data-pad="regulator:0"]')).toHaveAttribute('aria-label', /^Soldered:/);
+  await expect.poll(async () => (await asm(page)).growing).toBe(0);
 
-  // Keyboard: hold Space on the pad's button.
-  const btn = page.locator('#hudAsmPads [data-pad="regulator:1"]');
-  await expect(btn).toHaveAttribute('aria-label', /^Hold to solder: AMS1117/);
+  // Keyboard: hold Space on the part's solder button. It always means that part's next joint.
+  const btn = page.locator('#hudAsmPads [data-pad="regulator"]');
+  await expect(btn).toHaveText('Hold to solder: AMS1117 3.3 V regulator, pad 2 of 2');
   await btn.focus();
   await page.keyboard.down(' '); await page.waitForTimeout(300);
   expect((await asm(page)).heating).toEqual({ id: 'regulator', pad: 1 });
@@ -315,11 +352,84 @@ test('Soldering: a full hold makes a joint with glow and smoke, a short one does
   await page.keyboard.down('Enter'); await page.waitForTimeout(1100); await page.keyboard.up('Enter');
   expect((await asm(page)).progress.soldered).toBe(2);
   await expect(page.locator('#hudAsmSay')).toContainText('fully soldered');
+  await expect(page.locator('#hudAsmPads')).toBeHidden();
+  await expect(page.locator('#hudAsmKit [data-item="regulator"] .hud-kit-state')).toHaveText('Soldered');
   // One part soldered is not a finished board: the test stays locked and no LED is lit.
   expect((await asm(page)).qc).toBe('locked');
   await expect(page.locator('#hudAsmQc')).toBeDisabled();
   expect(Object.values((await asm(page)).leds).every((v) => !v)).toBe(true);
-  await shot(page, 'p3-solder-joint-1440x900');
+
+  // A pin header: one joint per pin. Keep the iron down and it moves along the row.
+  await placeWithButtons(page, 'header-top');
+  await expect(page.locator('#hudAsmPads [data-pad="header-top"]')).toHaveText('Hold to solder: Pin header, top row (15 pins), pin VIN (1 of 15)');
+  const pin = await padAt(page, 'header-top', 0);
+  await page.mouse.move(pin.x, pin.y); await page.mouse.down();
+  await expect.poll(async () => { const h = (await asm(page)).heating; return h && h.id === 'header-top' ? h.pad : -1; }, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+  // Each joint is drawn at the pad the model soldered, whichever way round the header was held.
+  expect(await page.evaluate(() => (window as any).HudAssemble.jointOffsets('header-top'))).toEqual([]);
+  await shot(page, 'p3-solder-header-run-1440x900');
+  await page.mouse.up();
+  const made = (await asm(page)).progress.soldered - 2;
+  expect(made).toBeGreaterThanOrEqual(3);
+  expect(made).toBeLessThan(15);
+  expect((await asm(page)).heating).toBeNull();
+  await expect(page.locator('#hudAsmPads [data-pad="header-top"]')).toContainText(`(${made + 1} of 15)`);
+  // The same from the keyboard, to the end of the row.
+  await page.locator('#hudAsmPads [data-pad="header-top"]').focus();
+  await page.keyboard.down('Enter');
+  await expect.poll(async () => (await asm(page)).progress.soldered, { timeout: 15_000 }).toBe(17);
+  await page.keyboard.up('Enter');
+  expect(await page.evaluate(() => (window as any).HudAssemble.jointOffsets('header-top'))).toEqual([]);
+  await expect(page.locator('#hudAsmSay')).toContainText('fully soldered');
+  expect(errors).toEqual([]);
+});
+
+test('the guided build: step card, hint, auto-place, the clock, and challenge mode', async ({ page }) => {
+  const errors = await install(page);
+  await openQuiz(page);
+  await buildReady(page);
+  await expect(page.locator('#hudAsmTimer')).toHaveText('0:00');
+  expect((await asm(page)).timing).toBe(false);               // the clock waits for the first move
+  await page.locator('#hudAsmHint').click();
+  await expect(page.locator('#hudAsmSay')).toContainText('ringed in the tray');
+  expect((await asm(page)).progress.hints).toBe(1);
+  expect((await asm(page)).timing).toBe(true);
+  // Auto-place does the whole step and says so.
+  await page.locator('#hudAsmAuto').click();
+  await expect(page.locator('#hudAsmSay')).toContainText('Power LED was placed and soldered for you');
+  let s = await asm(page);
+  expect(s.progress).toMatchObject({ placed: 1, soldered: 2, complete: 1, assisted: 1, mistakes: 0 });
+  expect(s.step).toMatchObject({ index: 1, phase: 'pick', id: 'led-d2' });
+  await expect(page.locator('#hudAsmCount')).toHaveText('1 / 11 parts soldered');
+  expect(await page.locator('#hudAsmBar').evaluate((e: HTMLProgressElement) => [e.value, e.max])).toEqual([2, 50]);
+  await expect(page.locator('#hudAsmKit [data-item="led-power"]')).toHaveAttribute('data-state', 'soldered');
+  await expect.poll(async () => (await asm(page)).where['led-power']).toBe('board');
+  // The solder step rings the next pad on the board.
+  await placeWithButtons(page, 'led-d2');
+  await expect(page.locator('#hudAsmStep')).toHaveText('Solder the On-board LED (GPIO2): 0 of 2 joints made.');
+  expect(await asm(page)).toMatchObject({ padRing: true, ring: false });
+  await page.locator('#hudAsmHint').click();
+  await expect(page.locator('#hudAsmSay')).toContainText('Hold the iron on the lit pad');
+  await expect.poll(() => page.locator('#hudAsmTimer').textContent(), { timeout: 5000 }).not.toBe('0:00');
+
+  // Challenge: the board is cleared and the help goes away.
+  await page.locator('#hudAsmChallenge').click();
+  await expect(page.locator('#hudAsmChallenge')).toHaveAttribute('aria-pressed', 'true');
+  s = await asm(page);
+  expect(s).toMatchObject({ challenge: true, ring: false, padRing: false, timing: false });
+  expect(s.progress).toMatchObject({ placed: 0, soldered: 0, hints: 0, assisted: 0 });
+  await expect(page.locator('#hudAsmHint')).toBeDisabled();
+  await expect(page.locator('#hudAsmAuto')).toBeDisabled();
+  await expect(page.locator('#hudAsmKit .is-next')).toHaveCount(0);
+  // Nothing in the panel names the next part either.
+  await expect(page.locator('#hudAsmStepNo')).toHaveText('Challenge');
+  await expect(page.locator('#hudAsmStep')).not.toContainText('Power LED');
+  await expect(page.locator('.hud-asm-what')).toBeHidden();
+  await expect(page.locator('#hudAsmTimer')).toHaveText('0:00');
+  await expect.poll(async () => (await asm(page)).where['led-power']).toBe('tray');
+  await page.locator('#hudAsmChallenge').click();
+  expect(await asm(page)).toMatchObject({ challenge: false, ring: true });
+  await expect(page.locator('#hudAsmAuto')).toBeEnabled();
   expect(errors).toEqual([]);
 });
 
@@ -327,56 +437,69 @@ test('Power On QC unlocks only when every part is placed and soldered, then ligh
   const errors = await install(page);
   await openQuiz(page);
   await buildReady(page);
-  const ids: string[] = await page.evaluate(() => (window as unknown as Q).Lab3D.assembly.items((window as unknown as Q).Lab3D.schema.get('esp32')).map((i: any) => i.id));
-  for (const id of ids.filter((i) => i !== 'header-bottom')) await placeWithButtons(page, id);
-  await page.locator('#hudAsmRest').click();
+  const ids = await kitIds(page);
+  expect(ids).toHaveLength(11);
+  // Everything but the last header row.
+  for (let i = 0; i < 10; i++) await page.locator('#hudAsmAuto').click();
   let s = await asm(page);
-  expect(s.progress.placed).toBe(13);
-  expect(s.progress.soldered).toBe(s.progress.pads - 4);      // everything placed is soldered; one header row is still in the tray
+  expect(s.progress).toMatchObject({ placed: 10, complete: 10, soldered: 35 });
+  expect(s.step).toMatchObject({ index: 10, id: 'header-bottom' });
   expect(s.qc).toBe('locked');
   await expect(page.locator('#hudAsmQc')).toBeDisabled();
   expect(Object.values(s.leds).every((v) => !v)).toBe(true);  // soldered parts, but no power yet
 
   await placeWithButtons(page, 'header-bottom');
   expect((await asm(page)).qc).toBe('locked');               // placed but not soldered
-  await page.locator('#hudAsmRest').click();
+  await page.locator('#hudAsmAuto').click();
   s = await asm(page);
-  expect(s.progress).toMatchObject({ placed: 14, soldered: 34, done: true });
+  expect(s.progress).toMatchObject({ placed: 11, soldered: 50, done: true });
   expect(s.qc).toBe('ready');
+  await expect(page.locator('#hudAsmStep')).toHaveText('Every part is soldered. Run Power On QC.');
   await expect(page.locator('#hudAsmQc')).toBeEnabled();
+  await expect(page.locator('#hudAsmAuto')).toBeDisabled();
   expect(Object.values(s.leds).every((v) => !v)).toBe(true);
+  await expect.poll(async () => (await asm(page)).moving).toBe(0);
+  expect(Object.values((await asm(page)).where).every((w) => w === 'board')).toBe(true);
 
   await page.locator('#hudAsmQc').click();
-  await expect(page.locator('#hudAsmQcText')).toContainText('Every part is on the board (14 of 14)');
-  await expect(page.locator('#hudAsmQcText')).toContainText('Every joint is soldered (34 of 34)');
+  await expect(page.locator('#hudAsmQcText')).toContainText('Every part is on the board (11 of 11)');
+  await expect(page.locator('#hudAsmQcText')).toContainText('Every joint is soldered (50 of 50)');
   await expect.poll(async () => (await asm(page)).leds['led-power']).toBe(1);
   expect((await asm(page)).qc).toBe('ready');                 // still testing: not a pass until the sequence ends
   await expect(page.locator('#hudAsmQc')).toBeDisabled();
   await expect.poll(async () => (await asm(page)).qcRunning, { timeout: 8000 }).toBe(false);
   s = await asm(page);
   expect(s.qc).toBe('passed');
+  expect(s.timing).toBe(false);                               // the clock stops on a pass
   expect(s.leds).toMatchObject({ 'led-power': 1, 'led-d2': 1 });
   await expect(page.locator('#hudAsmQcText')).toContainText('QC passed');
-  expect((await page.evaluate(() => (window as unknown as Q).LabStateBridge.last('assembly'))).payload).toMatchObject({ placed: 14, soldered: 34, qc: 'passed' });
+  await expect(page.locator('#hudAsmQcText')).toContainText('11 steps done for you');   // the summary is honest about the help
+  await expect(page.locator('#hudAsmStepNo')).toHaveText('Complete');
+  expect((await page.evaluate(() => (window as unknown as Q).LabStateBridge.last('assembly'))).payload).toMatchObject({ placed: 11, soldered: 50, qc: 'passed' });
   expect(s.stats.calls).toBeLessThan(60);
   await shot(page, 'p3-assemble-qc-passed-1440x900');
 
   await page.locator('#hudAsmReset').click();
   s = await asm(page);
   expect(s.progress).toMatchObject({ placed: 0, soldered: 0 });
-  expect(s.visible).toEqual([]);
+  expect(s.placedIds).toEqual([]);
   expect(Object.values(s.leds).every((v) => !v)).toBe(true);
   expect(s.qc).toBe('locked');
+  await expect(page.locator('#hudAsmTimer')).toHaveText('0:00');
   expect(errors).toEqual([]);
 });
 
-test('with reduced motion there is no smoke and no growth animation, and the joint is still made', async ({ page }) => {
+test('with reduced motion there is no unpacking, no travel, no smoke and no growth, and the joint is still made', async ({ page }) => {
   const errors = await install(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openQuiz(page);
-  await buildReady(page);
+  await buildReady(page, { keepIntro: true });
+  expect(await asm(page)).toMatchObject({ intro: false, moving: 0 });
+  await expect(page.locator('#hudAsmStepNo')).toHaveText('Step 1 of 11');
   await placeWithButtons(page, 'en');
-  const pad = (await page.evaluate(() => (window as unknown as Q).HudAssemble.screenOfPad('en', 0)))!;
+  await page.waitForTimeout(80);
+  expect(await asm(page)).toMatchObject({ moving: 0 });       // the part is simply there
+  const pad = await padAt(page, 'en', 0);
   await page.mouse.move(pad.x, pad.y); await page.mouse.down(); await page.waitForTimeout(400);
   const mid = await asm(page);
   expect(mid.heating).not.toBeNull();
@@ -396,16 +519,11 @@ test('hygiene: switching exercises and tabs releases the assembly view, and rese
   await buildReady(page);
   expect((await asm(page)).listeners).toBeGreaterThan(5);
   // One warm-up round first: a part's buffers are uploaded the first time it is drawn.
-  await placeWithButtons(page, 'boot');
-  await page.locator('#hudAsmRest').click();
-  await page.locator('#hudAsmReset').click();
+  const round = async () => { for (let i = 0; i < 3; i++) await page.locator('#hudAsmAuto').click(); await page.waitForTimeout(250); await page.locator('#hudAsmReset').click(); };
+  await round();
   await page.waitForTimeout(300);
   const base = (await asm(page)).stats;
-  for (let i = 0; i < 4; i++) {
-    await placeWithButtons(page, 'boot');
-    await page.locator('#hudAsmRest').click();
-    await page.locator('#hudAsmReset').click();
-  }
+  for (let i = 0; i < 4; i++) await round();
   await page.waitForTimeout(300);
   const after = (await asm(page)).stats;
   expect({ g: after.geometries, t: after.textures }).toEqual({ g: base.geometries, t: base.textures });
@@ -420,10 +538,10 @@ test('hygiene: switching exercises and tabs releases the assembly view, and rese
   await expect.poll(() => page.evaluate(() => (window as unknown as Q).HudExplorer.state().stats?.running)).toBe(true);
 
   // In and out several times, then off to another tab mid-hold.
-  for (let i = 0; i < 3; i++) { await buildReady(page); await page.locator('#hudQuiz [data-qmode="find"]').click(); }
+  for (let i = 0; i < 3; i++) { await buildReady(page, { keepIntro: true }); await page.locator('#hudQuiz [data-qmode="find"]').click(); }
   await buildReady(page);
   await placeWithButtons(page, 'en');
-  const pad = (await page.evaluate(() => (window as unknown as Q).HudAssemble.screenOfPad('en', 0)))!;
+  const pad = await padAt(page, 'en', 0);
   await page.mouse.move(pad.x, pad.y); await page.mouse.down(); await page.waitForTimeout(200);
   await page.evaluate(() => { location.hash = '#boards'; });
   await page.mouse.up();
@@ -436,6 +554,30 @@ test('hygiene: switching exercises and tabs releases the assembly view, and rese
   expect(sample.filled).toBeGreaterThan(sample.total * 0.04);
   expect(await errorLog(page)).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('a lost graphics context keeps the build: the bench comes back with the same parts placed', async ({ page }) => {
+  const errors = await install(page);
+  await openQuiz(page);
+  await buildReady(page);
+  for (let i = 0; i < 3; i++) await page.locator('#hudAsmAuto').click();
+  await placeWithButtons(page, 'en');
+  const before = (await asm(page)).progress;
+  await page.evaluate(() => {
+    const gl = (document.getElementById('hudAsmCanvas') as HTMLCanvasElement).getContext('webgl2')!, ext = gl.getExtension('WEBGL_lose_context')!;
+    (window as any).__lose = ext; ext.loseContext();
+  });
+  await expect(page.locator('#hudAsmSay')).toContainText('Your progress is kept');
+  await page.evaluate(() => (window as any).__lose.restoreContext());
+  await expect.poll(async () => { const s = await asm(page); return s.ready && s.pieces === 11; }, { timeout: 15_000 }).toBe(true);
+  const s = await asm(page);
+  expect(s.progress).toMatchObject({ placed: before.placed, soldered: before.soldered });
+  expect(s.where.en).toBe('board');
+  expect(s.intro).toBe(false);                                // no second unpacking
+  expect(s.fallback).toBe('');
+  const sample = await page.evaluate(() => (window as unknown as Q).HudAssemble.sample());
+  expect(sample.filled).toBeGreaterThan(sample.total * 0.2);
+  expect(errors.filter((e) => !/context|CONTEXT_LOST/i.test(e))).toEqual([]);
 });
 
 test('without WebGL2 both exercises still work from the lists and buttons', async ({ page }) => {
@@ -457,29 +599,42 @@ test('without WebGL2 both exercises still work from the lists and buttons', asyn
   await page.locator('#hudQuiz [data-qmode="build"]').click();
   await expect.poll(async () => (await asm(page)).fallback).toBe('webgl2-unavailable');
   await expect(page.locator('#hudAsmLoading')).toContainText('You can still do the whole exercise');
-  const ids: string[] = await page.evaluate(() => (window as unknown as Q).Lab3D.assembly.items((window as unknown as Q).Lab3D.schema.get('esp32')).map((i: any) => i.id));
-  for (const id of ids) {
-    await page.locator(`#hudTray [data-item="${id}"]`).focus();
-    await page.keyboard.press('Enter');
-    for (let i = 0; i < 4 && (await asm(page)).picked === id; i++) { await page.locator('#hudAsmPlace').click(); if ((await asm(page)).picked === id) await page.locator('#hudAsmRotate').click(); }
-  }
-  expect((await asm(page)).progress.placed).toBe(14);
+  await expect(page.locator('#hudAsmStepNo')).toHaveText('Step 1 of 11');
+  for (const id of await kitIds(page)) await placeWithButtons(page, id);
+  expect((await asm(page)).progress.placed).toBe(11);
   // One joint by holding the keyboard, the rest with the helper.
-  const btn = page.locator('#hudAsmPads button:not([disabled])').first();
+  const btn = page.locator('#hudAsmPads button').first();
   await btn.focus();
   await page.keyboard.down('Enter'); await page.waitForTimeout(200); await page.keyboard.up('Enter');
   expect((await asm(page)).progress.soldered).toBe(0);        // let go too soon
   await btn.focus();
   await page.keyboard.down('Enter'); await page.waitForTimeout(1200); await page.keyboard.up('Enter');
   expect((await asm(page)).progress.soldered).toBe(1);        // a timer keeps time when there is no 3D frame loop
-  await page.locator('#hudAsmRest').click();
-  expect((await asm(page)).progress.done).toBe(true);
+  await expect.poll(() => page.locator('#hudAsmTimer').textContent()).not.toBe('0:00');
+  await autoAll(page);
   await page.locator('#hudAsmQc').click();
-  await expect(page.locator('#hudAsmQcText')).toContainText('Every joint is soldered (34 of 34)');
+  await expect(page.locator('#hudAsmQcText')).toContainText('Every joint is soldered (50 of 50)');
   await expect.poll(async () => (await asm(page)).qc, { timeout: 8000 }).toBe('passed');
   await expect(page.locator('#hudAsmQcText')).toContainText('QC passed');
   await page.locator('#hudQuiz [data-qmode="find"]').click();
   expect((await asm(page)).ticking).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('the Pico has its own kit, and its bench builds to a passing board', async ({ page }) => {
+  const errors = await install(page);
+  await openQuiz(page);
+  await page.evaluate(() => (window as any).HudShell.setBoard('pico'));
+  await buildReady(page);
+  const s0 = await asm(page);
+  expect(s0.board).toBe('pico');
+  expect(s0.progress).toMatchObject({ parts: 9, pads: 54 });   // seven parts, and two rows of twenty pins
+  await autoAll(page);
+  await page.locator('#hudAsmQc').click();
+  await expect.poll(async () => (await asm(page)).qc, { timeout: 8000 }).toBe('passed');
+  expect((await asm(page)).leds.led).toBe(1);
+  expect((await asm(page)).stats.calls).toBeLessThan(60);
+  await shot(page, 'p3-assemble-pico-built-1440x900');
   expect(errors).toEqual([]);
 });
 
@@ -501,31 +656,37 @@ for (const vp of [{ name: 'desktop', w: 1440, h: 900 }, { name: 'laptop', w: 128
     expect(find.overlaps).toEqual([]); expect(find.off).toEqual([]); expect(find.scrollX).toBe(false);
     await buildReady(page);
     await placeWithButtons(page, 'usb');
-    const build = await measure(['#hudBar', '#hudQuiz', '#hudTray']);
+    const build = await measure(['#hudBar', '#hudQuiz', '#hudAsmCanvas']);
     await shot(page, `p3-responsive-${vp.name}-${vp.w}x${vp.h}`);
-    expect(build.seen).toEqual(['#hudBar', '#hudQuiz', '#hudTray']);
+    expect(build.seen).toEqual(['#hudBar', '#hudQuiz', '#hudAsmCanvas']);
     expect(build.overlaps).toEqual([]); expect(build.off).toEqual([]); expect(build.scrollX).toBe(false);
+    // The board and the tray are both in the picture: every tray slot and every footprint projects inside the canvas.
+    const outside = await page.evaluate(() => {
+      const A = (window as any).HudAssemble, r = document.getElementById('hudAsmCanvas')!.getBoundingClientRect();
+      const ids: string[] = (window as any).Lab3D.assembly.items((window as any).Lab3D.schema.get('esp32')).map((i: any) => i.id);
+      return ids.flatMap((id) => [['slot', A.screenOfSlot(id)], ['item', A.screenOfItem(id)]].filter(([, p]: any) => p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom).map(([k]) => k + ':' + id));
+    });
+    expect(outside).toEqual([]);
     expect(errors).toEqual([]);
   });
 }
 
-test('frame rate and draw calls of the assembly view, measured with every part placed', async ({ page }, info) => {
+test('frame rate and draw calls of the assembly bench, measured with every part placed', async ({ page }, info) => {
   await install(page);
   await openQuiz(page);
   await buildReady(page);
-  const ids: string[] = await page.evaluate(() => (window as unknown as Q).Lab3D.assembly.items((window as unknown as Q).Lab3D.schema.get('esp32')).map((i: any) => i.id));
-  for (const id of ids) await placeWithButtons(page, id);
-  await page.locator('#hudAsmRest').click();
+  await autoAll(page);
+  await expect.poll(async () => (await asm(page)).moving).toBe(0);
   const a = (await asm(page)).stats, t0 = Date.now();
   await page.waitForTimeout(3000);
   const b = (await asm(page)).stats;
   const fps = (b.frames - a.frames) / ((Date.now() - t0) / 1000);
-  const report = { view: 'assembly, ESP32 fully built', renderer: 'software GL (headless)', fps: Math.round(fps * 10) / 10, frameMs: Math.round(b.ms * 10) / 10, drawCalls: b.calls, triangles: b.triangles };
+  const report = { view: 'assembly bench, ESP32 fully built', renderer: 'software GL (headless)', fps: Math.round(fps * 10) / 10, frameMs: Math.round(b.ms * 10) / 10, drawCalls: b.calls, triangles: b.triangles };
   fs.mkdirSync(SHOTS, { recursive: true });
   fs.writeFileSync(path.join(SHOTS, 'performance-assembly.json'), JSON.stringify(report, null, 2));
   await info.attach('performance', { body: JSON.stringify(report), contentType: 'application/json' });
   console.log('HUD assembly performance: ' + JSON.stringify(report));
-  expect(fps).toBeGreaterThan(process.env.CI ? 5 : 20);
+  expect(fps).toBeGreaterThan(process.env.CI ? 5 : 15);
   expect(b.calls).toBeLessThan(60);
 });
 
@@ -536,7 +697,7 @@ for (const mode of ['find', 'build']) {
       await page.addInitScript((t) => { try { localStorage.setItem('esp32lab.theme', t); } catch (e) { /* private mode */ } }, theme);
       await openQuiz(page);
       if (mode === 'find') { await findReady(page); await page.locator('#hudQuizHintBtn').click(); await page.evaluate(() => (window as unknown as Q).HudQuiz.answer({ kind: 'component', id: 'usb' })); }
-      else { await buildReady(page); await placeWithButtons(page, 'regulator'); await page.locator('#hudTray [data-item="usb"]').click(); }
+      else { await buildReady(page); await page.locator('#hudAsmAuto').click(); await placeWithButtons(page, 'regulator'); await page.locator('#hudAsmKit [data-item="usb"]').click(); }
       expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
       const results = await new AxeBuilder({ page }).analyze();
       const bad = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')

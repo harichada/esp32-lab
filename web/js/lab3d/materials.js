@@ -34,6 +34,12 @@
     cds: { color: 0xc2552d, metalness: 0, roughness: 0.8 },           // cadmium-sulphide cell face
     brass: { color: 0xc9a13a, metalness: 1, roughness: 0.35 },
     aluminium: { color: 0xc4c8cc, metalness: 1, roughness: 0.4 },
+    // assembly bench
+    // Colours here are linear values, as everywhere in this table: they come out lighter on screen.
+    holder: { color: 0x161c26, metalness: 0.5, roughness: 0.42 },     // anodised board holder
+    tray: { color: 0x18212e, metalness: 0, roughness: 0.82 },         // parts tray, a mid slate so dark chips and bright metal both read
+    rubber: { color: 0x16181c, metalness: 0, roughness: 0.92 },       // iron handle
+    benchMat: { color: 0x0d1219, metalness: 0, roughness: 0.95 },     // the body of the work mat
   };
 
   /** @param {{ THREE: any }} engine @param {number} envIntensity */

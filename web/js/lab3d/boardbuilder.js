@@ -153,7 +153,7 @@
       return hidden;
     }
     /** @type {Record<string, { x: number, y: number, z: number, sx: number, sy: number, sz: number }[]>} */
-    const batches = { cap: [], res: [], pad: [], tactBase: [], tactCap: [] };
+    const batches = { cap: [], res: [], pad: [], lead: [], tactBase: [], tactCap: [] };
     for (const c of s.components) {
       if (opts.only && opts.only.indexOf(c.id) < 0) continue;
       const base = top + (c.y || 0);
@@ -162,23 +162,41 @@
       if (c.kind === 'module') {
         hit = box(c.w, c.h, c.d, mats.get('modulePcb'), c.x, base + c.h / 2, c.z);
         face(c.w, c.d, mats.sheet('mark:' + c.id, tx.markTexture(engine, '', { w: c.w, d: c.d, antenna: 6.2 })), c.x, base + c.h + 0.01, c.z);
+        // Castellated solder pads down both long edges and across the end away from the antenna.
+        const run = c.w - 6.2 - 1.6, n = Math.max(2, Math.floor(run / 1.27));
+        for (let i = 0; i < n; i++) for (const side of [-1, 1]) batches.pad.push({ x: c.x - c.w / 2 + 1 + i * (run / (n - 1)), y: base + c.h / 2, z: c.z + side * (c.d / 2 - 0.3), sx: 0.7, sy: c.h + 0.04, sz: 0.7 });
+        for (let i = 0; i < 10; i++) batches.pad.push({ x: c.x - c.w / 2 + 0.3, y: base + c.h / 2, z: c.z - 5.7 + i * 1.27, sx: 0.7, sy: c.h + 0.04, sz: 0.7 });
       } else if (c.kind === 'shield') {
         hit = box(c.w, c.h, c.d, mats.get('shield'), c.x, base + c.h / 2, c.z);
         face(c.w * 0.94, c.d * 0.94, mats.sheet('mark:' + c.id, tx.markTexture(engine, c.mark || '', { w: c.w, d: c.d, metal: true }), { metalness: 0.7, roughness: 0.5 }), c.x, base + c.h + 0.01, c.z);
       } else if (c.kind === 'qfn' || c.kind === 'soic' || c.kind === 'sot223') {
         hit = box(c.w, c.h, c.d, mats.get('ic'), c.x, base + c.h / 2, c.z);
         face(c.w * 0.96, c.d * 0.96, mats.sheet('mark:' + c.id, tx.markTexture(engine, c.mark || '', { w: c.w, d: c.d })), c.x, base + c.h + 0.01, c.z);
-        if (c.kind === 'sot223') box(3, 0.3, 1.6, mats.get('tin'), c.x, base + 0.15, c.z - c.d / 2 - 0.8);   // heat tab
+        if (c.kind === 'sot223') {
+          batches.lead.push({ x: c.x, y: base + 0.15, z: c.z - c.d / 2 - 0.8, sx: 3, sy: 0.3, sz: 1.6 });   // heat tab
+          for (const dx of [-2.3, 0, 2.3]) batches.lead.push({ x: c.x + dx, y: base + 0.15, z: c.z + c.d / 2 + 0.8, sx: 0.7, sy: 0.3, sz: 1.6 });
+        } else if (c.kind === 'soic') {
+          // Gull-wing leads down both long sides.
+          const n = 4, alongX = c.w >= c.d, len = (alongX ? c.w : c.d) - 0.8;
+          for (let i = 0; i < n; i++) for (const side of [-1, 1]) {
+            const along = -len / 2 + i * (len / (n - 1)), out = side * ((alongX ? c.d : c.w) / 2 + 0.35);
+            batches.lead.push({ x: c.x + (alongX ? along : out), y: base + 0.12, z: c.z + (alongX ? out : along), sx: alongX ? 0.38 : 0.7, sy: 0.24, sz: alongX ? 0.7 : 0.38 });
+          }
+        }
       } else if (c.kind === 'usb') {
         hit = box(c.w, c.h, c.d, mats.get('steel'), c.x, base + c.h / 2, c.z);
         box(0.3, c.h * 0.55, c.d * 0.8, mats.get('plastic'), c.x - c.w / 2 - 0.02, base + c.h / 2, c.z);     // connector mouth
+        for (const side of [-1, 1]) batches.lead.push({ x: c.x + 0.4, y: base + 0.2, z: c.z + side * (c.d / 2 + 0.5), sx: 1.8, sy: 0.4, sz: 1 });   // shell tabs soldered to the board
       } else if (c.kind === 'tact') {
         batches.tactBase.push({ x: c.x, y: base + c.h * 0.3, z: c.z, sx: c.w, sy: c.h * 0.6, sz: c.d });
         batches.tactCap.push({ x: c.x, y: base + c.h * 0.8, z: c.z, sx: Math.min(c.w, c.d) * 0.3, sy: c.h * 0.4, sz: Math.min(c.w, c.d) * 0.3 });
         hit = box(c.w, c.h, c.d, pickMat(), c.x, base + c.h / 2, c.z);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) batches.lead.push({ x: c.x + sx * (c.w / 2 + 0.3), y: base + 0.15, z: c.z + sz * (c.d / 2 - 0.6), sx: 0.7, sy: 0.3, sz: 0.6 });
       } else if (c.kind === 'led') {
         const mat = mats.led(s.id + ':' + c.id, c.color || '#ffffff');
-        hit = box(c.w, c.h, c.d, mat, c.x, base + c.h / 2, c.z);
+        // A chip LED: the lens between two tinned end caps.
+        hit = box(c.w * 0.62, c.h, c.d, mat, c.x, base + c.h / 2, c.z);
+        for (const side of [-1, 1]) batches.lead.push({ x: c.x + side * c.w * 0.4, y: base + c.h * 0.45, z: c.z, sx: c.w * 0.2, sy: c.h * 0.9, sz: c.d });
         leds.set(c.id, mat);
       } else if (c.kind === 'crystal') {
         hit = box(c.w, c.h, c.d, mats.get('steel'), c.x, base + c.h / 2, c.z);
@@ -206,6 +224,7 @@
     if (batches.cap.length) instances(unit, mats.get('ceramic'), batches.cap);
     if (batches.res.length) instances(unit.clone(), mats.get('resistor'), batches.res);
     if (batches.pad.length) instances(unit.clone(), mats.get('gold'), batches.pad);
+    if (batches.lead.length) instances(unit.clone(), mats.get('tin'), batches.lead);
     if (batches.tactBase.length) {
       instances(unit.clone(), mats.get('steel'), batches.tactBase);
       instances(new T.CylinderGeometry(1, 1, 1, 16), mats.get('plastic'), batches.tactCap);

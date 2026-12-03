@@ -273,15 +273,15 @@ test('a lost graphics context in the workbench 3D view and in the assembly view 
   await page.locator('#hudQuiz [data-qmode="build"]').click();
   const asm = () => page.evaluate(() => (window as unknown as W).HudAssemble.state());
   await expect.poll(async () => (await asm()).ready, { timeout: 30_000 }).toBe(true);
-  await page.locator('#hudTray [data-item="usb"]').click();
-  for (let i = 0; i < 4 && !(await asm()).visible.includes('usb'); i++) { await page.locator('#hudAsmPlace').click(); if (!(await asm()).visible.includes('usb')) await page.locator('#hudAsmRotate').click(); }
-  await page.locator('#hudAsmRest').click();
+  await page.locator('#hudAsmKit [data-item="usb"]').click();
+  for (let i = 0; i < 4 && !(await asm()).placedIds.includes('usb'); i++) { await page.locator('#hudAsmPlace').click(); if (!(await asm()).placedIds.includes('usb')) await page.locator('#hudAsmRotate').click(); }
+  await page.locator('#hudAsmAuto').click();                 // one whole step done for the learner: the first part in the kit
   const kept = (await asm()).progress;
-  expect(kept.placed).toBe(1);
+  expect(kept.placed).toBe(2);
   await lose('hudAsmCanvas');
   await expect.poll(async () => (await asm()).stats.lost).toBe(true);
   await expect(page.locator('#hudAsmSay')).toContainText('Your progress is kept');
-  await page.locator('#hudTray [data-item="en"]').focus();   // the buttons still work with no picture
+  await page.locator('#hudAsmKit [data-item="en"]').focus();   // the buttons still work with no picture
   await page.keyboard.press('Enter');
   expect((await asm()).picked).toBe('en');
   await page.keyboard.press('Escape');
@@ -289,7 +289,8 @@ test('a lost graphics context in the workbench 3D view and in the assembly view 
   await expect.poll(async () => (await asm()).stats.lost, { timeout: 15_000 }).toBe(false);
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as W).HudAssemble.sample())).filled).toBeGreaterThan(50);
   expect((await asm()).progress).toMatchObject({ placed: kept.placed, soldered: kept.soldered });
-  expect((await asm()).visible).toContain('usb');
+  expect((await asm()).placedIds).toContain('usb');
+  expect((await asm()).where.usb).toBe('board');
   expect(errors.filter((e) => !/context lost|CONTEXT_LOST/i.test(e))).toEqual([]);
 });
 
@@ -473,7 +474,7 @@ const PAGES: [string, string, (page: Page) => Promise<void>][] = [
   ['workbench', '/?ui=6&ex=potjs&resume=0#workbench', async (page) => { await expect(page.locator('#hudViewSwitch')).toBeVisible(); }],
   ['learn', '/?ui=6&resume=0#learn', async (page) => { await page.locator('[data-lfilter="adc"]').click(); await page.locator('[data-lpin="D34"]').click(); }],
   ['quiz', '/?ui=6&resume=0#quiz', async (page) => { await expect(page.locator('#hudQuiz')).toBeVisible(); await page.locator('#hudQuizHintBtn').click(); }],
-  ['assemble', '/?ui=6&resume=0#quiz', async (page) => { await page.locator('#hudQuiz [data-qmode="build"]').click(); await expect.poll(() => page.evaluate(() => (window as unknown as W).HudAssemble.state().ready), { timeout: 30_000 }).toBe(true); await page.locator('#hudTray [data-item="usb"]').click(); }],
+  ['assemble', '/?ui=6&resume=0#quiz', async (page) => { await page.locator('#hudQuiz [data-qmode="build"]').click(); await expect.poll(() => page.evaluate(() => (window as unknown as W).HudAssemble.state().ready), { timeout: 30_000 }).toBe(true); await page.locator('#hudAsmAuto').click(); await page.locator('#hudAsmKit [data-item="usb"]').click(); }],
   ['compare', '/?ui=6&resume=0#compare', async (page) => { await page.locator('[data-cchip="wifi"]').click(); }],
 ];
 for (const [name, url, prepare] of PAGES) {

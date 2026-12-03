@@ -12,9 +12,12 @@ Phase 3 adds two exercises on the procedural boards. They are teaching tools, no
 4. **Assemble & Solder owns its own WebGL context.** It is made on entering the exercise and released on leaving it, together with every mesh, buffer, and listener. Switching exercise, tab, or board calls `leave()`.
 5. **The board builder draws pieces.** `buildBoard(schema, ctx, opts)` can draw the bare board, one part, or one header row, so the assembled board is the same geometry as the explorer's.
 6. **Power On QC is labelled as a scripted check.** It lights the board's LEDs in sequence after the model's checks pass. It runs no firmware, and the panel says so.
-
+7. **The assembly view is a bench (rebuilt 2026-12-03).** The board sits in a holder on a work mat, and the kit lies in a 3D tray beside it. Each kit part is the same geometry the explorer draws, carried on a pivot between the tray, the hand, and the board. The exercise opens by taking the finished board apart into the tray (skipped with reduced motion). The files are split by job: `lab3d/assemblybench.js` (scenery), `hud/assemble.js` (the exercise), `hud/assembleinput.js` (pointer and keyboard), `hud/assemblepanel.js` (the panel).
+8. **The build is guided but not forced.** The model lists the kit lowest part first, headers last, and `step()` names the first unfinished part. The view rings that part in the tray and the next pad on the board. Working out of order is allowed and is not a slip. Hint and Auto-place next are counted by the model and reported in the QC summary. Challenge mode removes the rings, the hints, and auto-place.
 ## Simplifications, stated in the UI or here
-- Pads per part are reduced: two per small part, four for the module, and four runs per header row instead of one joint per pin.
+- Pads per part are reduced: two per small part and four for the module. A pin header has one joint per pin; while the iron is held down it moves on to the next pin of the row.
+- The small passives (capacitors, resistors, the inductor) are on the bare board already, as on a real kit, and the panel says so.
 - Polarity is by part kind (LED, chips, the regulator, USB, the module), since the schema has no per-part polarity field.
-- "Solder the rest for me" finishes every joint of the parts already placed, like "Wire it for me" in missions.
+- "Auto-place next" does one whole step (place the next part the right way round and solder it), like "Wire it for me" in missions. Each use is counted and shown in the result.
+- The holder, tray, mat, iron, and solder wire are scenery with no model behind them. The clock measures time on the exercise, nothing physical.
 - The quiz and the assembly view are desktop layouts; on a phone the panel flows under the board.

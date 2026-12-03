@@ -12,6 +12,7 @@
     top: [0, 1, 0.001],
     bottom: [0, -1, 0.001],
     front: [0, 0.14, 1],
+    bench: [-0.3, 1, 0.66],        // the assembly bench: high enough that the tray in front does not crowd the board
   };
   const easeInOutCubic = (/** @type {number} */ t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const reducedMotion = () => !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
