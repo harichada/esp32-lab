@@ -1,41 +1,67 @@
 /* Glass HUD design tokens. Loaded only when data-ui="6". Dark is the designed look;
    the light block keeps the same roles readable when the user switches theme. */
 html[data-ui="6"]{
-  --hud-canvas:#07090E;
-  --hud-grid:#111827;
-  --hud-panel:rgba(13,18,28,.78);
-  --hud-panel-solid:#0D121C;
-  --hud-border:rgba(255,255,255,.09);
-  --hud-border-strong:rgba(255,255,255,.2);
-  --hud-text:#E6EDF7;
-  --hud-muted:#9FB0C3;
-  --hud-cyan:#00F0FF;
-  --hud-emerald:#10B981;
-  --hud-amber:#F59E0B;
-  --hud-crimson:#EF4444;
+  /* A drawing sheet: Prussian blue paper, pale drafting linework. Warm colour is kept for what is warm on a real board. */
+  --hud-canvas:#0B2038;
+  --hud-grid:#3A6298;
+  --hud-panel:rgba(17,43,77,.86);
+  --hud-panel-solid:#112B4D;
+  --hud-border:rgba(170,205,255,.16);
+  --hud-border-strong:rgba(170,205,255,.5);
+  --hud-text:#EEF3FA;
+  --hud-muted:#A9BDD6;
+  --hud-accent:#9BE8FF;
+  --hud-tint:rgba(155,232,255,.1);
+  --hud-tint-strong:rgba(155,232,255,.18);
+  --hud-ink:#BFD9F5;
+  --hud-emerald:#34D399;
+  --hud-amber:#FFC857;
+  --hud-crimson:#FF8F85;
   --hud-on-accent:#04130D;
-  --hud-radius:12px;
+  --hud-radius:6px;
+  --hud-radius-s:4px;
   --hud-blur:14px;
   --hud-sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --hud-mono:"JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
   --hud-h:56px;
-  --hud-shadow:0 14px 40px rgba(0,0,0,.45);
+  --hud-shadow:0 10px 30px rgba(3,12,26,.5);
 }
 html[data-ui="6"][data-theme="light"]{
-  --hud-canvas:#EEF2F7;
-  --hud-grid:#D3DCE8;
-  --hud-panel:rgba(255,255,255,.84);
-  --hud-panel-solid:#FFFFFF;
-  --hud-border:rgba(10,20,40,.14);
-  --hud-border-strong:rgba(10,20,40,.34);
-  --hud-text:#0D1420;
-  --hud-muted:#445368;
-  --hud-cyan:#006E78;
+  --hud-canvas:#E8EEF6;
+  --hud-grid:#A9BCD6;
+  --hud-panel:rgba(251,252,254,.9);
+  --hud-panel-solid:#FBFCFE;
+  --hud-border:rgba(11,37,69,.16);
+  --hud-border-strong:rgba(11,37,69,.55);
+  --hud-text:#0B2545;
+  --hud-muted:#40587A;
+  --hud-accent:#0B4F9E;
+  --hud-tint:rgba(11,79,158,.08);
+  --hud-tint-strong:rgba(11,79,158,.15);
+  --hud-ink:#1F4E8C;
   --hud-emerald:#0A7350;
   --hud-amber:#855600;
   --hud-crimson:#B42318;
   --hud-on-accent:#FFFFFF;
-  --hud-shadow:0 14px 40px rgba(20,30,50,.18);
+  --hud-shadow:0 10px 30px rgba(20,40,80,.16);
+}
+/* The workbench page under the bar reads its colours from the shared bench tokens. In this interface they
+   take the sheet's blues, so moving between tabs does not change the room. */
+html[data-ui="6"]:root:root:root[data-theme="dark"]{
+  --bench-paper:#0E2440;--bench-raised:#153156;--bench-low:#1D3D68;--bench-hover:#19375F;
+  --bench-ink:#EEF3FA;--bench-secondary:#C9D6E8;--bench-muted:#A9BDD6;
+  --bench-rule:#2C4A75;--bench-strong-rule:#4A6A99;
+  --bench-teal:#9BE8FF;--bench-teal-ink:#9BE8FF;--bench-teal-soft:#173F63;
+  --canvas:#0F2A4A;--grid:#24426B;--grid2:#2D4E7B;--signal-bg:#173F3C;--fault-bg:#4A2A36;
+  --bench-serif:var(--hud-sans);
+}
+html[data-ui="6"]:root:root:root:not([data-theme="dark"]){
+  --bench-paper:#EEF2F7;--bench-raised:#FBFCFE;--bench-low:#DDE5EF;--bench-hover:#E6ECF4;
+  --bench-ink:#0B2545;--bench-secondary:#2F4566;--bench-muted:#4A5F7E;
+  --bench-rule:#C9D4E2;--bench-strong-rule:#A3B3C8;
+  --bench-teal:#0B4F9E;--bench-teal-ink:#0B4F9E;--bench-teal-soft:#DCE8F7;
+  --canvas:#E6ECF4;--grid:#C3CFDF;--grid2:#B5C3D6;
+  --bench-serif:var(--hud-sans);
 }
 @media (max-width:1380px){html[data-ui="6"]{--hud-h:100px}}
 @media (max-width:720px){html[data-ui="6"]{--hud-h:148px}}

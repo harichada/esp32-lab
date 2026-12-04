@@ -41,10 +41,10 @@ html[data-ui="6"] body[data-hud-mode="workbench"][data-hud-dock="closed"]:not(.m
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #dockResizer{display:none;position:absolute;z-index:26;left:0;right:0;height:7px;
   bottom:max(160px,min(var(--dockH,320px),calc(100% - 140px)));cursor:row-resize}
 html[data-ui="6"] body[data-hud-mode="workbench"][data-hud-dock="open"]:not(.m) #dockResizer{display:block}
-html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #dockResizer:focus-visible{outline:2px solid var(--hud-cyan);outline-offset:-2px}
+html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #dockResizer:focus-visible{outline:2px solid var(--hud-accent);outline-offset:-2px}
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #tabs{height:40px;flex:none;align-items:center;overflow-x:auto}
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #tabs [data-collapse]{display:none}
-html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #tabs #hudTabLogic.on{color:var(--hud-cyan)}
+html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #tabs #hudTabLogic.on{color:var(--hud-accent)}
 html[data-ui="6"] body[data-hud-mode="workbench"].hud-logic:not(.m) #tabs [data-tab="scope"]{color:inherit;background:transparent}
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #tabs #hudTabWarn{color:var(--hud-amber)}
 html[data-ui="6"] #tabs .hud-dock-toggle{width:32px;height:28px;min-height:0;padding:0;margin-left:6px;border-radius:8px;border:1px solid var(--hud-border-strong);
@@ -67,12 +67,12 @@ html[data-ui="6"] body.m #stageWrap #hudViewSwitch,html[data-ui="6"] body.m #sta
 html[data-ui="6"] #stageWrap .hud-tool{height:28px;min-height:0;padding:0 10px;border-radius:8px;border:1px solid var(--hud-border-strong);background:transparent;
   color:inherit;font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
 html[data-ui="6"] #stageWrap .hud-tool svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-html[data-ui="6"] #stageWrap .hud-tool[aria-expanded="true"]{border-color:var(--hud-cyan);color:var(--hud-cyan)}
+html[data-ui="6"] #stageWrap .hud-tool[aria-expanded="true"]{border-color:var(--hud-accent);color:var(--hud-accent)}
 html[data-ui="6"] #stageWrap #hudViewSwitch{display:inline-flex;border:1px solid var(--hud-border-strong);border-radius:8px;overflow:hidden}
 html[data-ui="6"] #stageWrap #hudViewSwitch button{height:28px;min-height:0;padding:0 11px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 html[data-ui="6"] #stageWrap #hudViewSwitch button+button{border-left:1px solid var(--hud-border-strong)}
-html[data-ui="6"] #stageWrap #hudViewSwitch button[aria-pressed="true"]{background:rgba(0,240,255,.12);color:var(--hud-cyan)}
-html[data-ui="6"] #stageWrap :is(.hud-tool,#hudViewSwitch button):focus-visible{outline:2px solid var(--hud-cyan);outline-offset:-2px}
+html[data-ui="6"] #stageWrap #hudViewSwitch button[aria-pressed="true"]{background:var(--hud-tint-strong);color:var(--hud-accent)}
+html[data-ui="6"] #stageWrap :is(.hud-tool,#hudViewSwitch button):focus-visible{outline:2px solid var(--hud-accent);outline-offset:-2px}
 
 /* ---- phones keep the legacy views and Inspector: none of the HUD's workbench panels are shown there ---- */
 html[data-ui="6"] body.m #stageWrap #hudBench,html[data-ui="6"] body.m #stageWrap #hudStim{display:none!important}
@@ -86,7 +86,7 @@ html[data-ui="6"] #stageWrap #hudBench[hidden]{display:none}
 html[data-ui="6"] #stageWrap #hudBench *{box-sizing:border-box}
 html[data-ui="6"] #stageWrap #hudBenchCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;background:transparent;border:0;border-radius:0;box-shadow:none;outline-offset:-3px}
 html[data-ui="6"] #stageWrap #hudBench.is-probing #hudBenchCanvas{cursor:crosshair}
-html[data-ui="6"] #stageWrap #hudBench :focus-visible{outline:2px solid var(--hud-cyan);outline-offset:2px}
+html[data-ui="6"] #stageWrap #hudBench :focus-visible{outline:2px solid var(--hud-accent);outline-offset:2px}
 html[data-ui="6"] body[data-hud-view="3d"]:not(.m) #stage{visibility:hidden}
 html[data-ui="6"] body[data-hud-view="3d"]:not(.m) .zoom-tools,
 html[data-ui="6"] body[data-hud-view="3d"]:not(.m) #minimap,
@@ -108,12 +108,12 @@ html[data-ui="6"] #stageWrap .hud-panel{position:absolute;background:var(--hud-p
 html[data-ui="6"] #stageWrap .hud-panel *{box-sizing:border-box}
 html[data-ui="6"] #stageWrap .hud-panel[hidden]{display:none}
 html[data-ui="6"] #stageWrap .hud-panel h3{margin:0 0 6px;font-size:14px;font-weight:650;padding-right:26px}
-html[data-ui="6"] #stageWrap .hud-panel h3 span{font:500 12px var(--hud-mono);color:var(--hud-cyan);margin-left:6px}
+html[data-ui="6"] #stageWrap .hud-panel h3 span{font:500 12px var(--hud-mono);color:var(--hud-accent);margin-left:6px}
 html[data-ui="6"] #stageWrap .hud-panel p{margin:6px 0}
 html[data-ui="6"] #stageWrap .hud-chip{height:30px;min-height:0;padding:0 10px;border-radius:9px;border:1px solid var(--hud-border-strong);background:transparent;color:var(--hud-text);
   font:600 12px var(--hud-sans);white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 html[data-ui="6"] #stageWrap .hud-chip:hover{background:rgba(127,140,160,.16)}
-html[data-ui="6"] #stageWrap .hud-chip[aria-pressed="true"]{border-color:var(--hud-cyan);color:var(--hud-cyan);background:rgba(0,240,255,.08)}
+html[data-ui="6"] #stageWrap .hud-chip[aria-pressed="true"]{border-color:var(--hud-accent);color:var(--hud-accent);background:var(--hud-tint)}
 html[data-ui="6"] #stageWrap .hud-sep{width:1px;height:20px;background:var(--hud-border-strong)}
 html[data-ui="6"] #stageWrap .hud-x{position:absolute;right:8px;top:8px;width:28px;height:28px;min-height:0;padding:0;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--hud-muted);font-size:18px;line-height:1;cursor:pointer}
 html[data-ui="6"] #stageWrap .hud-x:hover{border-color:var(--hud-border-strong);color:var(--hud-text)}
@@ -127,14 +127,14 @@ html[data-ui="6"] #stageWrap .hud-stim{left:50%;bottom:calc(var(--hud-dock-now,4
 html[data-ui="6"] #stageWrap .hud-stim-sub{font-size:12px;color:var(--hud-muted);margin-top:0}
 html[data-ui="6"] #stageWrap .hud-stim-row{display:grid;grid-template-columns:112px minmax(0,1fr) 78px;align-items:center;gap:10px;padding:5px 0}
 html[data-ui="6"] #stageWrap .hud-stim-row label{font-weight:550}
-html[data-ui="6"] #stageWrap .hud-stim-row input[type="range"]{width:100%;min-height:0;height:22px;margin:0;padding:0;accent-color:var(--hud-cyan);background:transparent;border:0}
-html[data-ui="6"] #stageWrap .hud-stim-row output{font:500 12px var(--hud-mono);font-variant-numeric:tabular-nums;color:var(--hud-cyan);text-align:right}
+html[data-ui="6"] #stageWrap .hud-stim-row input[type="range"]{width:100%;min-height:0;height:22px;margin:0;padding:0;accent-color:var(--hud-accent);background:transparent;border:0}
+html[data-ui="6"] #stageWrap .hud-stim-row output{font:500 12px var(--hud-mono);font-variant-numeric:tabular-nums;color:var(--hud-accent);text-align:right}
 html[data-ui="6"] #stageWrap .hud-stim-toggle{display:flex;align-items:center;gap:8px;padding:6px 0;font-weight:550}
-html[data-ui="6"] #stageWrap .hud-stim-toggle input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--hud-cyan)}
+html[data-ui="6"] #stageWrap .hud-stim-toggle input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--hud-accent)}
 html[data-ui="6"] #stageWrap .hud-stim-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 html[data-ui="6"] #stageWrap .hud-stim-actions:empty{display:none}
 html[data-ui="6"] #stageWrap .hud-stim-note{font-size:12px;color:var(--hud-muted)}
-html[data-ui="6"] #stageWrap .hud-stim :focus-visible{outline:2px solid var(--hud-cyan);outline-offset:2px}
+html[data-ui="6"] #stageWrap .hud-stim :focus-visible{outline:2px solid var(--hud-accent);outline-offset:2px}
 
 /* ---- guided missions: a floating stepper above the drawer ---- */
 html[data-ui="6"] #missionsPanel{z-index:40;top:auto;right:auto;left:12px;bottom:calc(22px + var(--hud-dock-now,40px) + 12px);width:min(380px,calc(100vw - 24px));

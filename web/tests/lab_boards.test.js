@@ -154,7 +154,8 @@ test('index.html offers ui=6 behind the flag and does not set it in the markup',
 test('every HUD style rule is scoped to data-ui="6"', () => {
   for (const file of ['css/hud.css', 'css/hud/tokens.css']) {
     const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
-    const flat = css.replace(/@media[^{]+\{/g, '').replace(/@import[^;]+;/g, '').replace(/@font-face\{[^}]*\}/g, '');
+    const flat = css.replace(/@media[^{]+\{/g, '').replace(/@import[^;]+;/g, '').replace(/@font-face\{[^}]*\}/g, '')
+      .replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');   // a keyframes block styles nothing until a scoped rule names it
     for (const rule of flat.split('}')) {
       const sel = rule.split('{')[0].trim();
       if (!sel) continue;

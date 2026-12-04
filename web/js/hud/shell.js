@@ -48,7 +48,8 @@
       '<button type="button" id="hudExamples" class="hud-btn">Examples</button>' +
       '<button type="button" id="hudCmdk" class="hud-btn" aria-label="Command palette" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span class="hud-lbl" aria-hidden="true">Commands</span><kbd aria-hidden="true">Ctrl K</kbd></button>' +
       '<button type="button" id="hudTheme" class="hud-btn hud-icon" aria-label="Toggle light or dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button>' +
-      '<button type="button" id="hudSignIn" class="hud-btn" hidden>Sign in</button>';
+      '<button type="button" id="hudSignIn" class="hud-btn" hidden>Sign in</button>' +
+      '<svg id="hudTrace" aria-hidden="true" focusable="false"><path pathLength="1"/><circle r="3.2"/></svg>';
     doc.body.insertBefore(bar, doc.body.firstChild);
 
     const stage = doc.createElement('section');
@@ -109,12 +110,58 @@
     if (panel && !panel.hidden) panel.hidden = true;
   }
 
+  // ---------------- the bar's lower edge, drawn as a board trace ----------------
+  const TRACE_BASE = 11, TRACE_RISE = 6;   // px inside the 12 px strip: where the trace runs, and how far it steps up under a tab
+  let traceKey = '';
+  /** Route the trace under the current tab. @param {boolean} [redraw] play the routing animation (a tab was chosen) */
+  function routeTrace(redraw) {
+    const svg = doc.getElementById('hudTrace'), bar = doc.getElementById('hudBar');
+    if (!svg || !bar) return;
+    const path = /** @type {SVGPathElement} */ (svg.querySelector('path')), via = /** @type {SVGCircleElement} */ (svg.querySelector('circle'));
+    const tab = doc.querySelector('#hudModes a[aria-current="page"]'), nav = doc.getElementById('hudModes');
+    const b = bar.getBoundingClientRect(), w = Math.round(b.width);
+    let d = 'M0,' + TRACE_BASE + 'H' + w, showVia = false, cx = 0;
+    if (tab && nav) {
+      const t = tab.getBoundingClientRect(), n = nav.getBoundingClientRect();
+      // The step is drawn only when the tabs are the bar's bottom row and the tab is not scrolled out of its strip.
+      const x1 = Math.round(Math.max(t.left, n.left) - b.left), x2 = Math.round(Math.min(t.right, n.right) - b.left);
+      if (b.bottom - t.bottom <= 16 && x2 - x1 >= 24) {
+        const top = TRACE_BASE - TRACE_RISE;
+        d = 'M0,' + TRACE_BASE + 'H' + (x1 - TRACE_RISE) + 'L' + x1 + ',' + top + 'H' + x2 + 'L' + (x2 + TRACE_RISE) + ',' + TRACE_BASE + 'H' + w;
+        showVia = true; cx = Math.round((x1 + x2) / 2);
+      }
+    }
+    if (d === traceKey && !redraw) return;
+    traceKey = d;
+    path.setAttribute('d', d);
+    via.style.display = showVia ? '' : 'none';
+    if (showVia) { via.setAttribute('cx', String(cx)); via.setAttribute('cy', String(TRACE_BASE - TRACE_RISE)); }
+    if (redraw) {
+      svg.classList.remove('is-drawing');
+      void svg.getBoundingClientRect();   // restart the animation
+      svg.classList.add('is-drawing');
+    }
+  }
+  function watchTrace() {
+    const again = () => routeTrace(false);
+    root.addEventListener('resize', again);
+    const nav = doc.getElementById('hudModes'), bar = doc.getElementById('hudBar');
+    if (nav) nav.addEventListener('scroll', again, { passive: true });
+    // The bar's contents change width (the status badge, the sign-in button, late fonts), which moves the tabs.
+    if (bar && typeof root.ResizeObserver === 'function') {
+      const ro = new root.ResizeObserver(again);
+      bar.querySelectorAll(':scope > :not(svg)').forEach((/** @type {Element} */ el) => ro.observe(el));
+    }
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(again, () => {});
+  }
+
   /** @param {string} mode */
   function applyMode(mode) {
     doc.body.dataset.hudMode = mode;
     doc.querySelectorAll('#hudModes a').forEach((a) => {
       if (a.getAttribute('data-mode') === mode) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    routeTrace(true);
     const explorer = root.HudExplorer, stage = byId('hudBoards');
     const overBoard = mode !== 'workbench';
     stage.hidden = !overBoard;
@@ -209,6 +256,7 @@
       const top = doc.getElementById('top');
       if (top) new MutationObserver(paintSignIn).observe(top, { childList: true, subtree: true, characterData: true });
     }
+    watchTrace();
     router = root.HudRouter.start(applyMode);
     root.HudShell = { router: router, setBoard: setBoard, board: () => board };
   }

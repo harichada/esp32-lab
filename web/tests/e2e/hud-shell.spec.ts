@@ -454,7 +454,11 @@ for (const vp of [{ name: 'desktop', w: 1440, h: 900 }, { name: 'laptop', w: 128
       const rect = (el: Element) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
       const vis = (el: Element) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
       const hit = (a: any, b: any) => a.l < b.r - 1 && a.r > b.l + 1 && a.t < b.b - 1 && a.b > b.t + 1;
-      const bar = Array.from(document.querySelectorAll('#hudBar > *')).filter(vis).map((el) => ({ id: el.id || el.className, ...rect(el) }));
+      // The trace along the bar's lower edge is a drawn line, not a control: its strip runs under the tabs by design.
+      // What it must not do is cross a tab's own box, which is checked on its own below.
+      const bar = Array.from(document.querySelectorAll('#hudBar > *:not(#hudTrace)')).filter(vis).map((el) => ({ id: el.id || el.className, ...rect(el) }));
+      const via = document.querySelector('#hudTrace circle')!, tab = document.querySelector('#hudModes a[aria-current="page"]')!;
+      const traceOnTab = getComputedStyle(via).display !== 'none' && via.getBoundingClientRect().top < tab.getBoundingClientRect().bottom - 1;
       const panels = Array.from(document.querySelectorAll('#hudBoards .hud-panel')).filter(vis).map((el) => ({ id: el.id || el.className, ...rect(el) }));
       const overlaps: string[] = [];
       for (const set of [bar, panels]) for (let i = 0; i < set.length; i++) for (let j = i + 1; j < set.length; j++) if (hit(set[i], set[j])) overlaps.push(set[i].id + ' x ' + set[j].id);
@@ -466,10 +470,11 @@ for (const vp of [{ name: 'desktop', w: 1440, h: 900 }, { name: 'laptop', w: 128
       const offPanels = panels.filter((p) => p.l < -1 || p.r > innerWidth + 1).map((p) => p.id);
       const underBar = panels.filter((p) => p.t < barBox.b - 1 && document.getElementById('hudBoards')!.scrollTop === 0).map((p) => p.id);
       const canvas = document.getElementById('hudCanvas')!.getBoundingClientRect();
-      return { overlaps, offBar, clipped, offPanels, underBar, scrollX: document.documentElement.scrollWidth > innerWidth + 1, canvasShare: (canvas.width * canvas.height) / (innerWidth * innerHeight) };
+      return { overlaps, offBar, clipped, offPanels, underBar, traceOnTab, scrollX: document.documentElement.scrollWidth > innerWidth + 1, canvasShare: (canvas.width * canvas.height) / (innerWidth * innerHeight) };
     });
     await shot(page, `responsive-${vp.name}-${vp.w}x${vp.h}`);
     expect(layout.overlaps).toEqual([]);
+    expect(layout.traceOnTab, 'the trace stays under the tab, never across it').toBe(false);
     expect(layout.offBar).toEqual([]);
     expect(layout.clipped).toEqual([]);
     expect(layout.offPanels).toEqual([]);

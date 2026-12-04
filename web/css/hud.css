@@ -1,6 +1,6 @@
 /* Glass HUD (data-ui="6"): top bar, board explorer, floating panels. Every rule is
    scoped to html[data-ui="6"], so the other interfaces never read this file's styles. */
-@import url("hud/tokens.css");
+@import url("hud/tokens.css?v=2");
 
 /* ---- the legacy page moves down by the bar's height; nothing in it is removed ---- */
 html[data-ui="6"] body{height:calc(100% - var(--hud-h));margin-top:var(--hud-h)}
@@ -22,18 +22,27 @@ html[data-ui="6"] #hudBar .sr-only,html[data-ui="6"] #hudBoards .sr-only{positio
 
 /* ---- top bar ---- */
 html[data-ui="6"] #hudBar{position:fixed;z-index:56;top:0;left:0;right:0;height:var(--hud-h);display:flex;align-items:center;gap:10px;
-  padding:0 14px;background:var(--hud-panel);border-bottom:1px solid var(--hud-border);
+  padding:0 14px;background:var(--hud-panel);
   -webkit-backdrop-filter:blur(var(--hud-blur));backdrop-filter:blur(var(--hud-blur))}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-brand{display:flex;align-items:center;gap:8px;font-weight:650;letter-spacing:.01em;white-space:nowrap}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-brand svg{width:18px;height:18px;color:var(--hud-cyan);flex:none}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-board select{height:34px;min-height:0;max-width:230px;padding:0 28px 0 10px;border-radius:9px;border:1px solid var(--hud-border-strong);
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-brand svg{width:18px;height:18px;color:var(--hud-accent);flex:none}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-board select{height:34px;min-height:0;max-width:230px;padding:0 28px 0 10px;border-radius:var(--hud-radius-s);border:1px solid var(--hud-border-strong);
   background-color:var(--hud-panel-solid);color:var(--hud-text);font:inherit;font-weight:550}
 html[data-ui="6"] #hudModes ul{display:flex;gap:2px;margin:0;padding:0;list-style:none}
-html[data-ui="6"] #hudModes a{display:block;padding:8px 11px;border-radius:9px;color:var(--hud-muted);text-decoration:none;font-weight:550;white-space:nowrap;border:1px solid transparent}
+html[data-ui="6"] #hudModes a{display:block;padding:8px 11px;border-radius:var(--hud-radius-s);color:var(--hud-muted);text-decoration:none;font-weight:550;white-space:nowrap;border:1px solid transparent}
 html[data-ui="6"] #hudModes a:hover{color:var(--hud-text);background:rgba(127,140,160,.14)}
-html[data-ui="6"] #hudModes a[aria-current="page"]{color:var(--hud-cyan);border-color:var(--hud-border-strong);background:rgba(0,240,255,.07)}
+html[data-ui="6"] #hudModes a[aria-current="page"]{color:var(--hud-text);font-weight:650;background:var(--hud-tint)}
+/* The bar's lower edge is drawn as a board trace. It steps up under the tab you are on, with a via at the middle,
+   and is redrawn when you change tab. While a sketch runs the trace is live. */
+html[data-ui="6"] #hudTrace{position:absolute;left:0;bottom:-1px;width:100%;height:12px;pointer-events:none;overflow:visible}
+html[data-ui="6"] #hudTrace path{fill:none;stroke:var(--hud-ink);stroke-width:1.5;stroke-linejoin:round;opacity:.9;transition:stroke .3s}
+html[data-ui="6"] #hudTrace circle{fill:var(--hud-panel-solid);stroke:var(--hud-ink);stroke-width:1.5;transition:stroke .3s}
+html[data-ui="6"] #hudTrace.is-drawing path{stroke-dasharray:1;animation:hud-route .5s cubic-bezier(.3,.7,.2,1) both}
+html[data-ui="6"] #hudBar:has(.hud-badge[data-state="running"]) #hudTrace :is(path,circle){stroke:var(--hud-emerald);opacity:1}
+html[data-ui="6"] #hudBar:has(.hud-badge[data-state="error"]) #hudTrace :is(path,circle){stroke:var(--hud-crimson);opacity:1}
+@keyframes hud-route{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-spring{flex:1 1 0;min-width:0}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-btn,html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-primary,html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-chip{height:34px;min-height:0;padding:0 12px;border-radius:9px;border:1px solid var(--hud-border-strong);
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-btn,html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-primary,html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-chip{height:34px;min-height:0;padding:0 12px;border-radius:var(--hud-radius-s);border:1px solid var(--hud-border-strong);
   background:transparent;color:var(--hud-text);font:inherit;font-weight:550;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-btn:hover,html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-chip:hover{background:rgba(127,140,160,.16)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-btn[hidden]{display:none}
@@ -51,34 +60,41 @@ html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-badge[data-state="compiling"]{col
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-badge[data-state="compiling"]::before{background:var(--hud-amber)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-badge[data-state="error"]{color:var(--hud-crimson);border-color:var(--hud-crimson)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-badge[data-state="error"]::before{background:var(--hud-crimson)}
-html[data-ui="6"] #hudBar :focus-visible,html[data-ui="6"] #hudBoards :focus-visible{outline:2px solid var(--hud-cyan);outline-offset:2px}
+html[data-ui="6"] #hudBar :focus-visible,html[data-ui="6"] #hudBoards :focus-visible{outline:2px solid var(--hud-accent);outline-offset:2px}
 
 /* ---- board explorer ---- */
 html[data-ui="6"] #hudBoards{position:fixed;z-index:55;top:var(--hud-h);left:0;right:0;bottom:0;overflow:hidden;background-color:var(--hud-canvas);
-  background-image:radial-gradient(ellipse at 56% 44%,transparent 0,var(--hud-canvas) 76%),
-    linear-gradient(var(--hud-grid) 1px,transparent 1px),linear-gradient(90deg,var(--hud-grid) 1px,transparent 1px);
-  background-size:auto,44px 44px,44px 44px}
+  /* Holes on a 0.1 inch grid, the pitch of the header pins, fading toward the edges of the sheet. */
+  background-image:radial-gradient(ellipse at 56% 44%,transparent 40%,var(--hud-canvas) 100%),
+    radial-gradient(circle,var(--hud-grid) 1.3px,transparent 1.9px);
+  background-size:auto,22px 22px}
 html[data-ui="6"] #hudBoards[hidden]{display:none}
 /* The canvas starts to the right of the pin panel, so the board is never drawn underneath it. */
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-stage{position:absolute;top:0;right:0;bottom:0;left:276px}
 html[data-ui="6"] #hudCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px;
   background:transparent;border:0;border-radius:0;box-shadow:none}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callouts{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout{position:absolute;left:0;top:0;pointer-events:auto;padding:4px 9px;border-radius:999px;border:1px solid var(--hud-border-strong);
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout{position:absolute;left:0;top:0;pointer-events:auto;padding:3px 8px;border-radius:3px;border:1px solid var(--hud-border-strong);
   background:var(--hud-panel);color:var(--hud-text);font:550 12px var(--hud-sans);white-space:nowrap;cursor:pointer;
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:var(--lead,9px);background:var(--hud-border-strong)}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout:hover,html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout[aria-pressed="true"]{border-color:var(--hud-cyan);color:var(--hud-cyan)}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:var(--lead,9px);background:var(--hud-ink);opacity:.7}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout::before{content:"";position:absolute;left:50%;top:calc(100% + var(--lead,9px));width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--hud-ink)}
+/* Dimension figures: they sit on their dimension line and break it, as on a drawing. */
+html[data-ui="6"] #hudDimLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+html[data-ui="6"] #hudDimLabels[hidden]{display:none}
+html[data-ui="6"] .hud-dim{position:absolute;left:0;top:0;padding:0 5px;background:var(--hud-canvas);color:var(--hud-ink);font:500 12px var(--hud-mono);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.5}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-size{margin:0 0 10px;font-size:12px;color:var(--hud-muted)}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout:hover,html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-callout[aria-pressed="true"]{border-color:var(--hud-accent);color:var(--hud-accent)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;color:var(--hud-muted)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-loading[hidden]{display:none}
 
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel{position:absolute;background:var(--hud-panel);border:1px solid var(--hud-border);border-radius:var(--hud-radius);
   -webkit-backdrop-filter:blur(var(--hud-blur));backdrop-filter:blur(var(--hud-blur));box-shadow:var(--hud-shadow)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel[hidden]{display:none}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel h3{margin:0 0 8px;font-size:14px;font-weight:650}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel h3 span{font:500 12px var(--hud-mono);color:var(--hud-cyan);margin-left:6px}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel h4{margin:12px 0 6px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--hud-muted)}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel h4 span{text-transform:none;letter-spacing:0;font-weight:450}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel h3{margin:0 0 8px;font-size:15px;font-weight:680;letter-spacing:-.012em}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel h3 span{font:500 12px var(--hud-mono);color:var(--hud-accent);margin-left:6px}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel h4{margin:12px 0 6px;font-size:12px;font-weight:650;color:var(--hud-text);text-transform:none;letter-spacing:0}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel h4 span{font-weight:450;color:var(--hud-muted)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel p{margin:6px 0}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-panel ul{margin:0;padding:0;list-style:none}
 
@@ -86,19 +102,19 @@ html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-dock{position:absolute;left:276px
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-dock>*{pointer-events:auto}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-views{position:static;display:flex;align-items:center;gap:6px;padding:7px;max-width:100%;flex-wrap:wrap;justify-content:center}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-chip{height:30px;padding:0 10px;font-size:12px}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-chip[aria-pressed="true"]{border-color:var(--hud-cyan);color:var(--hud-cyan);background:rgba(0,240,255,.08)}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-chip[aria-pressed="true"]{border-color:var(--hud-accent);color:var(--hud-accent);background:var(--hud-tint)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-sep{width:1px;height:20px;background:var(--hud-border-strong)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-xray-note{position:static;padding:7px 12px;margin:0;font-size:12px;color:var(--hud-amber);max-width:min(560px,100%);text-align:center}
 
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-index{left:14px;top:14px;width:248px;max-height:calc(100% - 28px);overflow:auto;padding:12px}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pins{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pin{width:100%;height:26px;padding:0 2px;border-radius:6px;border:1px solid var(--hud-border);background:transparent;color:var(--hud-text);
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pin{width:100%;height:26px;padding:0 2px;border-radius:3px;border:1px solid var(--hud-border);background:transparent;color:var(--hud-text);
   font:500 11px var(--hud-mono);font-variant-numeric:tabular-nums;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pin:hover{border-color:var(--hud-border-strong)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pin.hud-k-power{color:var(--hud-amber)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pin.hud-k-ground{color:var(--hud-muted)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pin.hud-k-control{color:var(--hud-emerald)}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pin[aria-pressed="true"]{border-color:var(--hud-cyan);color:var(--hud-cyan);background:rgba(0,240,255,.08)}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-pin[aria-pressed="true"]{border-color:var(--hud-accent);color:var(--hud-accent);background:var(--hud-tint)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-parts{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-partlist{display:none}
 html[data-ui="6"] #hudBoards.is-fallback .hud-partlist{display:block}
@@ -112,15 +128,15 @@ html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-card h3:focus{outline:none}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-x{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--hud-muted);font-size:18px;line-height:1;cursor:pointer}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-x:hover{border-color:var(--hud-border-strong);color:var(--hud-text)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-roles{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-roles li{padding:2px 8px;border-radius:999px;border:1px solid var(--hud-border-strong);font:500 11px var(--hud-mono);color:var(--hud-muted)}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-cap{padding:8px 10px;border-radius:9px;border:1px solid var(--hud-border);font-size:12px;color:var(--hud-muted)}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-roles li{padding:2px 8px;border-radius:var(--hud-radius-s);border:1px solid var(--hud-border-strong);font:500 11px var(--hud-mono);color:var(--hud-muted)}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-cap{padding:8px 10px;border-radius:var(--hud-radius-s);border:1px solid var(--hud-border);font-size:12px;color:var(--hud-muted)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-cap strong{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;margin-bottom:2px}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-cap-fully_implemented strong{color:var(--hud-emerald)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-cap-partially_emulated strong{color:var(--hud-amber)}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-cap-visual_only strong{color:var(--hud-cyan)}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-cap-visual_only strong{color:var(--hud-accent)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-cap-unsupported strong{color:var(--hud-crimson)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-livelist li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--hud-border)}
-html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-live{font:500 13px var(--hud-mono);font-variant-numeric:tabular-nums;color:var(--hud-cyan)}
+html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-live{font:500 13px var(--hud-mono);font-variant-numeric:tabular-nums;color:var(--hud-accent)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-link{padding:2px 6px;border-radius:6px;border:1px solid var(--hud-border-strong);background:transparent;color:var(--hud-text);font:500 12px var(--hud-mono);cursor:pointer}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-livenote{font-size:12px;color:var(--hud-muted)}
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-notice{left:50%;top:14px;transform:translateX(-50%);padding:9px 14px;margin:0;max-width:min(620px,calc(100% - 24px));color:var(--hud-amber);text-align:center;z-index:2}

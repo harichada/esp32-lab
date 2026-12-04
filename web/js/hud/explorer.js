@@ -77,6 +77,7 @@
     return '<h2 id="hudBoardsTitle" class="sr-only">Board explorer</h2>' +
       '<div class="hud-stage" id="hudStage">' +
         '<canvas id="hudCanvas" tabindex="0" role="application" aria-label="3D board"></canvas>' +
+        '<div id="hudDimLabels" aria-hidden="true"></div>' +
         '<div id="hudCallouts" class="hud-callouts"></div>' +
         '<p id="hudLoading" class="hud-loading">Loading the 3D board…</p>' +
       '</div>' +
@@ -89,6 +90,7 @@
           '<button type="button" class="hud-chip" id="hudReset">Reset</button>' +
           '<span class="hud-sep" aria-hidden="true"></span>' +
           '<button type="button" class="hud-chip" id="hudXray" aria-pressed="false">X-ray</button>' +
+          '<button type="button" class="hud-chip" id="hudDims" aria-pressed="true">Dimensions</button>' +
         '</div>' +
       '</div>' +
       '<div class="hud-panel hud-index" id="hudIndex"></div>' +
@@ -117,7 +119,9 @@
     // The parts list is the callouts' twin. CSS shows it where the floating badges are not: on phones and with no canvas.
     const parts = '<div class="hud-partlist"><h3>Parts</h3><ul class="hud-parts">' + s.components.filter((c) => c.callout).map((c) =>
       '<li><button type="button" class="hud-chip" data-comp="' + esc(c.id) + '" aria-pressed="false">' + esc(/** @type {any} */ (c.callout).title) + '</button></li>').join('') + '</ul></div>';
-    $('#hudIndex').innerHTML = '<h3 id="hudIndexTitle">' + esc(s.title) + '</h3>' + parts + '<h3>Pins</h3>' + rows +
+    const D = Lab3D() && Lab3D().dimensions;
+    const size = D ? '<p class="hud-size">' + esc(D.summary(s)) + '</p>' : '';
+    $('#hudIndex').innerHTML = '<h3 id="hudIndexTitle">' + esc(s.title) + '</h3>' + size + parts + '<h3>Pins</h3>' + rows +
       '<details class="hud-sources"><summary>Where the dimensions come from</summary><ul>' + s.sources.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';
   }
 
@@ -318,11 +322,62 @@
       ledNow[c.id] = level;
     }
   }
+  // ---------------- dimension lines ----------------
+  /** @type {any} */ let dims = null;
+  let dimsOn = true;
+  /** @type {{ el: HTMLElement, at: any, x: number, y: number, shown: boolean }[]} */
+  let dimLabels = [];
+  /** @type {MutationObserver | null} */ let themeWatch = null;
+  const inkColour = () => root.getComputedStyle(doc.documentElement).getPropertyValue('--hud-ink').trim();
+  function buildDims() {
+    const L = Lab3D(), layer = $('#hudDimLabels');
+    if (dims) { dims.dispose(); dims = null; }
+    layer.textContent = ''; dimLabels = [];
+    if (!L.dimensions || !schema) return;
+    dims = L.dimensions.create(engine, schema, inkColour());
+    dims.setVisible(dimsOn);
+    for (const d of dims.labels) {
+      const el = doc.createElement('span');
+      el.className = 'hud-dim'; el.textContent = d.text; el.setAttribute('data-dim', d.id);
+      layer.appendChild(el);
+      dimLabels.push({ el: el, at: d.at, x: -1, y: -1, shown: true });
+    }
+    layer.hidden = !dimsOn;
+    // The lines take the sheet's ink colour, so they follow a change of theme.
+    if (!themeWatch && root.MutationObserver) {
+      themeWatch = new root.MutationObserver(() => { if (dims) dims.setColour(inkColour()); });
+      /** @type {MutationObserver} */ (themeWatch).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+  }
+  /** Hang each figure on the middle of its dimension line. Runs after placeCallouts(), which has updated the camera matrices. */
+  function placeDims() {
+    if (!dims || !dimsOn || !engine) return;
+    const w = engine.canvas.clientWidth, h = engine.canvas.clientHeight;
+    for (let i = 0; i < dimLabels.length; i++) {
+      const d = dimLabels[i];
+      proj.copy(d.at).project(engine.camera);
+      const shown = proj.z > -1 && proj.z < 1 && Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1;
+      const x = Math.round((proj.x * 0.5 + 0.5) * w), y = Math.round((-proj.y * 0.5 + 0.5) * h);
+      if (shown === d.shown && x === d.x && y === d.y) continue;
+      d.shown = shown; d.x = x; d.y = y;
+      d.el.style.visibility = shown ? '' : 'hidden';
+      d.el.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)';
+    }
+  }
+  /** @param {boolean} on */
+  function setDims(on) {
+    dimsOn = !!on;
+    if (dims) dims.setVisible(dimsOn);
+    if (host) $('#hudDimLabels').hidden = !dimsOn;
+    for (const d of dimLabels) { d.x = -1; d.y = -1; }   // so the next frame places them afresh
+  }
+
   function onFrame(/** @type {number} */ dt) {
     rig.update(dt);
     if (ring) ring.update(dt);
     updateLeds();
     placeCallouts();
+    placeDims();
     liveClock += dt;
     if (liveClock >= 0.1) { liveClock = 0; updateLive(false); }
   }
@@ -332,6 +387,7 @@
     host.querySelectorAll('[data-view]').forEach((el) => el.setAttribute('aria-pressed', String(!moved && el.getAttribute('data-view') === viewName)));
     $('#hudAuto').setAttribute('aria-pressed', String(!!(rig && rig.isAutoRotating())));
     $('#hudXray').setAttribute('aria-pressed', String(xray));
+    $('#hudDims').setAttribute('aria-pressed', String(dimsOn));
     $('#hudXrayNote').hidden = !xray;
   }
   let viewName = 'hero';
@@ -346,11 +402,14 @@
     board = L.buildBoard(schema, { engine: engine, materials: materials });
     engine.scene.add(board.group);
     board.setXray(xray);
-    rig.frame(board.bounds);
+    // The camera frames the board and the dimension lines drawn around it, so the figures are never cut off.
+    const reach = L.dimensions ? L.dimensions.OFFSET_MM + 2 : 0;
+    rig.frame(board.bounds.clone().expandByVector(new engine.THREE.Vector3(reach, 0, reach)));
     engine.resize();
     viewName = 'hero';
     rig.preset('hero', true);
     buildCallouts();
+    buildDims();
     engine.canvas.setAttribute('aria-label', '3D view of the ' + schema.title + '. Arrow keys orbit, plus and minus zoom, Home resets. Every part and pin is also a button on this page.');
   }
 
@@ -410,6 +469,10 @@
   /** Free everything the 3D view owns. Safe to call in any state. */
   function teardown3d() {
     for (const off of canvasOffs.splice(0)) { try { off(); } catch (e) { /* listener already gone */ } }
+    if (dims) { try { dims.dispose(); } catch (e) { /* partly built */ } dims = null; }
+    if (themeWatch) { themeWatch.disconnect(); themeWatch = null; }
+    dimLabels = [];
+    if (host) { const dl = host.querySelector('#hudDimLabels'); if (dl) dl.textContent = ''; }
     if (board) { try { board.dispose(); } catch (e) { /* partly built */ } board = null; }
     if (materials) { try { materials.dispose(); } catch (e) { /* partly built */ } materials = null; }
     if (rig) { try { rig.dispose(); } catch (e) { /* partly built */ } rig = null; }
@@ -491,6 +554,7 @@
     else if (t.closest('#hudFit')) rig.fitAll();
     else if (t.closest('#hudReset')) { viewName = 'hero'; rig.setAutoRotate(false); select(null, {}); rig.preset('hero'); }
     else if (t.closest('#hudXray')) { xray = !xray; board.setXray(xray); }
+    else if (t.closest('#hudDims')) setDims(!dimsOn);
     else return;
     syncViewButtons();
   }
