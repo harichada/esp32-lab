@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-for (const f of ['bus', 'cpu', 'ppb', 'image', 'rom', 'float', 'system', 'gpio', 'xip', 'timer', 'uart']) require('../js/rp2040/' + f + '.js');
+for (const f of ['bus', 'cpu', 'ppb', 'image', 'rom', 'float', 'system', 'gpio', 'xip', 'timer', 'uart', 'usb', 'usbhost']) require('../js/rp2040/' + f + '.js');
 const RP = require('../js/rp2040/machine.js');
 
 const RAM = 0x20000400;

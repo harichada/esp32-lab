@@ -12,10 +12,15 @@
   const UART0 = 0x40034000, UART1 = 0x40038000, IRQ_UART0 = 20, IRQ_UART1 = 21;
   /** Blocks that later stages will build. @type {Record<string, number>} */
   const LATER = { SPI0: 0x4003c000, SPI1: 0x40040000, I2C0: 0x40044000, I2C1: 0x40048000, ADC: 0x4004c000, PWM: 0x40050000, DMA: 0x50000000,
-    USB_DPRAM: 0x50100000, USB: 0x50110000, PIO0: 0x50200000, PIO1: 0x50300000 };
+    PIO0: 0x50200000, PIO1: 0x50300000 };
+  /** The port number onSerial reports for the USB serial port. 0 and 1 are the two UARTs. */
+  const SERIAL_USB = 2;
 
   /**
-   * @param {{ onSerial?: (port: number, byte: number) => void, onReset?: (why: string) => void, onPin?: (pin: number) => void, flashSize?: number }} [o]
+   * @param {{ onSerial?: (port: number, byte: number) => void, onReset?: (why: string) => void, onPin?: (pin: number) => void, flashSize?: number,
+   *           onUsb?: (state: string, reason: string) => void, usbCable?: boolean }} [o]
+   *   onSerial: port 0 and 1 are the UARTs, port 2 is USB serial. onUsb: the USB connection changed state (see usbhost.js).
+   *   usbCable: false starts with the USB cable unplugged; machine.usb.plug() changes it later.
    */
   function createMachine(o) {
     const opt = o || {};
@@ -31,6 +36,16 @@
       RP.createUart(bus, cpu, UART0, IRQ_UART0, { onTx: (/** @type {number} */ b) => { if (opt.onSerial) opt.onSerial(0, b); } }),
       RP.createUart(bus, cpu, UART1, IRQ_UART1, { onTx: (/** @type {number} */ b) => { if (opt.onSerial) opt.onSerial(1, b); } }),
     ];
+    /** @type {any} */ let usbHost = null;
+    const usb = RP.createUsb(bus, cpu, { onPullup: (/** @type {boolean} */ on) => { if (usbHost) usbHost.pullup(on); }, onArmed: () => { if (usbHost) usbHost.armed(); } });
+    usbHost = RP.createUsbHost(usb, cpu, clock, system.cyclesPerMicro, {
+      onData: (/** @type {Uint8Array} */ bytes) => { if (opt.onSerial) for (let i = 0; i < bytes.length; i++) opt.onSerial(SERIAL_USB, bytes[i]); },
+      onState: (/** @type {string} */ state, /** @type {string} */ reason) => { if (built && opt.onUsb) opt.onUsb(state, reason); },
+    });
+    // The cable goes in while the machine is still being put together. Nothing is reported until the caller holds the
+    // machine, so a callback never runs against a half-made one; machine.usb.state() gives the starting state.
+    let built = false;
+    usbHost.plug(opt.usbCable !== false);
     if (opt.onPin) gpio.watch(opt.onPin);
     /** @type {Set<string>} */ const missing = new Set();
     for (const name of Object.keys(LATER)) {
@@ -43,6 +58,8 @@
 
     const machine = {
       cpu: cpu, bus: bus, clock: clock, gpio: gpio, timer: timer, uarts: uarts, system: system,
+      /** The USB cable and the serial port on it: plug(on), write(bytes), state(), reason(). */
+      usb: usbHost,
       /** Load a firmware file (UF2 or raw binary) into flash. Throws with a plain reason if it cannot be used. @param {Uint8Array} bytes */
       load(bytes) {
         const img = RP.readImage(bytes, { flashSize: bus.flash.length });
@@ -65,6 +82,7 @@
         if (!warm) bus.reset();
         system.reset(!warm);                                  // before the timer, which takes its rate from the clock
         gpio.reset(); xip.reset(); timer.reset(); uarts[0].reset(); uarts[1].reset();
+        usb.reset(); usbHost.reset();
         wantReset = '';
         cpu.reset(APP_VECTORS);
       },
@@ -87,10 +105,12 @@
       /** Hardware the program has touched that the emulator does not have yet. */
       untouched: () => Array.from(missing).sort(),
     };
+    built = true;
     return machine;
   }
 
   RP.createMachine = createMachine;
   RP.FLASH_BASE = FLASH_BASE;
+  RP.SERIAL_USB = SERIAL_USB;
   if (typeof module !== 'undefined' && module && module.exports) module.exports = RP;
 })(typeof window !== 'undefined' ? window : globalThis);

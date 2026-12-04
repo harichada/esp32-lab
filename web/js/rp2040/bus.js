@@ -79,11 +79,28 @@
     /** Blocks whose registers have the XOR / SET / CLEAR aliases at +0x1000, +0x2000, +0x3000. @type {Set<number>} */
     const atomic = new Set();
 
+    /**
+     * Blocks that are memory, not registers: bytes keep their own places, and a write of any width changes only
+     * the bytes it names. The USB controller's shared memory is one. @type {Map<number, { mem: Uint8Array, view: DataView, mask: number, onWrite?: (offset: number, width: number) => void }>}
+     */
+    const rams = new Map();
+
     /** @param {number} addr @returns {number} */
     function periphRead(addr) {
+      const ram = rams.get(addr >>> 14);
+      if (ram) return ram.view.getUint32(addr & ram.mask & ~3, true);
       const h = blocks.get(addr >>> 14);
       if (!h) throw BUS_FAULT;
       return h.read(atomic.has(addr >>> 14) ? addr & 0xffc : addr & 0x3ffc) >>> 0;
+    }
+    /** A write to a memory block. @param {number} addr @param {number} value @param {1 | 2 | 4} width @returns {boolean} true when the address was memory */
+    function ramWrite(addr, value, width) {
+      const ram = rams.get(addr >>> 14);
+      if (!ram) return false;
+      const off = addr & ram.mask;
+      if (width === 4) ram.view.setUint32(off, value, true); else if (width === 2) ram.view.setUint16(off, value, true); else ram.mem[off] = value;
+      if (ram.onWrite) ram.onWrite(off, width);
+      return true;
     }
     /** @param {number} addr @param {number} value */
     function periphWrite(addr, value) {
@@ -107,6 +124,15 @@
       map(base, handler, opt) {
         blocks.set(base >>> 14, handler);
         if (opt && opt.atomic) atomic.add(base >>> 14);
+      },
+      /**
+       * Attach a block of memory in the 0x5... region (its size a power of two, up to 16 kB). onWrite is told the
+       * offset and width of each write, after it has landed.
+       * @param {number} base @param {Uint8Array} mem @param {(offset: number, width: number) => void} [onWrite]
+       */
+      mapRam(base, mem, onWrite) {
+        if (base >>> 28 !== 5 || (base & 0x3fff) || mem.length > 0x4000 || (mem.length & (mem.length - 1))) throw new Error('rp2040: a memory block must start a 16 kB block in the 0x5 region and be a power of two in size');
+        rams.set(base >>> 14, { mem: mem, view: new DataView(mem.buffer, mem.byteOffset, mem.byteLength), mask: mem.length - 1, onWrite: onWrite });
       },
       /** @param {number} addr @returns {number} */
       read32(addr) {
@@ -139,7 +165,11 @@
         if (addr & 3) throw BUS_FAULT;
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) { sram32[i >>> 2] = value; return; } throw BUS_FAULT; }
-        if (top === 0 || (top === 1 && addr - FLASH_BASE < XIP_WINDOW)) throw BUS_FAULT;   // ROM and XIP flash are read-only to the program
+        // A write to the ROM is accepted and does nothing. The Pico SDK's USB driver depends on it: endpoint 0 has no
+        // control register, so the driver holds a null pointer for it and still writes through that pointer.
+        if (top === 0 && addr < ROM_SIZE) return;
+        if (top === 0 || (top === 1 && addr - FLASH_BASE < XIP_WINDOW)) throw BUS_FAULT;   // the rest of that region is empty; XIP flash is read-only to the program
+        if (top === 5 && ramWrite(addr, value, 4)) return;
         periphWrite(addr, value);
       },
       /** @param {number} addr @param {number} value */
@@ -147,7 +177,9 @@
         if (addr & 1) throw BUS_FAULT;
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) { sram16[i >>> 1] = value; return; } throw BUS_FAULT; }
+        if (top === 0 && addr < ROM_SIZE) return;
         if (top === 0 || (top === 1 && addr - FLASH_BASE < XIP_WINDOW)) throw BUS_FAULT;
+        if (top === 5 && ramWrite(addr, value & 0xffff, 2)) return;
         // A narrow write to a register reaches it as the value repeated across the word (datasheet 2.1.4).
         const v = value & 0xffff;
         periphWrite(addr & ~3, (v | (v << 16)) >>> 0);
@@ -156,7 +188,9 @@
       write8(addr, value) {
         const top = addr >>> 28;
         if (top === 2) { const i = addr - SRAM_BASE; if (i < SRAM_SIZE) { sram[i] = value; return; } throw BUS_FAULT; }
+        if (top === 0 && addr < ROM_SIZE) return;
         if (top === 0 || (top === 1 && addr - FLASH_BASE < XIP_WINDOW)) throw BUS_FAULT;
+        if (top === 5 && ramWrite(addr, value & 0xff, 1)) return;
         const v = value & 0xff;
         periphWrite(addr & ~3, (v | (v << 8) | (v << 16) | (v << 24)) >>> 0);
       },

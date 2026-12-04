@@ -15,10 +15,11 @@ A Pico sketch runs in the in-browser JavaScript runtime (`web/js/jssketch.js`). 
 1. Processor core, memory bus, event clock, SysTick, interrupt controller, system control block. **Built**: `web/js/rp2040/{bus,cpu,ppb}.js`, `web/tests/rp2040_cpu.test.js`.
 2. Clocks, resets, GPIO, timer, UART; the boot path; the server compile path; the bridge to the solver and the serial monitor.
    **Built**: our ROM with the SDK's routines and the float library (`rom.js`, `float.js`), housekeeping (`system.js`), pins and the hardware divider (`gpio.js`), the flash interface (`xip.js`), the timer, the UARTs, the UF2 reader, and `machine.js`. Compiled Arduino-Pico sketches boot and run: LED timing, serial both ways, a pin interrupt, division, float and double arithmetic (`web/tests/rp2040_machine.test.js`; the firmware tests need a local Pico toolchain and are skipped without one).
-   **Still to do**: USB serial (Arduino's `Serial` and MicroPython's prompt both use it), the server compile path, and the bridge to the solver and serial monitor.
+   **Built since**: USB serial. `usb.js` is the chip's USB controller in device mode, written from the datasheet and the SDK's public register headers. `usbhost.js` is the computer at the other end of the cable: it resets the bus, enumerates the device, finds a CDC serial port, opens it at 115200 baud with DTR raised, and moves bytes both ways. Arduino's `Serial` works with both of the core's USB stacks, and the official MicroPython firmware reaches its prompt and runs statements typed into it (`web/tests/rp2040_usb.test.js`; the MicroPython test needs `RP2040_MICROPYTHON_UF2` set to the firmware file, which is not kept in this repository).
+   **Still to do**: the server compile path, and the bridge to the solver and serial monitor.
 3. ADC, PWM, GPIO interrupts.
 4. I2C and SPI, connected to the lab's virtual parts.
-5. PIO, the second core, USB serial, flash storage, the watchdog.
+5. PIO, the second core, flash storage.
 
 ## Known limits, stated here until the UI can state them
 - Unprivileged mode is not enforced (CONTROL.nPRIV is stored only), and the memory protection unit's registers protect nothing.
@@ -27,5 +28,7 @@ A Pico sketch runs in the in-browser JavaScript runtime (`web/js/jssketch.js`). 
 - The ROM is our own. Its floating-point routines give IEEE 754 results, which are at least as accurate as the real ROM's but not bit-identical in every case, and a call costs a few cycles, not the real routine's time.
 - Oscillators and PLLs lock instantly. The real-time clock reports running but does not keep time. The interpolators, the inter-core FIFO, and the flash mirrors above 2 MB are not built.
 - The UART hands bytes over at once: baud rate, framing and line errors are not simulated.
-- MicroPython's official firmware boots, but its prompt is on USB serial, which is not built yet. A languages list for the lab waits on that.
+- USB is modelled one whole transaction at a time: no bit timing, CRCs, line states, data-toggle checking, suspend or resume. Host mode and isochronous endpoints are not built. The emulated host opens only a CDC serial port; a program that presents another kind of USB device (a keyboard, a drive) is enumerated and then left alone, and the lab is told it has no serial port.
+- A write to the ROM is accepted and ignored. The SDK’s USB driver writes through a null pointer for endpoint 0, so this is inferred from that driver working on real boards; I have not found it stated in the datasheet.
+- MicroPython runs from its official firmware file, but saving files to the board needs flash writes to persist, and nothing in the lab loads that firmware yet.
 - The Pico W's radio is a separate chip and is out of scope.
