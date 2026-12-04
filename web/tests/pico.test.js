@@ -352,3 +352,22 @@ test('Pico projects keep their board through save and load, and tidy can draw th
   const espRows = Bom.list(Examples.newBlank('esp32'));
   assert.ok(espRows.some((r) => /ESP32 dev board/.test(r.name)));
 });
+
+test('switching a Pico project between the emulator and JavaScript rewrites only the lab\'s own starter sketches', () => {
+  for (const key of ['pico-blink', 'pico-button']) {
+    const js = Examples.EX[key]().code;
+    const cpp = Pico.counterpart(js, 'qemu');
+    assert.match(cpp, /^void setup\(\) \{/m, key);
+    assert.match(cpp, /^void loop\(\) \{/m, key);
+    assert.doesNotMatch(cpp, /\bfunction\b|===/, key);
+    assert.equal(Pico.counterpart(cpp, 'js'), js, key);
+  }
+  assert.match(Pico.counterpart(Examples.EX['pico-blink']().code, 'qemu'), /^const int LED_PIN = 15;$/m);
+  const blank = Pico.blank().code;
+  assert.equal(Pico.counterpart(blank, 'qemu'), 'void setup() {\n}\n\nvoid loop() {\n}\n');
+  // Anything the user has written, and the analog example (analog input is not emulated), is left alone.
+  assert.equal(Pico.counterpart(blank + '// mine\n', 'qemu'), null);
+  assert.equal(Pico.counterpart(Examples.EX['pico-pot']().code, 'qemu'), null);
+  assert.equal(Pico.counterpart(blank, 'js'), null);
+  assert.equal(Pico.counterpart(blank, 'circuit'), null);
+});

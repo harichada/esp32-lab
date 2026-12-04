@@ -368,7 +368,7 @@ function loop() {
     const { b, pico } = placed();
     return {
       name: 'New Pico project', mode: 'js', board: 'pico',
-      code: 'function setup() {\n}\n\nfunction loop() {\n}\n',
+      code: 'function setup() {\n}\n\nfunction loop() {\n}\n',   // the same text as BLANK_JS below
       parts: [b, pico], wires: [],
       notes: 'Raspberry Pi Pico on a breadboard. The sketch is JavaScript with arduino-pico pin numbers (GP0–GP28). QEMU stays ESP32-only.',
     };
@@ -478,8 +478,25 @@ function loop() {
     return true;
   }
 
+  const BLANK_JS = 'function setup() {\n}\n\nfunction loop() {\n}\n';
+  /** The lab's own starter sketches are plain enough to be written both ways. Only these exact texts are ever swapped. */
+  function asCpp(js) {
+    return js.replace(/^function (setup|loop)\(\)/gm, 'void $1()').replace(/^const (\w+) = (\d+);/gm, 'const int $1 = $2;').replace(/===/g, '==');
+  }
+  const TWINS = [BLANK_JS, BLINK, BUTTON].map((js) => ({ js: js, cpp: asCpp(js) }));
+  /**
+   * The same starter sketch in the other language, when `code` is one of the lab's own starters and has not been edited.
+   * `mode` is the run mode being switched to: 'qemu' is Arduino C++ on the emulator, 'js' the JavaScript runtime.
+   */
+  function counterpart(code, mode) {
+    for (const t of TWINS) {
+      if (mode === 'qemu' && code === t.js) return t.cpp;
+      if (mode === 'js' && code === t.cpp) return t.js;
+    }
+    return null;
+  }
   const api = {
-    enabled, install, installExamples, blank,
+    enabled, install, installExamples, blank, counterpart,
     gpioOf, ledBuiltin, isWlPin, writeLed, modeLed, readLed,
     analogRead, analogMilliVolts, setReadResolution, sample,
     TOP, BOT, GROUNDS, ADC, LED_GPIO, LED_W,

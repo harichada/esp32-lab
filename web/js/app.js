@@ -957,6 +957,20 @@ async function fetchRetry(u, o, n = 4) {
     return !!(window.RP2040 && RP2040.lab && RP2040.createMachine && app.proj && app.proj.mode === 'qemu'
       && /\bvoid\s+(setup|loop)\s*\(/.test(String(app.proj.code || '')));
   }
+  /** A Pico project changed between the emulator (Arduino C++) and the JavaScript runtime: bring the sketch along when the lab can. */
+  function picoLanguageSwitch() {
+    if (!picoOnly() || (app.proj.mode !== 'qemu' && app.proj.mode !== 'js')) return;
+    const code = String(app.proj.code || ''), cpp = /\bvoid\s+(setup|loop)\s*\(/.test(code);
+    const twin = window.PicoBoards && PicoBoards.counterpart ? PicoBoards.counterpart(code, app.proj.mode) : null;
+    if (twin !== null) {
+      app.proj.code = twin; loadCode();
+      toast(app.proj.mode === 'qemu' ? 'Sketch rewritten as Arduino C++. Run compiles it and starts the RP2040 emulator.' : 'Sketch rewritten as JavaScript. Run starts it in the JavaScript runtime.');
+    } else if (app.proj.mode === 'qemu' && !cpp) {
+      toast('This sketch is JavaScript. Rewrite it as Arduino C++ (void setup and void loop) and Run will use the RP2040 emulator.', true);
+    } else if (app.proj.mode === 'js' && cpp) {
+      toast('This sketch is Arduino C++. The JavaScript runtime needs function setup() and function loop().', true);
+    }
+  }
   /** Build the sketch for the Pico and run it on the emulated RP2040. */
   async function startPicoFirmware(mcu) {
     const run = app.run = { kind: 'rp2040', t0: performance.now(), sketch: null };
@@ -1020,7 +1034,7 @@ async function fetchRetry(u, o, n = 4) {
       const sk = new JsSketchMod.JsSketch(app.proj.code, { sim: app.sim, espPart: mcu, serial: serialAppend, onError: (e) => { serialAppend('\n[JS error] ' + e.message + '\n'); setStatus('err', 'error'); } });
       app.run = { kind: 'js', sketch: sk, t0: performance.now() };
       setStatus('run', mcu.type === 'pico' ? 'running (Pico JS sketch)' : 'running (JS sketch)');
-      if (mcu.type === 'pico' && app.proj.mode !== 'js') serialAppend('\n[Raspberry Pi Pico runs in the browser. QEMU is ESP32-only.]\n');
+      if (mcu.type === 'pico' && app.proj.mode !== 'js') serialAppend('\n[This sketch is JavaScript, so it runs in the JavaScript runtime. Write it as Arduino C++ (void setup and void loop) to run it on the RP2040 emulator.]\n');
       try { await sk.start(); } catch (e) { return; }
       return;
     }
@@ -2347,7 +2361,7 @@ async function fetchRetry(u, o, n = 4) {
     $('#bUndo').onclick = () => app.editor.undo(); $('#bRedo').onclick = () => app.editor.redo(); $('#bRot').onclick = () => app.editor.rotateSel(); $('#bDel').onclick = () => app.editor.deleteSel();
     $('#bSave').onclick = save; $('#bDownload').onclick = download; $('#fileIn').onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; }; $('#bFit').onclick = () => { if (viewMode === '3d' && app.view3d && app.view3d.fit) app.view3d.fit(); else if (viewMode === 'schematic' && app.schematic) app.schematic.fit(); else app.editor.fit(); };
     $('#tabs').onclick = (e) => { if (!UI.dockTabClick(e)) return; const tab = UI.restoreDock(); if (tab === 'dev') { renderDevices(); drawIr(); } if (tab === 'net') { app.netlog.dirty = true; app.netlog.render(); } };
-    $('#selMode').onchange = (e) => { if (!beforeEdit()) { e.target.value = app.proj.mode; return; } app.proj.mode = e.target.value; autosave(); modeNote(); renderFileTabs(); };
+    $('#selMode').onchange = (e) => { if (!beforeEdit()) { e.target.value = app.proj.mode; return; } app.proj.mode = e.target.value; picoLanguageSwitch(); autosave(); modeNote(); renderFileTabs(); };
     $('#fileTabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; syncCode(); if (b.dataset.f === '+') { const n = prompt('File name (e.g. config.h)'); if (!n || !/^[\w.-]+\.(h|hpp|c|cpp|ino)$/.test(n)) return; if (!beforeEdit()) return; app.proj.files[n] = ''; autosave(); app.file = n; } else app.file = b.dataset.f; renderFileTabs(); loadCode(); };
     $('#code').addEventListener('beforeinput', beforeEdit); $('#inDefines').addEventListener('beforeinput', beforeEdit);
     $('#code').addEventListener('input', () => {

@@ -91,7 +91,7 @@
     return 'esp32';
   }
   function runAsLabel(kind) {
-    return kind === 'pico' ? 'Arduino C++ (Pico)' : 'Arduino C++ (ESP32)';
+    return kind === 'pico' ? 'Arduino C++ (Pico emulator)' : 'Arduino C++ (ESP32)';
   }
   function available() { return picoEnabled() ? ['esp32', 'pico'] : ['esp32']; }
   function box() {

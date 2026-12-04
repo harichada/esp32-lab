@@ -118,8 +118,8 @@ test('the run-as label names the open board and switches back', async ({ page })
   await page.locator('#ui3Pick [data-board="pico"]').click();
   await page.locator('#ui3Gallery [data-ex="pico-blink"]').click();
   await expect(page.locator('#ui3Mode')).toHaveValue('js');
-  await expect(page.locator('#ui3Mode option[value="qemu"]')).toHaveText('Arduino C++ (Pico)');
-  await expect(page.locator('#selMode option[value="qemu"]')).toHaveText('Arduino C++ (Pico)');
+  await expect(page.locator('#ui3Mode option[value="qemu"]')).toHaveText('Arduino C++ (Pico emulator)');
+  await expect(page.locator('#selMode option[value="qemu"]')).toHaveText('Arduino C++ (Pico emulator)');
   await page.evaluate(() => (window as unknown as { app: { cmd: { loadExample: (k: string) => Promise<unknown> } } }).app.cmd.loadExample('blink'));
   await expect(page.locator('#ui3Mode')).toHaveValue('qemu');
   await expect(page.locator('#ui3Mode option[value="qemu"]')).toHaveText('Arduino C++ (ESP32)');
@@ -132,7 +132,7 @@ test('the run-as label names the open board and switches back', async ({ page })
   await page.locator('#boardHome [data-board="pico"]').click();
   await page.locator('#boardGallery [data-ex="pico-blink"]').click();
   await expect(page.locator('#selMode')).toHaveValue('js');
-  await expect(page.locator('#selMode option[value="qemu"]')).toHaveText('Arduino C++ (Pico)');
+  await expect(page.locator('#selMode option[value="qemu"]')).toHaveText('Arduino C++ (Pico emulator)');
   expect(errors).toEqual([]);
 });
 

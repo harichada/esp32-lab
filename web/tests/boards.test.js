@@ -61,7 +61,7 @@ test('board cards count the shared list, and the run-as label follows the board'
   const html = Boards.cardsHtml('board-choice');
   assert.match(html, /data-board="esp32"[\s\S]*42 examples/);
   assert.match(html, /data-board="pico"[\s\S]*3 examples/);
-  assert.equal(Boards.runAsLabel('pico'), 'Arduino C++ (Pico)');
+  assert.equal(Boards.runAsLabel('pico'), 'Arduino C++ (Pico emulator)');
   assert.equal(Boards.runAsLabel('esp32'), 'Arduino C++ (ESP32)');
   assert.equal(Boards.boardKind({ board: 'pico', parts: [{ type: 'pico' }] }), 'pico');
   assert.equal(Boards.boardKind({ board: 'esp32', parts: [{ type: 'esp32' }] }), 'esp32');
