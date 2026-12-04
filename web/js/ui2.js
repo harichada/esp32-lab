@@ -1186,7 +1186,7 @@ void loop() {
     }
     const run = app().run;
     if (!wired || coachRun !== run) { resetCoachEvidence(); coachRun = run; }
-    const running = !!run && (run.kind === 'qemu' || run.kind === 'js') && document.body.classList.contains('running');
+    const running = !!run && (run.kind === 'qemu' || run.kind === 'js' || run.kind === 'rp2040') && document.body.classList.contains('running');
     syncCoachGPIO();
     if (wired && running) {
       const state = app().sim.partState(led), current = Math.abs(state.i), voltage = app().sim.pinVoltage(esp, pin.name);

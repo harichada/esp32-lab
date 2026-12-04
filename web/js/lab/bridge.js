@@ -17,7 +17,7 @@
 
   /** @type {Record<string, (p: any) => boolean>} */
   const VALID = {
-    lifecycle: (p) => !!STATES[/** @type {keyof typeof STATES} */ (p.state)] && (p.kind === null || p.kind === 'qemu' || p.kind === 'js') && isStr(p.text),
+    lifecycle: (p) => !!STATES[/** @type {keyof typeof STATES} */ (p.state)] && (p.kind === null || p.kind === 'qemu' || p.kind === 'js' || p.kind === 'rp2040') && isStr(p.text),
     netlist: (p) => isNum(p.parts) && isNum(p.wires) && isNum(p.rev) && (p.board === null || !!BOARDS[/** @type {Lab.BoardId} */ (p.board)]),
     selection: (p) => strOrNull(p.partId) && strOrNull(p.wireId),
     serial: (p) => isStr(p.text),

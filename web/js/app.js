@@ -477,6 +477,12 @@ async function fetchRetry(u, o, n = 4) {
   }
   function modeNote() {
     syncRunAs();
+    if (picoOnly() && picoFirmwareProject()) {
+      const hint = $('#executionHint');
+      if (hint) hint.textContent = 'Arduino C++ is compiled on the server for the Raspberry Pi Pico and runs on an RP2040 emulator in this browser.';
+      $('#modeNote').innerHTML = '<b>Real Pico firmware.</b> Compiled by arduino-cli (arduino-pico core) and run instruction by instruction on an RP2040 emulator in this browser. Digital pins, timing, UART and USB Serial work. <span class="warn">Not emulated yet: analogRead, analogWrite/PWM, I2C, SPI, PIO, the second core, and the Pico W radio.</span> A busy program can run slower than real time.';
+      return;
+    }
     if (picoOnly()) {
       const hint = $('#executionHint');
       if (hint) hint.textContent = 'JavaScript runs in this browser with Raspberry Pi Pico pin numbers (arduino-pico). No compile step.';
@@ -946,6 +952,50 @@ async function fetchRetry(u, o, n = 4) {
     const n = parseInt(h, 10);
     return Number.isFinite(n) && n > 0 && n < 120 ? n : 3;
   }
+  /** A Pico project whose sketch is Arduino C++ (void setup / void loop), not the JavaScript the Pico examples use. */
+  function picoFirmwareProject() {
+    return !!(window.RP2040 && RP2040.lab && RP2040.createMachine && app.proj && app.proj.mode === 'qemu'
+      && /\bvoid\s+(setup|loop)\s*\(/.test(String(app.proj.code || '')));
+  }
+  /** Build the sketch for the Pico and run it on the emulated RP2040. */
+  async function startPicoFirmware(mcu) {
+    const run = app.run = { kind: 'rp2040', t0: performance.now(), sketch: null };
+    setCompilePhase('building');
+    setStatus('busy', BUILDING_TEXT); $('#buildLog').textContent = BUILDING_TEXT + '\n';
+    const req = { sketch: app.proj.code, files: app.proj.files, defines: app.proj.defines };
+    if (window.GuestParts && GuestParts.enabled()) req.parts = GuestParts.partTypes(app.proj);
+    const res = await RP2040.lab.build(req);
+    if (app.run !== run) return 'stopped';
+    $('#buildLog').textContent = res.log;
+    if (app.codeview) app.codeview.setLog(res.log);
+    if (!res.ok) {
+      setCompilePhase('idle');
+      app.run = null;
+      const plain = res.reason === 'pico_toolchain' ? 'This server cannot build Raspberry Pi Pico firmware. Arduino C++ for the Pico needs the Pico compiler on the server.'
+        : res.reason === 'compile' ? 'The sketch did not compile. The build log has the error.' : res.log;
+      setStatus('err', res.reason === 'offline' ? 'Offline' : res.reason === 'compile' ? 'compile error' : 'error');
+      serialAppend('\n[' + plain + ']\n');
+      return 'failed';
+    }
+    let runner;
+    try {
+      runner = RP2040.lab.createRunner({
+        sim: app.sim, part: mcu, serial: serialAppend,
+        onError: (message) => { serialAppend('\n[' + message + ']\n'); setStatus('err', 'error'); },
+      });
+      runner.load(res.bytes);
+    }
+    catch (e) {
+      app.run = null; setCompilePhase('idle'); setStatus('err', 'error');
+      serialAppend('\n[The compiled firmware could not be loaded: ' + (e && e.message || e) + ']\n');
+      return 'failed';
+    }
+    run.sketch = runner; run.t0 = performance.now();
+    setCompilePhase('running');
+    setStatus('run', 'running (Pico firmware on the RP2040 emulator)');
+    serialAppend('\n[Compiled for the Raspberry Pi Pico' + (res.cached ? ' (cached build)' : '') + '. Running on the in-browser RP2040 emulator.]\n');
+    return 'running';
+  }
   async function startRun() {
     if (window.GuestParts && GuestParts.projectBlocked(app.proj)) {
       GuestParts.promptProject(app.proj);
@@ -963,6 +1013,9 @@ async function fetchRetry(u, o, n = 4) {
       serialAppend('\n[circuit simulation started — no ESP32 in this circuit, so there is no firmware to compile]\n'); return;
     }
     app.sim.resetState(); uartBuf = ''; app.lastBits = null; app.i2c = {}; app.i2cCur = null; app.spi = {}; app.spiMask = -1;
+    // A Pico project written in Arduino C++ is compiled for the RP2040 and runs on the in-browser emulator.
+    // A JavaScript Pico sketch, whatever its saved mode, keeps running in the JavaScript runtime below.
+    if (mcu.type === 'pico' && !esp && picoFirmwareProject()) { await startPicoFirmware(mcu); return; }
     if (app.proj.mode === 'js' || (mcu.type === 'pico' && !esp)) {
       const sk = new JsSketchMod.JsSketch(app.proj.code, { sim: app.sim, espPart: mcu, serial: serialAppend, onError: (e) => { serialAppend('\n[JS error] ' + e.message + '\n'); setStatus('err', 'error'); } });
       app.run = { kind: 'js', sketch: sk, t0: performance.now() };
@@ -1555,7 +1608,7 @@ async function fetchRetry(u, o, n = 4) {
       busy = true;
       try {
         const r = app.run;
-        if (r && r.kind === 'js' && r.sketch.running) await r.sketch.runUntil(r.sketch.now + dt, (h) => app.sim.advance(h));
+        if (r && (r.kind === 'js' || r.kind === 'rp2040') && r.sketch && r.sketch.running) await r.sketch.runUntil(r.sketch.now + dt, (h) => app.sim.advance(h));
         else app.sim.advance(dt);
         if (r && r.kind === 'qemu') replyInputs(false);
       } catch (e) { console.error(e); }
@@ -1600,7 +1653,7 @@ async function fetchRetry(u, o, n = 4) {
     if (app.editor) for (const [id, g] of app.editor.partEls) g.classList.toggle('warn', w.some((x) => x.id === id));
   }
   function updatePanels() {
-    const r = app.run; $('#stTime').textContent = r ? ` · ${(r.kind === 'js' ? r.sketch.now : (performance.now() - (r.tq || r.t0)) / 1000).toFixed(1)} s` : '';
+    const r = app.run; $('#stTime').textContent = r ? ` · ${(r.kind === 'js' || (r.kind === 'rp2040' && r.sketch) ? r.sketch.now : (performance.now() - (r.tq || r.t0)) / 1000).toFixed(1)} s` : '';
     renderWarnings();
     if (!document.body.classList.contains('c-side')) updateReadouts();
     if (app.devDirty || frame % 30 === 0) { if ($('#tab-dev').classList.contains('on')) renderDevices(); }
@@ -2314,7 +2367,7 @@ async function fetchRetry(u, o, n = 4) {
     $('#cbOrtho').checked = clStorage.local.getItem('esp32lab.ortho') !== '0'; app.editor.ortho = $('#cbOrtho').checked; $('#cbOrtho').onchange = (e) => { app.editor.ortho = e.target.checked; clStorage.local.setItem('esp32lab.ortho', e.target.checked ? '1' : '0'); };
     app.editor.setHint();
     $('#code').addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); if (!beforeEdit()) return; const t = e.target, s = t.selectionStart; t.setRangeText('  ', s, t.selectionEnd, 'end'); syncCode(); autosave(); } });
-    $('#serialIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { sendRun({ t: 'uart', d: e.target.value + '\n' }); serialAppend('» ' + e.target.value + '\n'); e.target.value = ''; } });
+    $('#serialIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { if (app.run && app.run.kind === 'rp2040' && app.run.sketch) { if (!app.run.sketch.write(e.target.value + '\n')) serialAppend('[The board is not reading its serial port, so this was not delivered.]\n'); } else sendRun({ t: 'uart', d: e.target.value + '\n' }); serialAppend('» ' + e.target.value + '\n'); e.target.value = ''; } });
     $('#bSerialClr').onclick = serialClear; serialClear();
     $('#cbSerTs').onchange = serialRender; $('#cbFollow').onchange = serialRender;
     $('#bSerialCopy').onclick = async () => { try { await navigator.clipboard.writeText(app.serialText); toast('Serial output copied'); } catch (e) { toast('Copy failed', true); } };

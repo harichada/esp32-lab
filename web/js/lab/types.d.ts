@@ -6,7 +6,7 @@ declare namespace Lab {
   type CapabilityStatus = 'fully_implemented' | 'partially_emulated' | 'visual_only' | 'unsupported';
 
   interface EventPayloads {
-    lifecycle: { state: 'idle' | 'compiling' | 'running' | 'error'; kind: 'qemu' | 'js' | null; text: string };
+    lifecycle: { state: 'idle' | 'compiling' | 'running' | 'error'; kind: 'qemu' | 'js' | 'rp2040' | null; text: string };
     netlist: { parts: number; wires: number; rev: number; board: BoardId | null };
     selection: { partId: string | null; wireId: string | null };
     serial: { text: string };

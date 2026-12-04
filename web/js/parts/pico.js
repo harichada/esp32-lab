@@ -283,6 +283,42 @@ function loop() {
   delay(20);
 }
 `;
+  const FIRMWARE = `// Real Pico firmware: this is Arduino C++, compiled for the RP2040.
+// Button between GP15 (physical pin 20) and GND, with the internal pull-up.
+// GP16 (physical pin 21) drives the LED through 220 Ω.
+// The onboard LED on GP25 blinks on its own, to show the program is alive.
+const int BUTTON_PIN = 15;
+const int LED_PIN = 16;
+
+bool wasPressed = false;
+unsigned long lastBlink = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+  bool pressed = digitalRead(BUTTON_PIN) == LOW;
+  digitalWrite(LED_PIN, pressed ? HIGH : LOW);
+  if (pressed != wasPressed) {
+    wasPressed = pressed;
+    Serial.println(pressed ? "Button pressed" : "Button released");
+  }
+  if (millis() - lastBlink >= 250) {
+    lastBlink = millis();
+    digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+  }
+  while (Serial.available()) {
+    String line = Serial.readStringUntil('\\n');
+    Serial.print("You typed: ");
+    Serial.println(line);
+  }
+  delay(5);
+}
+`;
   const POT = `// Potentiometer across 3V3 (physical pin 36) and the bottom GND rail. Pico
 // ground on physical pin 18 holds that rail at 0 V. The wiper is GP26,
 // physical pin 31, ADC0.
@@ -399,7 +435,15 @@ function loop() {
     };
   }
 
-  const FACTORIES = { 'pico-blink': exBlink, 'pico-button': exButton, 'pico-pot': exPot };
+  // Not in the gallery yet: opened with ?ex=pico-firmware. Same circuit as the button example, as real firmware.
+  function exFirmware() {
+    const proj = exButton();
+    return Object.assign({}, proj, {
+      name: 'Pico button + LED (real firmware)', mode: 'qemu', code: FIRMWARE,
+      notes: 'The same circuit as the Pico button example. This sketch is Arduino C++: it is compiled for the Raspberry Pi Pico and runs on the RP2040 emulator in the browser. Hold the button (or press B) to light the LED on GP16. The onboard LED blinks twice a second, and the serial monitor shows the button and echoes what you type.',
+    });
+  }
+  const FACTORIES = { 'pico-blink': exBlink, 'pico-button': exButton, 'pico-pot': exPot, 'pico-firmware': exFirmware };
   const ROWS = [
     ['pico-blink', 'Pico Blink', 'Raspberry Pi Pico'],
     ['pico-button', 'Pico button + LED', 'Raspberry Pi Pico'],
@@ -409,6 +453,7 @@ function loop() {
   function installExamples() {
     const E = root.Examples;
     if (!E || !E.EX || !E.LIST || !root.Parts || !root.Parts.T.pico) return false;
+    if (!E.EX['pico-firmware']) E.EX['pico-firmware'] = FACTORIES['pico-firmware'];
     for (const [key, name, group] of ROWS) {
       if (!E.EX[key]) E.EX[key] = FACTORIES[key];
       let row = E.LIST.find((item) => item[0] === key);

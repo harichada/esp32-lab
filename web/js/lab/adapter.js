@@ -52,7 +52,7 @@
     status(/** @type {string} */ kind, /** @type {string} */ text, /** @type {any} */ app) {
       const state = /** @type {Lab.EventPayloads['lifecycle']['state']} */ (KIND[/** @type {keyof typeof KIND} */ (kind)] || 'idle');
       const run = app && app.run;
-      bridge.emit('lifecycle', { state: state, kind: run && (run.kind === 'qemu' || run.kind === 'js') ? run.kind : null, text: String(text == null ? '' : text) });
+      bridge.emit('lifecycle', { state: state, kind: run && (run.kind === 'qemu' || run.kind === 'js' || run.kind === 'rp2040') ? run.kind : null, text: String(text == null ? '' : text) });
     },
     serial(/** @type {string} */ text) { bridge.emit('serial', { text: String(text) }); },
     warnings(/** @type {{ id?: string, msg: string }[]} */ list) {

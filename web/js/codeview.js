@@ -5,7 +5,8 @@
   const TY = 'void bool char int short long float double signed unsigned uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t int64_t size_t String byte boolean word IPAddress WiFiUDP HTTPClient WiFiClient';
   const AR = 'HIGH LOW INPUT OUTPUT INPUT_PULLUP INPUT_PULLDOWN Serial WiFi LED_BUILTIN setup loop pinMode digitalWrite digitalRead analogRead analogWrite delay millis micros ledcWrite ledcAttach Wire SPI';
   const kw = new Set(KW.split(' ')), ty = new Set(TY.split(' ')), ar = new Set(AR.split(' '));
-  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  // Quotes too: compiler messages are written into title="..." attributes, and a message can quote project text.
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const RE = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(^[ \t]*#[ \t]*\w+)|(\b0x[0-9a-fA-F]+[uUlL]*\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[fFuUlL]*\b)|([A-Za-z_]\w*)(?=\s*\()|([A-Za-z_]\w*)/gm;
   function highlight(src) {
     let out = '', last = 0, m; RE.lastIndex = 0;

@@ -32,7 +32,7 @@
     { id: 'esp32.buttons', board: 'esp32', label: 'EN and BOOT buttons', status: 'visual_only',
       note: 'The buttons are drawn on the board and cannot be pressed in this view. Use Run and Stop to restart the firmware.' },
     { id: 'pico.firmware', board: 'pico', label: 'Sketch runtime', status: 'partially_emulated',
-      note: 'The Pico sketch runs in the in-browser JavaScript runtime (pinMode, digitalWrite, digitalRead, analogRead, analogWrite, delay, Serial). It is not compiled to RP2040 code and does not run in QEMU.' },
+      note: 'A JavaScript Pico sketch runs in the in-browser JavaScript runtime (pinMode, digitalWrite, digitalRead, analogRead, analogWrite, delay, Serial) and is not compiled to RP2040 code. A Pico project set to Arduino C++ is compiled for the RP2040 and runs on an in-browser emulator of the chip: digital pins, timing, UART and USB Serial work there, and analog input, PWM, I2C, SPI, PIO and the second core do not yet. Neither runs in QEMU.' },
     { id: 'pico.gpio', board: 'pico', label: 'Digital GPIO', status: 'partially_emulated',
       note: 'Pin calls from the JavaScript runtime drive the circuit solver. RP2040 pad timing is not modelled.' },
     { id: 'pico.adc', board: 'pico', label: 'ADC', status: 'partially_emulated',

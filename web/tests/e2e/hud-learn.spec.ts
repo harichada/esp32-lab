@@ -204,7 +204,7 @@ test('What is emulated lists the lab’s own capability records, filters by stat
   // The Pico is honest about its runtime.
   await page.locator('#hudBoard').selectOption('pico');
   await page.locator('[data-lstatus="all"]').click();
-  await expect(page.locator('#hudLearnPane-emulated tr[data-cap="pico.firmware"]')).toContainText('It is not compiled to RP2040 code and does not run in QEMU.');
+  await expect(page.locator('#hudLearnPane-emulated tr[data-cap="pico.firmware"]')).toContainText('runs on an in-browser emulator of the chip');
   await expect(page.locator('#hudLearnPane-emulated tr[data-cap="pico.pio"]')).toContainText('Not supported');
   await expect(page.locator('#hudLearnPane-emulated tr[data-cap^="esp32."]')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -273,7 +273,7 @@ test('Compare shows both boards row by row, with the lab’s status beside the h
   await expect(cell('wireless', 'esp32')).toContainText('In the lab: Partially emulated');
   await expect(cell('wireless', 'pico')).toContainText('In the lab: Not supported');
   await expect(cell('pio', 'pico')).toContainText('In the lab: Not supported');
-  await expect(cell('cpu', 'pico')).toContainText('does not run in QEMU');
+  await expect(cell('cpu', 'pico')).toContainText('Neither runs in QEMU.');
   // Example counts are the lab's own list, the same number the Examples button shows.
   const counts = await page.evaluate(() => { const b = (window as unknown as W).Boards; return [b.count('esp32'), b.count('pico')]; });
   expect(counts).toEqual([42, 3]);

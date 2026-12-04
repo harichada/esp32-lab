@@ -60,7 +60,7 @@
   };
   I.clearAll = function () { for (const c of I.ch) c.buf.clear(); for (const w of I.watch) w.buf.clear(); for (const l of I.lanes) { l.buf.clear(); l.lastV = -1; } I.lastT = -1; I.frozen = null; I.trigT = null; };
   // finer solver step while a fast timebase is on screen (so 50 µs/div shows real edges, not 0.5 ms stairs)
-  I.wantStep = function () { if (!I.ch.some((c) => c.on) || I.frozen || !I._vis || (root.app && root.app.run && root.app.run.kind === 'js')) return 5e-4; return Math.max(2e-6, Math.min(5e-4, I.tdiv * HDIV / 400)); };
+  I.wantStep = function () { if (!I.ch.some((c) => c.on) || I.frozen || !I._vis || (root.app && root.app.run && (root.app.run.kind === 'js' || root.app.run.kind === 'rp2040'))) return 5e-4; return Math.max(2e-6, Math.min(5e-4, I.tdiv * HDIV / 400)); };
 
   // ---------------- probing API ----------------
   I.nextFree = () => (I.ch.find((c) => !c.on) || I.ch[I.sel - 1] || I.ch[0]);

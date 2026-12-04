@@ -97,6 +97,10 @@ QEMU = os.environ.get('QEMU_BIN') or first(HOME / 'qemu-gpio/bin/qemu-system-xte
 ROMDIR = os.environ.get('QEMU_ROM_DIR') or first(HOME / 'qemu-gpio/share/qemu', HOME / 'qemu/qemu/share/qemu', HOME / 'qemu-src/pc-bios')
 CLI = os.environ.get('ARDUINO_CLI') or shutil.which('arduino-cli') or str(HOME / 'bin/arduino-cli')
 FQBN = os.environ.get('ESP32_FQBN', 'esp32:esp32:esp32doit-devkit-v1')   # DOIT DevKit V1 (DIO flash; QEMU flash model doesn't do QIO)
+# Raspberry Pi Pico: compiled here, run in the browser's RP2040 emulator (web/js/rp2040). No QEMU is involved.
+PICO_FQBN = os.environ.get('PICO_FQBN', 'rp2040:rp2040:rpipico')
+PICO_MAX_IMAGE = 2 * 2 * 1024 * 1024   # a UF2 is about twice its payload, and the board has 2 MB of flash
+UF2_MAGIC = b'UF2\n'
 BUILDS = Path(os.environ.get('SIM_BUILD_DIR', tempfile.gettempdir())) / 'esp32sim-builds'
 BUILDS.mkdir(parents=True, exist_ok=True)
 SHIMS = HERE / 'shims'
@@ -683,8 +687,11 @@ def _warm_running() -> bool:
     task = _netstack_warm_task
     return task is not None and task is not asyncio.current_task() and not task.done()
 
-def _build_key(sketch, files, defines, net, netmode, simlibs) -> str:
-    blob = [sketch, files, defines, net, netmode, FQBN, SHIM_VER if (net or simlibs) else '', simlibs]
+def _build_key(sketch, files, defines, net, netmode, simlibs, board: str = 'esp32') -> str:
+    if board == 'pico':
+        blob = ['pico', sketch, files, PICO_FQBN]   # defines are not applied to Pico builds, so they are not part of the key
+    else:
+        blob = [sketch, files, defines, net, netmode, FQBN, SHIM_VER if (net or simlibs) else '', simlibs]
     return hashlib.sha256(json.dumps(blob, sort_keys=True).encode()).hexdigest()[:16]
 
 def _reject(log: str, status: int | None = None):
@@ -716,6 +723,11 @@ def _compile_plan(req: dict):
         return JSONResponse({'ok': False, 'log': 'Sketch is empty.'}, 400)
     if len(sketch) + sum(len(v) for v in files.values()) > MAX_BODY:
         return JSONResponse({'ok': False, 'log': 'sources too large'}, 413)
+    # Anything but the exact word is the ESP32, so an unknown value can never choose a compiler.
+    board = 'pico' if req.get('board') == 'pico' else 'esp32'
+    if board == 'pico' and not (pico_enabled() and _pico_core_ready()):
+        return JSONResponse({'ok': False, 'reason': 'pico_toolchain',
+                             'log': 'This server has no Raspberry Pi Pico compiler installed.'})
     blocked = diskkeep.blocked_define_reason(req.get('defines'))
     if blocked:
         return _reject(blocked)
@@ -735,6 +747,12 @@ def _compile_plan(req: dict):
         err = compileguard.audit_texts(sketch, files, defines=defines)
         if err:
             return _reject(err)
+    if board == 'pico':
+        # No network stack and no simulator libraries: the firmware runs on an emulated chip, not in QEMU.
+        key = _build_key(sketch, files, [], False, None, [], board='pico')
+        bdir = BUILDS / key
+        return {'sketch': sketch, 'files': files, 'defines': [], 'net': False, 'netmode': None,
+                'simlibs': [], 'key': key, 'bdir': bdir, 'img': bdir / 'flash.bin', 'board': 'pico'}
     # Includes choose the stack. net and netShim on the request are ignored.
     net = bool(re.search(r'#include\s*[<"](WiFi|HTTPClient|WiFiUdp)\.h', sketch + ''.join(files.values())))
     netmode = 'lwip' if net else None
@@ -743,7 +761,7 @@ def _compile_plan(req: dict):
     key = _build_key(sketch, files, defines, net, netmode, simlibs)
     bdir = BUILDS / key
     return {'sketch': sketch, 'files': files, 'defines': defines, 'net': net, 'netmode': netmode,
-            'simlibs': simlibs, 'key': key, 'bdir': bdir, 'img': bdir / 'flash.bin'}
+            'simlibs': simlibs, 'key': key, 'bdir': bdir, 'img': bdir / 'flash.bin', 'board': 'esp32'}
 
 def _rate_limited():
     return JSONResponse({'ok': False, 'log': 'another compile is running, retry shortly', 'reason': 'rate'},
@@ -955,7 +973,7 @@ async def _compile_holding_lock(owner, plan, *, rebuild_netstack: bool = False):
     try:
         if plan['img'].exists() and not (rebuild_netstack and not _netstack_cached(plan['defines'])):
             return _attach_notice(
-                _cached_compile(plan['key'], plan['bdir'], plan['net'], plan['netmode']),
+                _cached_compile(plan['key'], plan['bdir'], plan['net'], plan['netmode'], plan['board']),
                 plan['sketch'], plan['files'])
         roots = _cache_roots()
         try:
@@ -968,7 +986,8 @@ async def _compile_holding_lock(owner, plan, *, rebuild_netstack: bool = False):
         try:
             with diskkeep.request_build_dir() as work:
                 return await _compile_in(work, plan['bdir'], plan['key'], plan['sketch'], plan['files'],
-                                         plan['defines'], plan['net'], plan['netmode'], plan['simlibs'])
+                                         plan['defines'], plan['net'], plan['netmode'], plan['simlibs'],
+                                         board=plan['board'])
         finally:
             try:
                 diskkeep.forget_sketch_builds_since(roots, started)
@@ -1048,7 +1067,7 @@ async def _compile_request_inner(req: dict, *, queue: bool = False, rebuild_nets
     # A firmware hit does not wait, and it does not count as this tab's in-flight compile.
     if plan['img'].exists() and not rebuild_netstack:
         return _attach_notice(
-            _cached_compile(plan['key'], plan['bdir'], plan['net'], plan['netmode']),
+            _cached_compile(plan['key'], plan['bdir'], plan['net'], plan['netmode'], plan['board']),
             plan['sketch'], plan['files'])
     if queue:
         # The startup warm-up. It may wait for a user compile, then it owns the lock.
@@ -1083,14 +1102,42 @@ async def _compile_request_inner(req: dict, *, queue: bool = False, rebuild_nets
         finally:
             _compile_worker_clear()
 
-def _cached_compile(key, bdir, net, netmode):
+def _cached_compile(key, bdir, net, netmode, board: str = 'esp32'):
     t0 = time.perf_counter()
     try: diskkeep.touch_firmware(bdir / 'flash.bin')
     except OSError: pass
     try: log = sanitize((bdir / 'log.txt').read_text())
     except OSError: log = ''
     log = diskkeep.cached_build_log(log, time.perf_counter() - t0)
-    return {'ok': True, 'id': key, 'cached': True, 'log': log, 'netShim': net, 'net': netmode}
+    return {'ok': True, 'id': key, 'cached': True, 'log': log, 'netShim': net, 'net': netmode, 'board': board}
+
+def _pico_core_ready() -> bool:
+    """True when arduino-cli and the Raspberry Pi Pico core are both on this machine."""
+    if not CLI or not Path(CLI).is_file():
+        return False
+    # The compile uses the data directory that holds the ESP32 core, so the Pico core has to be in that one.
+    data = compileguard.arduino_data_dir()
+    if data is not None:
+        return (data / 'packages' / 'rp2040' / 'hardware' / 'rp2040').is_dir()
+    # A machine with no ESP32 core at all (a development machine set up for the Pico only).
+    for c in (os.environ.get('ARDUINO_DIRECTORIES_DATA'), os.environ.get('ARDUINO_DATA_DIR'),
+              str(HOME / '.arduino15'), str(HOME / '.esp32lab' / 'arduino15')):
+        if c and (Path(c) / 'packages' / 'rp2040' / 'hardware' / 'rp2040').is_dir():
+            return True
+    return False
+
+def pico_image(outdir: Path) -> Path:
+    """The UF2 arduino-cli produced for a Pico sketch, checked before it is published."""
+    found = sorted(outdir.glob('*.ino.uf2'))
+    if not found:
+        raise RuntimeError('no Pico firmware produced')
+    image = found[0]
+    size = image.stat().st_size
+    with open(image, 'rb') as f:
+        head = f.read(4)
+    if head != UF2_MAGIC or size % 512 or not 0 < size <= PICO_MAX_IMAGE:
+        raise RuntimeError('the Pico firmware file is not a valid UF2')
+    return image
 
 _TC = None
 _HEADERS = None
@@ -1333,7 +1380,7 @@ async def _kill_compile_group(proc, grace: float) -> None:
         _close_compile_transport(proc)
 
 
-async def _compile_in(work, bdir, key, sketch, files, defines, net, netmode, simlibs):
+async def _compile_in(work, bdir, key, sketch, files, defines, net, netmode, simlibs, *, board: str = 'esp32'):
     """Run arduino-cli with --output-dir inside `work`. The caller deletes `work` and the sketch build tree."""
     sk = work / 'sketch'; out = work / 'out'
     sk.mkdir(parents=True); out.mkdir()
@@ -1355,11 +1402,12 @@ async def _compile_in(work, bdir, key, sketch, files, defines, net, netmode, sim
     scratch = compileguard.begin_build_scratch(work)
     try:
         return await _compile_sandboxed(
-            work, bdir, key, sketch, files, defines, net, netmode, simlibs, sk, out, scratch)
+            work, bdir, key, sketch, files, defines, net, netmode, simlibs, sk, out, scratch, board=board)
     finally:
         compileguard.end_build_scratch(scratch)
 
-async def _compile_sandboxed(work, bdir, key, sketch, files, defines, net, netmode, simlibs, sk, out, scratch):
+async def _compile_sandboxed(work, bdir, key, sketch, files, defines, net, netmode, simlibs, sk, out, scratch,
+                            *, board: str = 'esp32'):
     """Compile with ``scratch`` as the only writable Arduino cache."""
     _begin_progress()
     use_stack = False
@@ -1382,7 +1430,8 @@ async def _compile_sandboxed(work, bdir, key, sketch, files, defines, net, netmo
             _stage('Building network stack (first time, about 40 s)...')
     else:
         _stage('Compiling sketch...')
-    cmd = [CLI, 'compile', '-b', FQBN, '--output-dir', str(out), '--warnings', 'none']
+    pico = board == 'pico'
+    cmd = [CLI, 'compile', '-b', PICO_FQBN if pico else FQBN, '--output-dir', str(out), '--warnings', 'none']
     c_flags = cpp_flags = diskkeep.extra_flags_value(defines) if defines else ''
     elf_flags = ''
     if netmode == 'lwip':
@@ -1394,16 +1443,21 @@ async def _compile_sandboxed(work, bdir, key, sketch, files, defines, net, netmo
         if use_stack:
             elf_flags += ' ' + ' '.join(str(p) for p in objs)
         cmd += ['--library', str(SHIMS / 'QemuEth')]
-    try:
-        recipe = compileguard.toolchain_recipe(c_flags=c_flags, cpp_flags=cpp_flags, elf_flags=elf_flags)
-    except compileguard.ToolchainError:
-        return _reject(compileguard.SANDBOX_MSG)
+    if pico:
+        # The pinned-compiler recipe names the ESP32 toolchain. The Pico core's own recipe is used as it
+        # is, and per-project defines are not applied to Pico builds yet.
+        recipe = None
+    else:
+        try:
+            recipe = compileguard.toolchain_recipe(c_flags=c_flags, cpp_flags=cpp_flags, elf_flags=elf_flags)
+        except compileguard.ToolchainError:
+            return _reject(compileguard.SANDBOX_MSG)
     if recipe:
         # The real xtensa-esp-elf binaries, not the Rust wrappers that need /proc/self/exe.
         # ``prop`` must not be named ``key``: that name is the firmware id.
         for prop, val in recipe:
             cmd += ['--build-property', prop + '=' + val]
-    else:
+    elif not pico:
         if defines:
             cmd += ['--build-property', 'compiler.cpp.extra_flags=' + cpp_flags,
                     '--build-property', 'compiler.c.extra_flags=' + c_flags]
@@ -1496,7 +1550,7 @@ async def _compile_sandboxed(work, bdir, key, sketch, files, defines, net, netmo
         if enforced:
             return _compile_timeout_response()
         stages = (_progress_current() or {}).get('stages') or ''
-        return JSONResponse({'ok': False, 'log': stages + sanitize(captured.text()) + f'\ncompile timed out ({wait_s:.0f}s) - the first build after a restart compiles the ESP32 core; press Run again.'})
+        return JSONResponse({'ok': False, 'log': stages + sanitize(captured.text()) + f'\ncompile timed out ({wait_s:.0f}s) - the first build after a restart compiles the {"Pico" if pico else "ESP32"} core; press Run again.'})
     body = captured.text().replace(str(sk) + '/', '')
     stages = (_progress_current() or {}).get('stages') or ''
     log = stages + sanitize(body)
@@ -1510,17 +1564,19 @@ async def _compile_sandboxed(work, bdir, key, sketch, files, defines, net, netmo
         tag = ''
     log += f'\n[{time.time() - t0:.1f}s] compile{(" " + tag) if tag else ""}\n'
     if p.returncode != 0:
-        return JSONResponse({'ok': False, 'log': log, 'netShim': net, 'net': netmode})
+        return JSONResponse({'ok': False, 'log': log, 'netShim': net, 'net': netmode, 'board': board})
     if covered and not use_stack:
         try: _harvest_netstack(sk, defines)
         except Exception as e: print('netstack harvest failed:', repr(e))
     try:
-        produced = merged_image(out)
+        produced = pico_image(out) if pico else merged_image(out)
     except RuntimeError as e:
-        return JSONResponse({'ok': False, 'log': log + '\n' + str(e)})
+        return JSONResponse({'ok': False, 'log': log + '\n' + str(e), 'board': board})
+    # A Pico build is published under the same name as an ESP32 image, so the cache's size and age
+    # limits cover it. What tells them apart is the file itself: a UF2 starts with its own marker.
     diskkeep.publish_firmware(bdir, produced, log, netmode or '')
     return _attach_notice(
-        {'ok': True, 'id': key, 'cached': False, 'log': log, 'netShim': net, 'net': netmode},
+        {'ok': True, 'id': key, 'cached': False, 'log': log, 'netShim': net, 'net': netmode, 'board': board},
         sketch, files)
 
 # ---------------- raw Ethernet frame tap (real lwIP UDP <-> browser mock devices) ----------------
@@ -1718,6 +1774,26 @@ _dgram_cache: dict[str, bool] = {}
 BAD_BUILD_MSG = "That build id is not valid. Press Run to build it again."
 _BUILD_ID = re.compile(r'[0-9a-f]{16}\Z')
 
+
+def _is_uf2(image: Path) -> bool:
+    try:
+        with open(image, 'rb') as f:
+            return f.read(4) == UF2_MAGIC
+    except OSError:
+        return False
+
+@app.get('/api/firmware/{bid}')
+async def firmware_(bid: str):
+    """A compiled Pico sketch, for the browser's RP2040 emulator. ESP32 images are never served here."""
+    image, reason = _build_image(bid)
+    if image is None:
+        return JSONResponse({'ok': False, 'reason': reason}, 404)
+    if not _is_uf2(image):
+        return JSONResponse({'ok': False, 'reason': 'not_browser_firmware'}, 404)
+    try: diskkeep.touch_firmware(image)
+    except OSError: pass
+    return FileResponse(image, media_type='application/octet-stream',
+                        headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
 
 def _build_image(bid: str):
     """``(flash.bin, None)`` or ``(None, reason)``.
@@ -2237,6 +2313,11 @@ async def run(ws: WebSocket, bid: str):
         # No path is built for a value that is not 16 lowercase hex characters.
         print('run rejected reason=bad_build_id')
         await ws.send_json({'t': 'error', 'msg': BAD_BUILD_MSG, 'reason': 'bad_build_id'})
+        await ws.close(code=4400); return
+    if img is not None and _is_uf2(img):
+        # A Pico build runs in the browser's emulator. QEMU here is the ESP32 only.
+        print('run rejected reason=pico_build')
+        await ws.send_json({'t': 'error', 'msg': 'This build is for the Raspberry Pi Pico. It runs in the browser, not in QEMU.', 'reason': 'pico_build'})
         await ws.close(code=4400); return
     if why == 'unknown' or img is None:
         # The log keeps a reason code. The page shows RUN_EXPIRED_MSG.

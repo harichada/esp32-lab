@@ -83,8 +83,8 @@
     byId('hudRunText').textContent = live || busy ? 'Stop' : 'Run';
     (/** @type {HTMLElement} */ (run.querySelector('.hud-run-ic'))).textContent = live || busy ? '■' : '▶';
     // Short enough to fit the bar. The tooltip carries the full sentence.
-    const runtime = lifecycle.kind === 'qemu' ? ' · QEMU' : lifecycle.kind === 'js' ? ' · JS' : '';
-    const long = lifecycle.kind === 'qemu' ? 'Real firmware running in QEMU. ' : lifecycle.kind === 'js' ? 'Sketch running in the in-browser JavaScript runtime. ' : '';
+    const runtime = lifecycle.kind === 'qemu' ? ' · QEMU' : lifecycle.kind === 'js' ? ' · JS' : lifecycle.kind === 'rp2040' ? ' · RP2040' : '';
+    const long = lifecycle.kind === 'qemu' ? 'Real firmware running in QEMU. ' : lifecycle.kind === 'js' ? 'Sketch running in the in-browser JavaScript runtime. ' : lifecycle.kind === 'rp2040' ? 'Real firmware running on the in-browser RP2040 emulator. ' : '';
     const text = live ? 'Running' + runtime : busy ? 'Compiling' : lifecycle.state === 'error' ? 'Error' : 'Idle';
     badge.dataset.state = lifecycle.state;
     badge.textContent = text;
