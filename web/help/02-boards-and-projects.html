@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boards and projects · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html" aria-current="page">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li></ul></nav>
+<main id="content">
+<h1 id="boards-and-projects">Boards and projects</h1>
+<p>A project is one circuit together with its code. This page explains the three kinds of project (ESP32, Raspberry Pi Pico and Basic circuit), how to open examples, how to start a blank project, and how <strong>My Projects</strong> keeps your work.</p>
+<h2 id="the-three-kinds-of-project">The three kinds of project</h2>
+<h3 id="esp32">ESP32</h3>
+<ul>
+<li>You write Arduino C++.</li>
+<li>The site builds your code for an ESP32 DevKit V1 and runs it on a virtual ESP32.</li>
+<li>On the <strong>Start a circuit</strong> page its card is <strong>ESP32 DevKit</strong>: "Arduino sketches on the DevKit V1, from Blink through sensors and games." After you pick it, the mode line reads <strong>Arduino C++ · Virtual ESP32</strong>.</li>
+</ul>
+<h3 id="raspberry-pi-pico">Raspberry Pi Pico</h3>
+<ul>
+<li>The starter examples are written in JavaScript and run inside your browser. The commands <code>pinMode</code>, <code>digitalWrite</code> and <code>analogRead</code> work the way they do on a real Pico with Arduino.</li>
+<li>Its card is <strong>Raspberry Pi Pico</strong>: "RP2040 sketches in the browser. Pico Blink lights an LED on GP15 and the onboard LED." After you pick it, the mode line reads <strong>JavaScript · Browser simulation</strong>.</li>
+<li>The virtual ESP32 (QEMU) is for ESP32 only.</li>
+<li>If a Pico project is written as Arduino C++ (with <code>void setup</code> and <code>void loop</code>), the site may offer a Pico emulator instead of the JavaScript runtime. See <a href="04-writing-and-running-code.html#run-as">Writing and running code</a>.</li>
+</ul>
+<h3 id="basic-circuit">Basic circuit</h3>
+<ul>
+<li>There is no microcontroller and nothing to compile.</li>
+<li>The circuit is solved live. Press switches, turn knobs, and watch LEDs and meters respond.</li>
+<li>Too much current can burn out LEDs, resistors and lamps. See <a href="03-building-circuits.html#burned-parts">Burned parts</a>.</li>
+</ul>
+<h2 id="pick-or-change-your-board">Pick or change your board</h2>
+<ol>
+<li>Click <strong>Workbench</strong> in the top bar to reach <strong>Start a circuit</strong>.</li>
+<li>Click a board card.</li>
+<li>To switch later, click <strong>Change board</strong> on the same page, or use the board menu in the top bar (<strong>ESP32-WROOM-32 DevKit</strong> or <strong>RP2040 Raspberry Pi Pico</strong>).</li>
+</ol>
+<p>The <strong>Open editor</strong> button on <strong>Start a circuit</strong> opens the editor. If you have no project open, it starts a blank one for the board you last chose.</p>
+<p>These links pick a board for you: <a href="https://esp32lab.duckdns.org/?board=esp32">https://esp32lab.duckdns.org/?board=esp32</a> and <a href="https://esp32lab.duckdns.org/?board=pico">https://esp32lab.duckdns.org/?board=pico</a></p>
+<h2 id="examples">Examples</h2>
+<p>Examples are ready-made projects you can run and learn from.</p>
+<p>To open one:</p>
+<ol>
+<li>Click <strong>Examples</strong> in the top bar. This switches to <strong>Workbench</strong> and opens the example list. (The classic toolbar has an <strong>Examples</strong> control too.)</li>
+<li>Choose an example.</li>
+</ol>
+<p>On the <strong>Start a circuit</strong> page, the chosen board's examples also appear under <strong>Start</strong>, <strong>Beginner</strong>, <strong>Intermediate</strong> and <strong>Advanced</strong>.</p>
+<p>ESP32 examples:</p>
+<ul>
+<li>Blink</li>
+<li>Button + LED</li>
+<li>Potentiometer → LED PWM</li>
+<li>Pot → PWM (JS sketch)</li>
+<li>LED fade (LEDC)</li>
+<li>I2C OLED + BME280 + MPU6050</li>
+<li>SPI TFT + MCP3008 + SD (FAT16 image)</li>
+<li>RC charging (scope)</li>
+<li>Transistor switch</li>
+<li>Wi-Fi/IR TV Remote</li>
+<li>★ Traffic light + pedestrian button</li>
+<li>🎮 Reaction-time game (OLED)</li>
+<li>🎮 Simon memory game</li>
+<li>★ OLED weather station (BME280)</li>
+<li>🎮 Electronic dice (OLED + shake)</li>
+<li>★ OLED stopwatch with laps</li>
+<li>★ LED bar-graph VU meter</li>
+<li>★ Morse code transceiver</li>
+<li>🎮 Snake game (OLED)</li>
+<li>🎮 Pong vs the ESP32 (OLED + pot)</li>
+<li>★ Bubble spirit level (MPU6050)</li>
+<li>★ Servo knob + radar sweep</li>
+<li>★ NeoPixel ring light show</li>
+<li>★ 16×2 LCD clock + menu</li>
+<li>★ DHT22 thermostat (LCD)</li>
+<li>★ Keypad door lock (4×4 keypad + LCD + servo)</li>
+<li>Blank</li>
+</ul>
+<p>Pico examples: <strong>Pico Blink</strong>, <strong>Pico button</strong>, <strong>Pico pot</strong>.</p>
+<p>Many of the richer examples use parts that need a free account. Without signing in you can still open the free starters such as Blink. See <a href="10-troubleshooting-faq.html#a-part-or-example-is-locked">Guest parts</a>.</p>
+<h3 id="examples-are-read-only">Examples are read-only</h3>
+<p>An example shows <strong>EXAMPLE · READ-ONLY</strong> and a <strong>Make a copy</strong> button. You cannot change the example itself.</p>
+<ul>
+<li>Click <strong>Make a copy</strong> to get your own version.</li>
+<li>Or just start editing. The site makes a copy into <strong>My Projects</strong> for you.</li>
+<li><strong>Save</strong> on an example also makes a copy.</li>
+</ul>
+<h2 id="start-a-blank-project">Start a blank project</h2>
+<p>There are two ways, and they behave differently.</p>
+<p><strong>From Start a circuit:</strong> click <strong>New blank project</strong>. This starts a blank project for the board you have chosen. It does not always ask what kind of project you want.</p>
+<p><strong>From My Projects (asks what you are building):</strong></p>
+<ol>
+<li>Click <strong>Projects</strong> in the classic toolbar. The <strong>My Projects</strong> window opens.</li>
+<li>Click <strong>＋ New blank</strong>.</li>
+<li>The <strong>New blank project</strong> window asks <strong>What are you building?</strong> Choose one:
+   - <strong>Basic circuit</strong> (tag <strong>No code</strong>): "An empty breadboard with no microcontroller. Add batteries, resistors, LEDs, switches and meters. The circuit is solved live, with nothing to compile."
+   - <strong>ESP32</strong> (tag <strong>Real firmware</strong>): "An ESP32 DevKit V1 on a breadboard with an empty sketch. Your Arduino code is compiled and run on an emulated ESP32 (QEMU)."
+   - <strong>Raspberry Pi Pico</strong> (tag <strong>JS sketch</strong>): "A Pico on a breadboard with an empty JavaScript sketch. pinMode, digitalWrite and analogRead follow the arduino-pico core. QEMU stays ESP32-only."</li>
+</ol>
+<p><strong>Cancel</strong>, <strong>✕</strong> or the Esc key closes the chooser and leaves your current project as it was.</p>
+<h2 id="my-projects">My Projects</h2>
+<p><strong>My Projects</strong> is the list of projects stored in this browser on this device.</p>
+<ol>
+<li>Click <strong>Projects</strong> in the classic toolbar. (Its tooltip reads "My Projects: open, rename, duplicate, delete, export/import".)</li>
+<li>The window titled <strong>My Projects</strong> opens.</li>
+</ol>
+<p>At the top are <strong>＋ New blank</strong> and <strong>Import JSON / diagram.json</strong>. Each project has:</p>
+<ul>
+<li><strong>Open</strong>: open it in the editor.</li>
+<li><strong>Rename</strong>: change its name.</li>
+<li><strong>Duplicate</strong>: make a second copy.</li>
+<li><strong>Export</strong>: download it as a file.</li>
+<li><strong>Delete</strong>: remove it. The site asks "Delete this project? (Export it first if you want a backup)".</li>
+</ul>
+<p>If the list is empty it says: "No projects yet. Open an example and press “Make a copy” (or just start editing it)."</p>
+<p>Projects in <strong>My Projects</strong> live in your browser's storage. They are not guaranteed to last: clearing browser data removes them. To keep a backup, see <a href="07-saving-and-sharing.html">Saving and sharing</a>.</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

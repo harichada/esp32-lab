@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Writing and running code · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html" aria-current="page">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li></ul></nav>
+<main id="content">
+<h1 id="writing-and-running-code">Writing and running code</h1>
+<p>This page covers the <strong>Code</strong> panel, the <strong>Run as</strong> choice, the <strong>Run</strong>, <strong>Stop</strong> and <strong>Restart</strong> buttons, what happens when your code is built, and where to read build messages.</p>
+<h2 id="the-code-panel">The Code panel</h2>
+<p>The <strong>Code</strong> tab at the bottom of the workbench is where you write your sketch. (A sketch is the Arduino word for a program.)</p>
+<ol>
+<li>Go to <strong>Workbench</strong> and open a project.</li>
+<li>Click the <strong>Code</strong> tab.</li>
+<li>Type or change your code.</li>
+</ol>
+<p>If the project is a read-only example, your first edit makes a copy into <strong>My Projects</strong>.</p>
+<h2 id="run-as">Run as</h2>
+<p><strong>Run as</strong> decides how the project runs. It has these choices:</p>
+<ul>
+<li><strong>Arduino C++ (ESP32)</strong>: your code is built and run on the virtual ESP32.</li>
+<li><strong>JavaScript (browser)</strong>: your code runs inside the browser. Pico starter examples use this.</li>
+<li><strong>Circuit only (no code)</strong>: no code runs. The circuit alone is simulated.</li>
+</ul>
+<p>On a Pico project the first choice may read <strong>Arduino C++ (Pico emulator)</strong>. This is an optional path for Pico projects written as Arduino C++ (with <code>void setup</code> and <code>void loop</code>): the site may offer a Pico emulator instead of the JavaScript runtime.</p>
+<p>Arduino C++ on the Pico isn't available yet. If you choose <strong>Arduino C++ (Pico emulator)</strong> and click <strong>Run</strong>:</p>
+<ul>
+<li>The status badge shows <strong>Error</strong>.</li>
+<li><strong>Build log</strong> shows "This server has no Raspberry Pi Pico compiler installed."</li>
+<li><strong>Serial</strong> adds "[This server cannot build Raspberry Pi Pico firmware. Arduino C++ for the Pico needs the Pico compiler on the server.]"</li>
+</ul>
+<p>Use a Pico JavaScript sketch or an ESP32 project for now. The Pico examples open as <strong>JavaScript (browser)</strong>, which runs fine.</p>
+<h3 id="advanced">Advanced</h3>
+<p>Under <strong>Advanced</strong> there is a <strong>Compiler definitions</strong> box (it shows <strong>SIM</strong> as a hint). The site describes it as: "Comma-separated compiler flags, such as SIM. These only affect Arduino C++ builds." Beginners can leave it alone.</p>
+<h2 id="run-stop-and-restart">Run, Stop and Restart</h2>
+<ul>
+<li><strong>Run</strong> in the top bar starts the project. The classic toolbar's <strong>Run</strong> button (tooltip "Compile &amp; run (Ctrl+Enter)") is the same action.</li>
+<li><strong>Stop</strong> stops it. In the top bar, <strong>Run</strong> turns into <strong>Stop</strong> while the project is building or running.</li>
+<li><strong>Restart</strong> in the classic toolbar stops and runs again in one step.</li>
+<li><strong>Reset</strong> in the classic toolbar resets the simulation and repairs burned LEDs.</li>
+</ul>
+<h2 id="what-run-does">What Run does</h2>
+<p>What happens depends on the kind of project.</p>
+<p><strong>ESP32 (Arduino C++)</strong></p>
+<ol>
+<li>Click <strong>Run</strong>.</li>
+<li>The status changes to <strong>Compiling</strong>. The site builds your code. The first build takes longer, and a banner may say <strong>Building your code... the first build takes longer.</strong></li>
+<li>The status changes to <strong>Running · QEMU</strong>. Your program is now running on the virtual ESP32.</li>
+</ol>
+<p>If you run the same code again, the build may be reused. The <strong>Serial</strong> panel can then show <code>[compiled (cached); starting QEMU]</code> followed by <code>[qemu] qemu started</code>.</p>
+<p><strong>Pico (JavaScript)</strong></p>
+<ol>
+<li>Click <strong>Run</strong>.</li>
+<li>The status changes to <strong>Running · JS</strong>. There is no build step.</li>
+</ol>
+<p><strong>Basic circuit</strong></p>
+<p>There is nothing to compile. The circuit is simulated, and you can press switches and turn knobs straight away.</p>
+<h2 id="if-a-build-takes-too-long">If a build takes too long</h2>
+<p>Builds have a time limit. If yours runs out, you see:</p>
+<p>"Your sketch took too long to build. It's saved. Try Run again, and if it keeps happening, make the sketch smaller."</p>
+<p>Click <strong>Run</strong> again. If it keeps happening, shorten the sketch.</p>
+<h2 id="build-log">Build log</h2>
+<p>The <strong>Build log</strong> tab shows the compiler's output. When a build fails, look here for the line number and the error message.</p>
+<ol>
+<li>Click the <strong>Build log</strong> tab at the bottom.</li>
+<li>Read the messages, fix the code in <strong>Code</strong>, and click <strong>Run</strong> again.</li>
+</ol>
+<h2 id="networking-in-code">Networking in code</h2>
+<p>The Wi-Fi radio is not emulated. Sketches that use WiFi, HTTPClient or WiFiUdp are connected to pretend devices inside the lab through a stand-in called QemuNet. Real Wi-Fi access points and the real internet are not reachable from your sketch.</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

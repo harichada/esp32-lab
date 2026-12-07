@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learning · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html" aria-current="page">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li></ul></nav>
+<main id="content">
+<h1 id="learning">Learning</h1>
+<p>The lab has guided ways to learn as well as free building. This page covers <strong>Missions</strong>, <strong>Learn</strong>, the quizzes, <strong>Quiz &amp; Assemble</strong> and <strong>Compare</strong>.</p>
+<h2 id="missions">Missions</h2>
+<p>A mission is a short guided build. It gives you steps, and checks your circuit as you go.</p>
+<ol>
+<li>In <strong>Workbench</strong>, click <strong>Missions</strong> in the toolbar. (Board cards on <strong>Start a circuit</strong> also offer missions.)</li>
+<li>The <strong>Missions</strong> panel opens. Each mission shows a level (<strong>Easy</strong> or <strong>Medium</strong>), a title and a short summary.</li>
+<li>Choose a mission and follow its steps, for example "Seat the DevKit" and "Place the resistor and LED".</li>
+<li>While the lab looks at your work it shows <strong>Checking the circuit…</strong>.</li>
+<li>Click <strong>Close</strong> to close the panel.</li>
+</ol>
+<p><strong>Start over</strong> asks: "Start this mission over from step 1? Your code edits stay."</p>
+<p>ESP32 missions:</p>
+<table>
+<thead>
+<tr>
+<th>Mission</th>
+<th>Level</th>
+<th>What you build</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blink an external LED</td>
+<td>Easy</td>
+<td>"GPIO2 blinks an LED through 220 Ω."</td>
+</tr>
+<tr>
+<td>Button to LED</td>
+<td>Easy</td>
+<td>"A press on GPIO2 lights the LED on GPIO13."</td>
+</tr>
+<tr>
+<td>Pot dimmer</td>
+<td>Medium</td>
+<td>"A potentiometer on GPIO34 sets PWM brightness on GPIO25."</td>
+</tr>
+<tr>
+<td>Serial hello</td>
+<td>Easy</td>
+<td>"The sketch prints one line on the serial port."</td>
+</tr>
+<tr>
+<td>Buzzer beep</td>
+<td>Medium</td>
+<td>"GPIO4 beeps an active buzzer."</td>
+</tr>
+</tbody>
+</table>
+<p>Pico missions:</p>
+<table>
+<thead>
+<tr>
+<th>Mission</th>
+<th>Level</th>
+<th>What you build</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blink an external LED</td>
+<td>Easy</td>
+<td>"GP15, physical pin 20, blinks an LED. The onboard LED blinks with it."</td>
+</tr>
+<tr>
+<td>Button to LED</td>
+<td>Easy</td>
+<td>"A button on GP15 lights the LED on GP16."</td>
+</tr>
+<tr>
+<td>Light sensor</td>
+<td>Medium</td>
+<td>"An LDR on GP26 (ADC0, physical pin 31) lights an LED when it gets dark."</td>
+</tr>
+</tbody>
+</table>
+<p>All of these are free without an account except <strong>Light sensor</strong>, which uses a part that needs a free sign-in.</p>
+<h2 id="learn">Learn</h2>
+<p><strong>Learn</strong> in the top bar (or <strong>Learn this board</strong> on a board card) teaches you about the board itself.</p>
+<p>It has three tabs:</p>
+<ul>
+<li><strong>Pinout</strong>: what each pin is and does.</li>
+<li><strong>Power</strong>: how the board is powered.</li>
+<li><strong>What is emulated</strong>: which parts of the board the lab imitates.</li>
+</ul>
+<p><strong>Show pins</strong> filters which pins are shown. <strong>Lesson notes</strong> opens notes for the lesson, and <strong>Take the quiz</strong> starts a quiz on what you read.</p>
+<p>If the pin information is missing you see "The pin data for this board could not be loaded."</p>
+<h2 id="quiz">Quiz</h2>
+<p>The <strong>Quiz</strong> link on a board card asks questions one at a time, shown as "Question n of m".</p>
+<p>If you pick a wrong answer you see: "Not that one. You can still find it, and this question will not count as a first try." Keep going until you find the right one.</p>
+<h2 id="quiz-assemble">Quiz &amp; Assemble</h2>
+<p><strong>Quiz &amp; Assemble</strong> in the top bar has two modes.</p>
+<h3 id="find-the-part">Find the part</h3>
+<p>You are asked to find a part on the 3D board.</p>
+<ul>
+<li><strong>Hint</strong> gives a clue. You can use it up to 3 times.</li>
+<li><strong>Show me</strong> shows the answer.</li>
+<li><strong>Next</strong> moves to the next round.</li>
+<li><strong>Start over</strong> begins again.</li>
+</ul>
+<p>The screen shows your progress and result, such as "Round n of m" and "You scored …".</p>
+<h3 id="assemble-solder">Assemble &amp; solder</h3>
+<p>You build the board in 3D from a tray of parts.</p>
+<ol>
+<li>The lab says "The kit is in the tray. Pick the ringed part to begin." Pick the part that has a ring around it.</li>
+<li>Place it on the outlined footprint on the board.</li>
+<li>Heat the pad with the soldering iron for about a second.</li>
+<li>Follow the on-screen messages for the next part.</li>
+</ol>
+<p>There is an optional <strong>Challenge</strong>. When you clear the board you see "Board cleared. Every part is back in the tray."</p>
+<h2 id="compare">Compare</h2>
+<p><strong>Compare</strong> in the top bar puts the ESP32 and the Pico side by side so you can see how they differ. From there you can inspect a board in 3D or click <strong>Start Guided Mission</strong>.</p>
+<p>If the board information is missing you see "The board data could not be loaded."</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

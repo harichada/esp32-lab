@@ -168,7 +168,7 @@
         <button data-d="code">Code</button><button data-d="serial">Serial</button><button data-d="bom">Parts list (BOM)</button><button data-d="net">Network</button><button data-d="dev">Devices</button><button data-d="scope">Scope</button><button data-d="build">Build log</button><button data-d="about">About</button></div></div>
       <div class="m-grp"><div class="m-lbl">Wiring</div><div class="m-wire" id="mWire"><p class="m-wire-cap">New wire colour. This does not change a selected part.</p></div></div>
       <div class="m-grp"><div class="m-lbl">Feedback</div><div class="m-wire"><label class="m-sw"><input type="checkbox" id="mHap"><span>Haptics</span></label><label class="m-sw"><input type="checkbox" id="mSnd"><span>Sound effects</span></label></div></div>
-      <div class="m-legal"><span id="mConn" class="conn"><i></i><span>backend</span></span><a href="notices.html" target="_blank" rel="noopener">Open-source notices</a><small>Simulator for ESP32 · © 2026 Hari Kishore Chada. Not affiliated with Espressif, Arduino or Wokwi.</small></div></div>`;
+      <div class="m-legal"><span id="mConn" class="conn"><i></i><span>backend</span></span><a href="help/index.html" target="_blank" rel="noopener">Help</a><a href="notices.html" target="_blank" rel="noopener">Open-source notices</a><small>Simulator for ESP32 · © 2026 Hari Kishore Chada. Not affiliated with Espressif, Arduino or Wokwi.</small></div></div>`;
     document.body.appendChild(more); sheetHead(more, 'More');
     if (window.clAuth && window.clAuth.mountMobile) window.clAuth.mountMobile();
     // full-screen oscilloscope HUD sheet (the instrument DOM moves here while open)

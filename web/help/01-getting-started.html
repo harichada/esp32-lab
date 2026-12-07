@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Getting started · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html" aria-current="page">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li></ul></nav>
+<main id="content">
+<h1 id="getting-started">Getting started</h1>
+<p>This page takes you from your first visit to a blinking LED. You will pick a board, open the Blink example, press <strong>Run</strong>, and learn what a working result looks like. It takes a few minutes and needs no account.</p>
+<h2 id="what-you-see-on-your-first-visit">What you see on your first visit</h2>
+<p>Open https://esp32lab.duckdns.org. The site opens in its dark Glass HUD look, with a floating bar across the top.</p>
+<p>The bar holds, from left to right:</p>
+<ul>
+<li>The name <strong>ESP32 Circuit Lab</strong>.</li>
+<li>A board menu with <strong>ESP32-WROOM-32 DevKit</strong> and <strong>RP2040 Raspberry Pi Pico</strong>.</li>
+<li>Mode tabs: <strong>Boards</strong>, <strong>Workbench</strong>, <strong>Learn</strong>, <strong>Quiz &amp; Assemble</strong>, <strong>Compare</strong>.</li>
+<li><strong>Run</strong>, and a status badge that starts as <strong>Idle</strong>.</li>
+<li><strong>Examples</strong> (on ESP32 it often reads <strong>Examples (42)</strong>, because it shows how many there are).</li>
+<li><strong>Commands</strong>, with <strong>Ctrl K</strong> beside it.</li>
+<li>A theme icon that switches between light and dark.</li>
+<li><strong>Sign in</strong>.</li>
+</ul>
+<p>You land in <strong>Boards</strong> mode. It shows the board in 3D with labels on its parts and lists of its pins. Buttons such as <strong>3/4 Hero</strong>, <strong>Top</strong>, <strong>Bottom</strong>, <strong>Front</strong>, <strong>Auto-rotate</strong>, <strong>Fit all</strong>, <strong>Reset</strong> and <strong>X-ray</strong> change how you look at it. This is for exploring. To build something, go to <strong>Workbench</strong>.</p>
+<h2 id="pick-a-board">Pick a board</h2>
+<ol>
+<li>Click <strong>Workbench</strong> in the top bar.</li>
+<li>You see the heading <strong>Start a circuit</strong> and the text <strong>Pick a board. Then you only see that board's examples.</strong></li>
+<li>Click the <strong>ESP32 DevKit</strong> card.</li>
+</ol>
+<p>After you pick ESP32, the page shows the line <strong>Arduino C++ · Virtual ESP32</strong> and three choices: <strong>Open Blink</strong>, <strong>New blank project</strong> and <strong>Change board</strong>. Below them, the board's examples are grouped under <strong>Start</strong>, <strong>Beginner</strong>, <strong>Intermediate</strong> and <strong>Advanced</strong>.</p>
+<h2 id="open-blink">Open Blink</h2>
+<ol>
+<li>Click <strong>Open Blink</strong>. Its description reads "The starter sketch. It blinks the LED on GPIO 2." (GPIO means a numbered pin on the board that your code can switch on and off.)</li>
+<li>The editor opens. You see a breadboard with an ESP32, a resistor and an LED already wired, and the project name <strong>Blink (real firmware)</strong>.</li>
+</ol>
+<p>You can also jump straight there with this link: <a href="https://esp32lab.duckdns.org/?ex=blink">https://esp32lab.duckdns.org/?ex=blink</a></p>
+<h2 id="run-it">Run it</h2>
+<ol>
+<li>Click <strong>Run</strong> in the top bar. (The classic toolbar under it also has a <strong>Run</strong> button; it is the same action.)</li>
+<li>The status badge changes from <strong>Idle</strong> to <strong>Compiling</strong>. Compiling means the site is turning your code into a program the chip can run. The first build can take a while, and a banner may say <strong>Building your code... the first build takes longer.</strong></li>
+<li>Wait for the badge to read <strong>Running · QEMU</strong>. QEMU is the name of the virtual ESP32 that runs your program.</li>
+</ol>
+<h2 id="what-success-looks-like">What success looks like</h2>
+<ul>
+<li>The status reads <strong>Running · QEMU</strong>.</li>
+<li><strong>Run</strong> has turned into <strong>Stop</strong>.</li>
+<li>The <strong>Serial</strong> panel at the bottom shows the virtual chip's start-up lines. (Serial is the text channel a board uses to send messages to your computer.)</li>
+<li>The LED on the breadboard blinks. It is wired to GPIO 2 through a 220 Ω resistor. The blue LED on the board itself blinks too.</li>
+</ul>
+<p>Click <strong>Stop</strong> when you are done.</p>
+<p>On a 1440-pixel-wide desktop the status badge can be cut short and show "Id…", "Com…" or "Run…". The full words are still <strong>Idle</strong>, <strong>Compiling</strong> and <strong>Running</strong>.</p>
+<h2 id="next-steps">Next steps</h2>
+<ul>
+<li>Change the code and run it again: <a href="04-writing-and-running-code.html">Writing and running code</a>.</li>
+<li>Add your own parts: <a href="03-building-circuits.html">Building circuits</a>.</li>
+<li>Try a guided mission: <a href="06-learning.html">Learning</a>.</li>
+</ul>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

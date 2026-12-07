@@ -283,7 +283,7 @@ body.reconnecting #status{border-color:var(--warn);box-shadow:0 0 0 3px rgba(251
 .lbl-hit{cursor:move}
 .espp{cursor:crosshair}
 
-#legalFoot{height:22px;line-height:22px;font-size:11px;padding:0 10px;color:var(--mut);border-top:1px solid var(--line,rgba(127,127,127,.2));display:flex;gap:12px;justify-content:space-between;overflow:hidden;white-space:nowrap}#legalFoot span{overflow:hidden;text-overflow:ellipsis}#legalFoot a{color:inherit;text-decoration:underline;flex:none}
+#legalFoot{height:22px;line-height:22px;font-size:11px;padding:0 10px;color:var(--mut);border-top:1px solid var(--line,rgba(127,127,127,.2));display:flex;gap:12px;justify-content:space-between;overflow:hidden;white-space:nowrap}#legalFoot span{overflow:hidden;text-overflow:ellipsis}#legalFoot a{color:inherit;text-decoration:underline;flex:none}#legalFoot .lf-links{display:flex;gap:12px;flex:none}
 
 /* ---- 3D view ---- */
 .view-toggle{display:inline-flex;border:1px solid var(--line);border-radius:var(--r2);overflow:hidden;background:var(--l2)}

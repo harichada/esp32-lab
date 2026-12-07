@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Building circuits · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html" aria-current="page">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li></ul></nav>
+<main id="content">
+<h1 id="building-circuits">Building circuits</h1>
+<p>This page shows how to add parts to the breadboard, connect them with wires, look at your circuit in different views, and repair parts that burned out. Everything here happens in <strong>Workbench</strong> mode.</p>
+<h2 id="add-a-part">Add a part</h2>
+<ol>
+<li>Find the parts catalog. In the Glass HUD workbench, use the <strong>Search parts</strong> field in the toolbar. The classic layout has a <strong>Parts</strong> panel with a search box that reads <strong>Search parts…</strong>. Both use the same catalog.</li>
+<li>Type a name, or browse the groups.</li>
+<li>Drag the part onto the canvas, or click it to add it.</li>
+</ol>
+<p>The groups are:</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples of parts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boards</td>
+<td>Breadboard 830, ESP32 DevKit V1, Raspberry Pi Pico</td>
+</tr>
+<tr>
+<td>Passive</td>
+<td>Resistor, Capacitor, Inductor</td>
+</tr>
+<tr>
+<td>Semiconductors</td>
+<td>LED, Diode 1N4148, NPN 2N2222, N-MOSFET AO3400, RGB LED 5 mm</td>
+</tr>
+<tr>
+<td>Input</td>
+<td>Pushbutton 6 mm, Slide switch SPDT, Potentiometer, Photoresistor (LDR), Rotary encoder KY-040</td>
+</tr>
+<tr>
+<td>Power</td>
+<td>3.3 V supply, 5 V supply, Battery / LiPo, Ground</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>Buzzer (active)</td>
+</tr>
+<tr>
+<td>Instruments</td>
+<td>Voltmeter, Ammeter, Oscilloscope probe</td>
+</tr>
+<tr>
+<td>I2C / displays</td>
+<td>OLED SSD1306 128×64, BME280 temp/pressure/humidity, LCD 16×2 I2C (PCF8574 + HD44780)</td>
+</tr>
+<tr>
+<td>SPI / displays / storage</td>
+<td>TFT ILI9341 240×320 (SPI), microSD card module (SPI)</td>
+</tr>
+<tr>
+<td>Motors / LEDs</td>
+<td>Servo SG90 (PWM), NeoPixel strip WS2812B, NeoPixel ring WS2812B</td>
+</tr>
+<tr>
+<td>Motors / actuators</td>
+<td>L298N dual H-bridge motor driver, Stepper 28BYJ-48 (5 V, 64:1), Buzzer (passive) 12085</td>
+</tr>
+<tr>
+<td>Sensors</td>
+<td>DHT22 temp/humidity, Thermistor NTC 10k</td>
+</tr>
+<tr>
+<td>ICs</td>
+<td>PCF8574 I2C 8-bit expander, DS3231 RTC module (I2C)</td>
+</tr>
+<tr>
+<td>Misc</td>
+<td>Text label</td>
+</tr>
+</tbody>
+</table>
+<p>This is a sample, not the full catalog. Search to see everything.</p>
+<h3 id="parts-that-need-an-account">Parts that need an account</h3>
+<p>Without signing in you can use: ESP32, breadboard, LED, resistor, pushbutton, potentiometer, buzzer, ground, 3.3 V supply, 5 V supply, text label, Pico, and the 2-pin key used in the Pico button example.</p>
+<p>Other parts show <strong>Sign in free to use this part</strong>. Clicking one opens the sign-in window. Signing in is free. See <a href="07-saving-and-sharing.html#sign-in">Sign-in</a>.</p>
+<h2 id="wire-parts-together">Wire parts together</h2>
+<p>A wire joins two pins. (A pin is a metal leg or contact on a part.)</p>
+<ol>
+<li>Click <strong>Wire</strong> in the toolbar if it is not already active.</li>
+<li>Click a pin.</li>
+<li>Click another pin. The wire appears.</li>
+</ol>
+<p>While wiring:</p>
+<ul>
+<li>Click empty space to add a bend.</li>
+<li>Press Esc to cancel the wire.</li>
+</ul>
+<p>The <strong>90°</strong> option keeps wires at right angles.</p>
+<h2 id="move-rotate-and-delete">Move, rotate and delete</h2>
+<table>
+<thead>
+<tr>
+<th>To do this</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Select a part or wire</td>
+<td>Click it</td>
+</tr>
+<tr>
+<td>Deselect</td>
+<td>Press Esc</td>
+</tr>
+<tr>
+<td>Delete the selection</td>
+<td>Press Delete or Backspace, or use the delete button in the toolbar</td>
+</tr>
+<tr>
+<td>Rotate a part</td>
+<td>Press R</td>
+</tr>
+<tr>
+<td>Flip a two-lead part, or mirror a schematic symbol</td>
+<td>Press F</td>
+</tr>
+<tr>
+<td>Add a bend to an existing wire</td>
+<td>Double-click the wire</td>
+</tr>
+<tr>
+<td>Open a wire's menu</td>
+<td>Right-click the wire</td>
+</tr>
+<tr>
+<td>Move around the canvas</td>
+<td>Drag the background</td>
+</tr>
+<tr>
+<td>Undo or redo</td>
+<td>Use the undo and redo buttons, or Ctrl Z and Ctrl Y</td>
+</tr>
+</tbody>
+</table>
+<h2 id="views">Views</h2>
+<p>The toolbar has buttons that show the same circuit in different ways.</p>
+<ul>
+<li><strong>2D</strong>: the breadboard view where you build. This is the main editor.</li>
+<li><strong>Sch</strong>: the electronic schematic, a diagram that uses standard symbols. Its tooltip reads "Electronic schematic (view only)". You can look, pan and zoom, but you edit in <strong>2D</strong>.</li>
+<li><strong>3D</strong>: a 3D view of your build. Its tooltip reads "3D cinematic view (WebGL)".</li>
+</ul>
+<p>When another view is showing, the classic toolbar offers <strong>View · 2D</strong> to get back.</p>
+<p>In the schematic you can choose how it is laid out:</p>
+<ul>
+<li><strong>Tidy</strong>: a neat arrangement. This is what you get until you choose otherwise.</li>
+<li><strong>Breadboard</strong>: arranges the schematic like your breadboard.</li>
+</ul>
+<p>Zoom and fit controls:</p>
+<ul>
+<li>The zoom buttons zoom in and out.</li>
+<li><strong>Fit to view</strong> (Shift+F) is the fit button in the zoom controls at the top right of the canvas. It brings the whole circuit into view. On a phone the same button is called <strong>Fit circuit to view</strong>.</li>
+<li><strong>Fit all</strong> appears in the schematic view once you zoom in. It zooms back out to show the whole schematic, the same as <strong>Fit to view</strong> (on a phone, <strong>Fit circuit to view</strong>). After you click it, the button goes away until you zoom in again.</li>
+<li>In the <strong>3D</strong> view, a separate <strong>Fit all</strong> button frames the whole 3D model.</li>
+<li>The minimap is a small overview of the canvas.</li>
+</ul>
+<h2 id="inspector">Inspector</h2>
+<p>The <strong>Inspector</strong> shows details of what you have selected. Before you select anything it reads <strong>Select a part or wire</strong>.</p>
+<ol>
+<li>Click <strong>Inspector</strong> in the toolbar if it is not showing.</li>
+<li>Click a part or a wire.</li>
+<li>Its details appear in the Inspector. On a desktop, selecting a part opens the Inspector for you.</li>
+</ol>
+<p>For every part the Inspector has:</p>
+<ul>
+<li><strong>⟳ Rotate</strong>, <strong>↔ Flip</strong> and <strong>🗑 Delete</strong>. In the schematic, flip becomes <strong>↔ Flip H</strong> and <strong>↕ Flip V</strong>.</li>
+<li>A live readout of what the part is doing.</li>
+<li>A table of its pins. Each pin has <strong>⌁</strong> (tooltip "Probe on scope") to show that pin on the Scope, and <strong>📌</strong> to keep its reading on screen.</li>
+</ul>
+<p>For a wire the Inspector has <strong>Colour</strong> swatches, <strong>⌁ Probe on scope</strong>, <strong>📌 Telemetry</strong> and <strong>Delete wire</strong>.</p>
+<p>Many parts also have settings you can change. Some examples:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What you can change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ESP32 DevKit V1</td>
+<td>Power</td>
+</tr>
+<tr>
+<td>Raspberry Pi Pico</td>
+<td>Power, Variant</td>
+</tr>
+<tr>
+<td>Resistor</td>
+<td>Resistance (Ω), Power rating (W)</td>
+</tr>
+<tr>
+<td>Capacitor</td>
+<td>Capacitance (F), Type</td>
+</tr>
+<tr>
+<td>LED</td>
+<td>Colour, Vf @20 mA (V), Max current (A)</td>
+</tr>
+<tr>
+<td>Pushbutton 6 mm, Key (2-pin tactile)</td>
+<td>Keyboard key, Label, Cap colour</td>
+</tr>
+<tr>
+<td>Potentiometer</td>
+<td>Resistance (Ω), Wiper</td>
+</tr>
+<tr>
+<td>Battery / LiPo</td>
+<td>Voltage (V), Internal R (Ω), Label</td>
+</tr>
+<tr>
+<td>Photoresistor (LDR)</td>
+<td>Light (lux)</td>
+</tr>
+<tr>
+<td>DHT22 temp/humidity</td>
+<td>Temperature (°C), Humidity (%)</td>
+</tr>
+<tr>
+<td>BME280 temp/pressure/humidity</td>
+<td>I2C address, Temperature (°C), Humidity (%), Pressure (hPa)</td>
+</tr>
+<tr>
+<td>OLED SSD1306 128×64</td>
+<td>I2C address</td>
+</tr>
+<tr>
+<td>Servo SG90 (PWM)</td>
+<td>Pulse at 0° (µs), Pulse at 180° (µs)</td>
+</tr>
+<tr>
+<td>NeoPixel strip WS2812B, NeoPixel ring WS2812B</td>
+<td>LED count</td>
+</tr>
+<tr>
+<td>Text label</td>
+<td>Text, Size, Colour, Note background</td>
+</tr>
+<tr>
+<td>Oscilloscope probe</td>
+<td>Channel</td>
+</tr>
+</tbody>
+</table>
+<p>Sensor settings such as <strong>Temperature (°C)</strong> or <strong>Light (lux)</strong> let you pretend the surroundings changed, so you can see how your code reacts.</p>
+<p>Some parts have nothing to set and show only Rotate, Flip and Delete: the breadboard, the 3.3 V and 5 V supplies, Ground, Slide switch SPDT, Buzzer (active), Voltmeter and Ammeter.</p>
+<p>The <strong>Warnings</strong> heading lists problems the lab has noticed in your circuit.</p>
+<h2 id="burned-parts">Burned parts</h2>
+<p>The lab imitates real electronics, including damage. Too much current can burn out LEDs, resistors and lamps. A common cause is an LED connected to power without a resistor.</p>
+<p>To repair them:</p>
+<ol>
+<li>Click <strong>Reset</strong> in the classic toolbar. Its tooltip reads "Reset simulation state (repairs burned LEDs)".</li>
+<li>Fix the cause, for example by adding a resistor in line with the LED.</li>
+</ol>
+<p>In a basic circuit, <strong>Run</strong> or <strong>Stop</strong> followed by <strong>Run</strong> can also reset the circuit.</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

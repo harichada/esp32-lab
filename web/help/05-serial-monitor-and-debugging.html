@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Serial monitor and debugging · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html" aria-current="page">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li></ul></nav>
+<main id="content">
+<h1 id="serial-monitor-and-debugging">Serial monitor and debugging</h1>
+<p>The tabs at the bottom of the workbench help you see what your project is doing. This page covers <strong>Serial</strong>, <strong>Scope</strong>, <strong>Network</strong>, <strong>Devices</strong> and <strong>Parts list</strong>, and mentions <strong>Build log</strong> and <strong>About</strong>.</p>
+<p>The full row of tabs is: <strong>Code</strong>, <strong>Serial</strong>, <strong>Network</strong>, <strong>Devices</strong>, <strong>Scope</strong>, <strong>Parts list</strong>, <strong>Build log</strong>, <strong>About</strong>.</p>
+<h2 id="serial">Serial</h2>
+<p>Serial is the text channel a board uses to send messages. When your code calls something like <code>Serial.println</code>, the text appears here.</p>
+<p>The panel has:</p>
+<ul>
+<li>A log of everything the board has printed.</li>
+<li>A line box labeled <strong>Send to UART0 — Enter</strong>. Type text and press Enter to send it to your program. (UART0 is the board's main serial port.)</li>
+<li><strong>time</strong>: a checkbox for showing times in the log.</li>
+<li><strong>follow</strong>: a checkbox that keeps the newest lines in view.</li>
+<li><strong>@NET</strong>: tick it to also see the raw network messages in Serial. It is off to begin with. Leave it off to keep Serial clean; the <strong>Network</strong> tab shows the same activity in readable form.</li>
+<li>A copy button (tooltip "Copy serial").</li>
+<li><strong>Clear</strong>: empties the log.</li>
+</ul>
+<p>To check that your program is alive:</p>
+<ol>
+<li>Add a print line to your sketch.</li>
+<li>Click <strong>Run</strong>.</li>
+<li>Open <strong>Serial</strong> and look for your text after the start-up lines.</li>
+</ol>
+<h2 id="scope">Scope</h2>
+<p><strong>Scope</strong> is an oscilloscope: it draws how a signal changes over time. Use it to see a blinking pin, a fading LED, or a capacitor charging.</p>
+<p>On projects that use an infrared LED there is also a heading "IR waveform (last RMT frame on the IR LED)", which shows the last infrared signal that was sent.</p>
+<p>To show a signal on the Scope:</p>
+<ol>
+<li>Open the <strong>Scope</strong> tab. When nothing is attached it says "NO PROBES — press ⌁ PROBE, then click any pin or wire · or Inspector → ⌁".</li>
+<li>Press <strong>⌁ PROBE</strong>. The Scope says "PROBE ARMED — click a pin or wire on the circuit".</li>
+<li>Click a pin or a wire on the circuit. It becomes <strong>CH1</strong>, and the channel row shows where it is attached, for example "LED1.A".</li>
+</ol>
+<p>The Scope has four channels, <strong>CH1</strong> to <strong>CH4</strong>, so you can watch up to four signals together.</p>
+<p>Other ways to attach a signal:</p>
+<ul>
+<li>Select a part, then press <strong>⌁</strong> beside a pin in the <strong>Inspector</strong> pin table. Or select a wire and press <strong>⌁ Probe on scope</strong>.</li>
+<li>Press the <strong>⌁</strong> button on an empty channel row (tooltip "Arm probe for this channel") to choose which channel the next click fills.</li>
+<li>With the Scope open, press P to arm or disarm the probe. Esc cancels.</li>
+<li>In the <strong>3D</strong> view, press <strong>⌁ Probe</strong>, click a wire or pin, then pick <strong>CH1</strong> to <strong>CH4</strong>.</li>
+</ul>
+<h2 id="network">Network</h2>
+<p><strong>Network</strong> shows the <strong>Network log</strong>, with <strong>Copy</strong> and <strong>Clear</strong>. It lists what a network sketch tried to do.</p>
+<p>Remember that the Wi-Fi radio is not real hardware. Network sketches talk to pretend devices inside the lab. Real access points and the real internet do not work.</p>
+<h2 id="devices">Devices</h2>
+<p><strong>Devices</strong> shows controls for the pretend devices that an example talks to. In the <strong>Wi-Fi/IR TV Remote</strong> example it includes things like a TV power button and a TV PSK entry. These belong to that example; they are not general-purpose tools.</p>
+<h2 id="parts-list">Parts list</h2>
+<p><strong>Parts list</strong> is a bill of materials: a list of every part in the current circuit. It is useful when you want to build the same circuit with real components.</p>
+<h2 id="build-log-and-about">Build log and About</h2>
+<ul>
+<li><strong>Build log</strong> shows compiler output. See <a href="04-writing-and-running-code.html#build-log">Writing and running code</a>.</li>
+<li><strong>About</strong> shows information about the site.</li>
+</ul>
+<h2 id="a-simple-way-to-find-a-problem">A simple way to find a problem</h2>
+<ol>
+<li>Does it build? If not, read <strong>Build log</strong>.</li>
+<li>Does it run? The status should read <strong>Running · QEMU</strong> or <strong>Running · JS</strong>.</li>
+<li>Is the program doing what you think? Add print lines and read <strong>Serial</strong>.</li>
+<li>Is the circuit right? Check the wiring in <strong>2D</strong>, look at <strong>Warnings</strong>, and see whether a part has burned out. <strong>Reset</strong> repairs burned LEDs.</li>
+<li>Is the signal right? Look at it in <strong>Scope</strong>.</li>
+</ol>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

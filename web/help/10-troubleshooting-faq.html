@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Troubleshooting and FAQ · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html" aria-current="page">Troubleshooting and FAQ</a></li></ul></nav>
+<main id="content">
+<h1 id="troubleshooting-and-faq">Troubleshooting and FAQ</h1>
+<p>This page answers common questions and problems: locked parts, sign-in, slow or failed builds, full storage, burned LEDs, read-only examples, the theme, and switching between the site's looks.</p>
+<h2 id="parts-and-examples">Parts and examples</h2>
+<h3 id="a-part-or-example-is-locked">A part or example is locked</h3>
+<p>Some parts need a free account. Without signing in you can use: ESP32, breadboard, LED, resistor, pushbutton, potentiometer, buzzer, ground, 3.3 V supply, 5 V supply, text label, Pico, and the 2-pin key used in the Pico button example.</p>
+<p>Locked parts show <strong>Sign in free to use this part</strong>. The same lock applies to examples and imported projects that use locked parts.</p>
+<p>To unlock everything, sign in. It is free. You can use Google, GitHub or an email address. See <a href="07-saving-and-sharing.html#sign-in">Sign-in</a>.</p>
+<h3 id="i-cannot-edit-an-example">I cannot edit an example</h3>
+<p>Examples are read-only and show <strong>EXAMPLE · READ-ONLY</strong>. Click <strong>Make a copy</strong>, or just start editing: the site copies it into <strong>My Projects</strong> for you. <strong>Save</strong> also makes a copy.</p>
+<h3 id="my-led-went-dark-and-will-not-light-again">My LED went dark and will not light again</h3>
+<p>It probably burned out. Too much current can burn LEDs, resistors and lamps.</p>
+<ol>
+<li>Click <strong>Reset</strong> in the classic toolbar ("Reset simulation state (repairs burned LEDs)"). On a phone, use <strong>More</strong>, then <strong>Reset state</strong>.</li>
+<li>Add a resistor in line with the LED so it does not happen again.</li>
+</ol>
+<h2 id="running-code">Running code</h2>
+<h3 id="the-build-is-slow">The build is slow</h3>
+<p>The first ESP32 build takes longer. A banner may say <strong>Building your code... the first build takes longer.</strong> Later runs of the same code are usually quicker.</p>
+<p>While that banner is showing it can cover the <strong>Search parts</strong> field. It clears when the build finishes.</p>
+<h3 id="your-sketch-took-too-long-to-build">"Your sketch took too long to build"</h3>
+<p>The full message is: "Your sketch took too long to build. It's saved. Try Run again, and if it keeps happening, make the sketch smaller."</p>
+<p>Click <strong>Run</strong> again. If it keeps happening, shorten the sketch.</p>
+<h3 id="the-build-failed">The build failed</h3>
+<p>Open the <strong>Build log</strong> tab and read the error. It usually names a line in your code. Fix it in <strong>Code</strong> and click <strong>Run</strong> again.</p>
+<h3 id="the-status-badge-shows-id-com-or-run">The status badge shows "Id…", "Com…" or "Run…"</h3>
+<p>On a 1440-pixel-wide desktop the badge can be cut short. The full words are <strong>Idle</strong>, <strong>Compiling</strong> and <strong>Running</strong>.</p>
+<h3 id="my-sketch-cannot-reach-the-internet">My sketch cannot reach the internet</h3>
+<p>That is expected. The Wi-Fi radio is not a real radio. Network sketches talk to pretend devices inside the lab. Real access points and websites are not reachable.</p>
+<h3 id="can-i-run-a-pico-project-on-the-virtual-esp32">Can I run a Pico project on the virtual ESP32?</h3>
+<p>No. QEMU, the virtual ESP32, is for ESP32 only. Pico starter examples run as JavaScript in your browser.</p>
+<h3 id="this-server-has-no-raspberry-pi-pico-compiler-installed">"This server has no Raspberry Pi Pico compiler installed."</h3>
+<p>Arduino C++ on the Pico isn't available yet. The status badge shows <strong>Error</strong> and this message appears in <strong>Build log</strong>. Set <strong>Run as</strong> back to <strong>JavaScript (browser)</strong> and use a Pico JavaScript sketch, or use an ESP32 project for now.</p>
+<h3 id="does-the-lab-replace-a-real-board">Does the lab replace a real board?</h3>
+<p>No. It is a simulator for learning and trying ideas. Test on a physical board before you rely on a design.</p>
+<h2 id="saving">Saving</h2>
+<h3 id="couldnt-save-your-browser-storage-is-full">"Couldn't save. Your browser storage is full."</h3>
+<ol>
+<li>Click <strong>Export</strong> in the message to download the project.</li>
+<li>Click <strong>Open My Projects</strong>.</li>
+<li>Delete projects you no longer need.</li>
+<li>Save again.</li>
+</ol>
+<h3 id="where-did-my-projects-go">Where did my projects go?</h3>
+<p>Projects saved with <strong>Save</strong> live in this browser on this device. They do not appear in another browser or on another device, and clearing browser data removes them. To move a project, use <strong>Download</strong> and <strong>Import</strong>, or save it to your account. See <a href="07-saving-and-sharing.html">Saving and sharing</a>.</p>
+<h3 id="my-import-failed-or-parts-are-missing">My import failed or parts are missing</h3>
+<ul>
+<li>The file must be a <code>.json</code> file of at most 5 MB, with at most 400 parts and 1000 wires.</li>
+<li>In a third-party <code>diagram.json</code>, some part types cannot be imported and are skipped.</li>
+</ul>
+<h2 id="sign-in">Sign-in</h2>
+<h3 id="the-code-did-not-arrive">The code did not arrive</h3>
+<p>This applies when you sign in with email. Check your spam folder. Then click <strong>Resend code</strong>; it may show a countdown first. To use a different address, click <strong>Use another email</strong>.</p>
+<h3 id="this-code-has-expired-request-a-new-code">"This code has expired. Request a new code."</h3>
+<p>Codes last 10 minutes. Ask for a new one.</p>
+<h3 id="the-code-is-not-accepted">The code is not accepted</h3>
+<p>Enter the code in the same browser where you asked for it. A code is six digits.</p>
+<h3 id="i-signed-in-but-my-projects-are-not-in-my-account">I signed in but my projects are not in my account</h3>
+<p>Signing in does not move your projects. Open <strong>My Projects</strong> and click <strong>Save current project to account</strong> for each project you want there.</p>
+<h2 id="looks">Looks</h2>
+<h3 id="how-do-i-switch-between-light-and-dark">How do I switch between light and dark?</h3>
+<p>Click the theme icon in the top bar, or <strong>Theme</strong> in the classic toolbar. On a phone, use <strong>More</strong>, then <strong>Theme</strong>. Your choice is remembered. Glass HUD starts in dark until you choose.</p>
+<h3 id="interfaces">Interfaces</h3>
+<p>The site has more than one look. They share the same commands but arrange the controls differently. This help describes the default, Glass HUD.</p>
+<table>
+<thead>
+<tr>
+<th>Look</th>
+<th>How to get it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Glass HUD (the default)</td>
+<td>Open the site normally, or add <code>?ui=6</code> to the address</td>
+</tr>
+<tr>
+<td>Workbench (warm ivory look)</td>
+<td>Add <code>?ui=2</code> to the address</td>
+</tr>
+<tr>
+<td>Studio Dark</td>
+<td>Add <code>?ui=3</code>, or use <strong>More</strong>, then <strong>Interface</strong>, then <strong>Try new UI (Studio Dark)</strong></td>
+</tr>
+<tr>
+<td>Night Bench</td>
+<td>Add <code>?ui=4</code> to the address</td>
+</tr>
+</tbody>
+</table>
+<p>For example: <a href="https://esp32lab.duckdns.org/?ui=2">https://esp32lab.duckdns.org/?ui=2</a></p>
+<ul>
+<li>Studio Dark is remembered for your next visit. To leave it, click <strong>Switch back</strong>.</li>
+<li>The others apply to the page you opened with that address.</li>
+<li>On Night Bench, <strong>Interface</strong> may not appear inside <strong>More</strong>.</li>
+</ul>
+<h3 id="the-site-looks-different-from-this-help">The site looks different from this help</h3>
+<p>You may be in another look. Open <a href="https://esp32lab.duckdns.org/?ui=6">https://esp32lab.duckdns.org/?ui=6</a> to see Glass HUD. If you are in Studio Dark, click <strong>Switch back</strong>.</p>
+<h3 id="on-my-phone-examples-does-not-show-the-list-or-open-editor-will-not-respond">On my phone, Examples does not show the list, or Open editor will not respond</h3>
+<p>See <a href="08-phone-use.html#known-phone-quirks">Known phone quirks</a>.</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

@@ -147,6 +147,9 @@
     // ----- shortcuts overlay -----
     $('#keysList').innerHTML = SHORTCUTS.map(([a, k]) => `<div class="krow"><span>${a}</span><span>${k.split(' · ').map((x) => `<kbd>${x}</kbd>`).join(' ')}</span></div>`).join('');
     const keysDlg = $('#keysDlg'); const showKeys = () => { keysDlg.hidden = false; }; $('#bKeys').onclick = showKeys;
+    // The help pages are plain files beside the lab; they open in their own tab so the project on screen is left alone.
+    const openHelp = () => { root.open('help/index.html', '_blank', 'noopener'); };
+    const helpBtn = $('#bHelp'); if (helpBtn) helpBtn.onclick = openHelp;
     keysDlg.addEventListener('click', (e) => { if (e.target === keysDlg || e.target.closest('[data-close]')) keysDlg.hidden = true; });
     // ----- command palette -----
     const tabs = [...document.querySelectorAll('#tabs [data-tab]')].map((b) => b.dataset.tab);
@@ -166,7 +169,7 @@
       ['Toggle bottom panel', 'View', () => { if (ui3On() && root.UI3.toggleCode) root.UI3.toggleCode(); else setC('dock', !body.classList.contains('c-dock')); }],
       ['2D breadboard view', 'View', () => app.cmd.view2d()], ['Schematic view', 'View', () => app.cmd.viewSch && app.cmd.viewSch()], ['3D view', 'View', () => app.cmd.view3d()],
       ['Fit circuit to view', 'View', () => (app.schematic && app.schematic.active ? app.schematic.fit() : ed.fit())], ['Zoom in', 'View', () => zoomBy(1.25)], ['Zoom out', 'View', () => zoomBy(0.8)], ['Toggle minimap', 'View', () => $('#bMap').click()], ['Toggle light / dark theme', 'View', () => $('#bTheme').click()],
-      ['Toggle current-flow animation', 'View', () => $('#cbFlow').click()], ['Toggle right-angle wires', 'Edit', () => $('#cbOrtho').click()], ['Undo', 'Edit', () => ed.undo()], ['Redo', 'Edit', () => ed.redo()], ['Keyboard shortcuts', 'Help', showKeys],
+      ['Toggle current-flow animation', 'View', () => $('#cbFlow').click()], ['Toggle right-angle wires', 'Edit', () => $('#cbOrtho').click()], ['Undo', 'Edit', () => ed.undo()], ['Redo', 'Edit', () => ed.redo()], ['Keyboard shortcuts', 'Help', showKeys], ['Open help', 'Help', openHelp],
       ...(root.Examples && root.Examples.LIST ? root.Examples.LIST : []).map(([k, n]) => [`Open example: ${n}`, 'Example', () => { if (root.GuestParts && root.GuestParts.exampleLocked(k)) { root.GuestParts.promptExample(k); return; } app.cmd.loadExample(k); }]),
       ...Object.entries(root.Parts.T).map(([k, d]) => [`Add part: ${d.label}`, 'Part', () => ed.addPartInView(k)]),
     ];
