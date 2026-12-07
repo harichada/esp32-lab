@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oscilloscope (Scope) · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html" aria-current="page">Oscilloscope (Scope)</a></li></ul></nav>
+<main id="content">
+<h1 id="oscilloscope-scope">Oscilloscope (Scope)</h1>
+<p>The <strong>Scope</strong> tab is an oscilloscope: an instrument that draws how a voltage changes over time. Use it to see a pin blinking, an LED fading, a capacitor charging, or a serial message going out. This page shows how to attach a signal, read the screen, and use the extra tools: measurements, cursors, trigger, FFT, the logic analyzer and the telemetry strip.</p>
+<h2 id="open-the-scope">Open the Scope</h2>
+<ol>
+<li>Go to <strong>Workbench</strong> and open a project.</li>
+<li>Click the <strong>Scope</strong> tab at the bottom. On a phone, tap <strong>More</strong>, then <strong>Scope</strong> under <strong>Panels</strong>.</li>
+<li>Click <strong>Run</strong> in the top bar so there is a signal to look at.</li>
+</ol>
+<p>The instrument is labeled <strong>MSO-4</strong> and <strong>MIXED-SIGNAL · 4 CH · 8 D</strong>. That means four voltage channels (<strong>CH1</strong> to <strong>CH4</strong>) and eight on/off logic channels.</p>
+<h2 id="attach-a-signal">Attach a signal</h2>
+<p>A probe is the connection between a point in your circuit and a Scope channel. With no probes the screen says "NO PROBES — press ⌁ PROBE, then click any pin or wire · or Inspector → ⌁".</p>
+<ol>
+<li>Press <strong>⌁ PROBE</strong>. The screen says "PROBE ARMED — click a pin or wire on the circuit".</li>
+<li>Click a pin or a wire on the circuit.</li>
+<li>The signal appears as <strong>CH1</strong>. The channel row shows where it is attached, for example "LED1.A".</li>
+</ol>
+<p>Other ways to attach a signal:</p>
+<ul>
+<li>Select a part, then press <strong>⌁</strong> beside a pin in the <strong>Inspector</strong> pin table (tooltip "Probe on scope").</li>
+<li>Select a wire, then press <strong>⌁ Probe on scope</strong> in the <strong>Inspector</strong>.</li>
+<li>Press the <strong>⌁</strong> button on an empty channel row (tooltip "Arm probe for this channel") to choose which channel the next click fills.</li>
+<li>With the Scope open, press P to arm or disarm the probe. Esc cancels.</li>
+<li>In the <strong>3D</strong> view, press <strong>⌁ Probe</strong>, click a wire or pin, then pick <strong>CH1</strong> to <strong>CH4</strong>.</li>
+</ul>
+<p>To remove a probe, press the remove button on its channel row (tooltip "Remove probe").</p>
+<h2 id="get-a-clear-picture-quickly">Get a clear picture quickly</h2>
+<p>Press <strong>AUTOSET</strong>. The Scope chooses a time scale and a voltage scale that fit the signal, and sets the trigger for you. Try this first whenever the trace looks flat, squashed or too fast to read.</p>
+<h2 id="the-buttons-along-the-top">The buttons along the top</h2>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>⌁ PROBE</strong></td>
+<td>Arms the probe. Your next click on a pin or wire attaches it.</td>
+</tr>
+<tr>
+<td><strong>AUTOSET</strong></td>
+<td>Picks scales that fit the signal.</td>
+</tr>
+<tr>
+<td><strong>SINGLE</strong></td>
+<td>Captures one event and then holds the picture. Good for something that happens once.</td>
+</tr>
+<tr>
+<td><strong>RUN</strong></td>
+<td>Starts and stops the display. When the Scope has focus, the space bar does the same.</td>
+</tr>
+<tr>
+<td><strong>PERSIST</strong></td>
+<td>Keeps older traces faintly on screen, so you can see how a signal varies.</td>
+</tr>
+<tr>
+<td><strong>CURSORS</strong></td>
+<td>Shows two movable lines for measuring time and voltage.</td>
+</tr>
+<tr>
+<td><strong>FFT</strong></td>
+<td>Shows which frequencies make up the selected channel.</td>
+</tr>
+<tr>
+<td><strong>LOGIC</strong></td>
+<td>Opens the logic analyzer.</td>
+</tr>
+<tr>
+<td><strong>CSV ⤓</strong></td>
+<td>Downloads what is on screen as a spreadsheet file.</td>
+</tr>
+<tr>
+<td><strong>CLR</strong></td>
+<td>Clears the captured data.</td>
+</tr>
+</tbody>
+</table>
+<p>A status word shows what the Scope is doing: <strong>AUTO</strong> (drawing continuously), <strong>WAIT</strong> (waiting for the trigger), <strong>ARMED</strong> (waiting for a single capture) or <strong>TRIG'D</strong> (the trigger was found).</p>
+<h2 id="set-the-scales">Set the scales</h2>
+<p>The screen is divided into squares called divisions. Two settings say what one division is worth.</p>
+<p><strong>Time, under HORIZONTAL</strong></p>
+<ul>
+<li>The time setting runs from 1 µs to 1 s per division. Use <strong>−</strong> and <strong>+</strong> or the list.</li>
+<li><strong>POS</strong> slides the picture left and right.</li>
+<li>With the mouse over the screen, the scroll wheel changes the time setting.</li>
+</ul>
+<p><strong>Voltage, on each channel row</strong></p>
+<ul>
+<li>Each channel has its own volts-per-division setting, from 10 mV to 5 V. Use <strong>−</strong> and <strong>+</strong> or the list.</li>
+<li>The channel's <strong>POS</strong> buttons move its trace up and down.</li>
+<li>Hold Shift and use the scroll wheel to change the voltage setting of the selected channel.</li>
+</ul>
+<p>Click a channel row to select it. The selected channel is the one that cursors, <strong>FFT</strong> and Shift+wheel act on.</p>
+<h2 id="trigger-hold-a-repeating-signal-still">Trigger: hold a repeating signal still</h2>
+<p>Without a trigger, a repeating signal slides across the screen. The trigger tells the Scope to start each sweep at the same point on the signal, so the picture stands still.</p>
+<p>Under <strong>TRIGGER</strong>:</p>
+<ul>
+<li>The list chooses which channel to watch, <strong>CH1</strong> to <strong>CH4</strong>.</li>
+<li><strong>↑</strong> starts the sweep when the signal rises through the level. <strong>↓</strong> starts it when the signal falls.</li>
+<li><strong>LVL</strong> sets the level, in volts. A small marker at the right edge of the screen shows it.</li>
+<li><strong>AUTO</strong> keeps drawing even when no trigger is found. <strong>NORM</strong> draws only when the trigger is found, and otherwise shows <strong>WAIT</strong>.</li>
+</ul>
+<p>For a 3.3 V digital signal, a level around half way (about 1.6 V) works well. <strong>AUTOSET</strong> sets this for you.</p>
+<h2 id="measurements">Measurements</h2>
+<p>The <strong>MEASURE</strong> box shows numbers for each attached channel. Until a signal is attached it says "Probe a signal to see Vpp, Vrms, frequency, duty…".</p>
+<table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Vpp</strong></td>
+<td>Peak to peak: the highest voltage minus the lowest.</td>
+</tr>
+<tr>
+<td><strong>Vmax</strong></td>
+<td>The highest voltage.</td>
+</tr>
+<tr>
+<td><strong>Vmin</strong></td>
+<td>The lowest voltage.</td>
+</tr>
+<tr>
+<td><strong>Vavg</strong></td>
+<td>The average voltage.</td>
+</tr>
+<tr>
+<td><strong>Vrms</strong></td>
+<td>The effective (RMS) voltage, useful for comparing with a steady voltage.</td>
+</tr>
+<tr>
+<td><strong>Freq</strong></td>
+<td>How many times the signal repeats each second.</td>
+</tr>
+<tr>
+<td><strong>Period</strong></td>
+<td>How long one repeat takes.</td>
+</tr>
+<tr>
+<td><strong>Duty</strong></td>
+<td>For an on/off signal, the share of the time it is on. A dimmed LED driven by PWM shows its brightness here.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="cursors">Cursors</h2>
+<ol>
+<li>Press <strong>CURSORS</strong>. Two dashed lines appear, marked <strong>A</strong> and <strong>B</strong>.</li>
+<li>Drag each line to the points you want to compare.</li>
+<li>Read the results on the screen:
+   - <strong>ΔT</strong>: the time between the two lines.
+   - <strong>1/ΔT</strong>: that time as a frequency.
+   - <strong>A·CH</strong> and <strong>B·CH</strong>: the voltage of the selected channel at each line.
+   - <strong>ΔV</strong>: the difference between those voltages.</li>
+</ol>
+<p>Press <strong>CURSORS</strong> again to hide them.</p>
+<h2 id="fft">FFT</h2>
+<p>Press <strong>FFT</strong> to add a second graph under the trace. It shows the frequency content of the selected channel: a peak at each frequency that is present in the signal. Press <strong>FFT</strong> again to hide it.</p>
+<h2 id="logic-analyzer">Logic analyzer</h2>
+<p>A logic analyzer shows pins as simply on or off, which suits digital signals. This one follows the ESP32's own GPIO pins, so no probes are needed. It is headed <strong>LOGIC · ESP32 GPIO</strong>.</p>
+<ol>
+<li>Press <strong>LOGIC</strong>.</li>
+<li>Eight rows appear, <strong>D0</strong> to <strong>D7</strong>. To begin with they follow GPIO 2, 4, 5, 18, 19, 21, 22 and 23.</li>
+<li>Use the list beside each row to choose a different GPIO.</li>
+</ol>
+<h3 id="decode-a-message">Decode a message</h3>
+<p><strong>DECODE</strong> turns the on/off pattern into the bytes being sent.</p>
+<ul>
+<li><strong>UART</strong> (serial): choose the row that carries the data under <strong>RX</strong>, and the speed under <strong>BAUD</strong> (300, 1200, 2400, 9600, 19200 or 115200). The baud must match the speed your sketch uses.</li>
+<li><strong>I²C</strong>: choose the rows for <strong>SDA</strong> and <strong>SCL</strong>. When you pick I²C the Scope looks for GPIO 21 and GPIO 22, the usual I²C pins on the ESP32.</li>
+<li><strong>none</strong> turns decoding off.</li>
+</ul>
+<p>The decoded values are drawn in boxes along the rows.</p>
+<h2 id="telemetry-strip">Telemetry strip</h2>
+<p>The telemetry strip keeps a small live reading on screen even when the Scope tab is closed.</p>
+<ul>
+<li>On a channel row, press the pin button (tooltip "Pin to telemetry strip").</li>
+<li>Or press <strong>📌</strong> beside a pin or wire in the <strong>Inspector</strong>.</li>
+</ul>
+<p>The strip is headed <strong>TELEMETRY</strong> and shows each pinned signal's name, its current value and a small graph. Press the pinned item's button (tooltip "Unpin") to remove it.</p>
+<h2 id="save-what-you-see">Save what you see</h2>
+<p>Press <strong>CSV ⤓</strong> to download the part of the capture that is on screen. The file opens in any spreadsheet program. Its name starts with <code>scope_</code> followed by the date and time.</p>
+<h2 id="infrared-signals">Infrared signals</h2>
+<p>Projects that use an infrared LED also show a heading "IR waveform (last RMT frame on the IR LED)", with the last infrared message that was sent.</p>
+<h2 id="if-the-screen-is-blank-or-hard-to-read">If the screen is blank or hard to read</h2>
+<ol>
+<li>Is the project running? The top bar should read <strong>Running</strong>.</li>
+<li>Is a probe attached? An unused channel row says "unassigned".</li>
+<li>Press <strong>AUTOSET</strong>.</li>
+<li>If the status says <strong>WAIT</strong>, the trigger is not being met. Switch the trigger to <strong>AUTO</strong>, or move <strong>LVL</strong> to a voltage the signal actually crosses.</li>
+<li>If the trace is a flat line, the signal may truly be steady. Check the circuit, and check that your code changes that pin.</li>
+<li>If the display is stopped, press <strong>RUN</strong>.</li>
+</ol>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

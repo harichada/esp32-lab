@@ -34,18 +34,12 @@ On projects that use an infrared LED there is also a heading "IR waveform (last 
 
 To show a signal on the Scope:
 
-1. Open the **Scope** tab. When nothing is attached it says "NO PROBES — press ⌁ PROBE, then click any pin or wire · or Inspector → ⌁".
-2. Press **⌁ PROBE**. The Scope says "PROBE ARMED — click a pin or wire on the circuit".
-3. Click a pin or a wire on the circuit. It becomes **CH1**, and the channel row shows where it is attached, for example "LED1.A".
+1. Open the **Scope** tab.
+2. Press **⌁ PROBE**.
+3. Click a pin or a wire on the circuit. It appears as **CH1**.
+4. Press **AUTOSET** to fit the signal on the screen.
 
-The Scope has four channels, **CH1** to **CH4**, so you can watch up to four signals together.
-
-Other ways to attach a signal:
-
-- Select a part, then press **⌁** beside a pin in the **Inspector** pin table. Or select a wire and press **⌁ Probe on scope**.
-- Press the **⌁** button on an empty channel row (tooltip "Arm probe for this channel") to choose which channel the next click fills.
-- With the Scope open, press P to arm or disarm the probe. Esc cancels.
-- In the **3D** view, press **⌁ Probe**, click a wire or pin, then pick **CH1** to **CH4**.
+The Scope can do much more: measurements, cursors, a trigger, FFT, a logic analyzer that decodes serial and I²C messages, and saving to a file. See [Oscilloscope (Scope)](11-oscilloscope.md).
 
 ## Network
 

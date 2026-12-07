@@ -3,7 +3,7 @@
 <body>
 <a class="skip" href="#content">Skip to the page</a>
 <header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
-<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html" aria-current="page">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li></ul></nav>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html" aria-current="page">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html">Oscilloscope (Scope)</a></li></ul></nav>
 <main id="content">
 <h1 id="serial-monitor-and-debugging">Serial monitor and debugging</h1>
 <p>The tabs at the bottom of the workbench help you see what your project is doing. This page covers <strong>Serial</strong>, <strong>Scope</strong>, <strong>Network</strong>, <strong>Devices</strong> and <strong>Parts list</strong>, and mentions <strong>Build log</strong> and <strong>About</strong>.</p>
@@ -31,18 +31,12 @@
 <p>On projects that use an infrared LED there is also a heading "IR waveform (last RMT frame on the IR LED)", which shows the last infrared signal that was sent.</p>
 <p>To show a signal on the Scope:</p>
 <ol>
-<li>Open the <strong>Scope</strong> tab. When nothing is attached it says "NO PROBES — press ⌁ PROBE, then click any pin or wire · or Inspector → ⌁".</li>
-<li>Press <strong>⌁ PROBE</strong>. The Scope says "PROBE ARMED — click a pin or wire on the circuit".</li>
-<li>Click a pin or a wire on the circuit. It becomes <strong>CH1</strong>, and the channel row shows where it is attached, for example "LED1.A".</li>
+<li>Open the <strong>Scope</strong> tab.</li>
+<li>Press <strong>⌁ PROBE</strong>.</li>
+<li>Click a pin or a wire on the circuit. It appears as <strong>CH1</strong>.</li>
+<li>Press <strong>AUTOSET</strong> to fit the signal on the screen.</li>
 </ol>
-<p>The Scope has four channels, <strong>CH1</strong> to <strong>CH4</strong>, so you can watch up to four signals together.</p>
-<p>Other ways to attach a signal:</p>
-<ul>
-<li>Select a part, then press <strong>⌁</strong> beside a pin in the <strong>Inspector</strong> pin table. Or select a wire and press <strong>⌁ Probe on scope</strong>.</li>
-<li>Press the <strong>⌁</strong> button on an empty channel row (tooltip "Arm probe for this channel") to choose which channel the next click fills.</li>
-<li>With the Scope open, press P to arm or disarm the probe. Esc cancels.</li>
-<li>In the <strong>3D</strong> view, press <strong>⌁ Probe</strong>, click a wire or pin, then pick <strong>CH1</strong> to <strong>CH4</strong>.</li>
-</ul>
+<p>The Scope can do much more: measurements, cursors, a trigger, FFT, a logic analyzer that decodes serial and I²C messages, and saving to a file. See <a href="11-oscilloscope.html">Oscilloscope (Scope)</a>.</p>
 <h2 id="network">Network</h2>
 <p><strong>Network</strong> shows the <strong>Network log</strong>, with <strong>Copy</strong> and <strong>Clear</strong>. It lists what a network sketch tried to do.</p>
 <p>Remember that the Wi-Fi radio is not real hardware. Network sketches talk to pretend devices inside the lab. Real access points and the real internet do not work.</p>

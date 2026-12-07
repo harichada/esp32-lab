@@ -27,6 +27,7 @@ This help uses the labels of the live site's default look, called Glass HUD. Pre
 8. [Phone use](08-phone-use.md)
 9. [Keyboard shortcuts](09-keyboard-shortcuts.md)
 10. [Troubleshooting and FAQ](10-troubleshooting-faq.md)
+11. [Oscilloscope (Scope)](11-oscilloscope.md)
 
 ## If you want to… go to…
 
@@ -39,6 +40,8 @@ This help uses the labels of the live site's default look, called Glass HUD. Pre
 | Fix a burned-out LED | [Building circuits](03-building-circuits.md#burned-parts) |
 | Write code and press **Run** | [Writing and running code](04-writing-and-running-code.md) |
 | Read what your program prints | [Serial monitor and debugging](05-serial-monitor-and-debugging.md) |
+| See a signal on the oscilloscope | [Oscilloscope (Scope)](11-oscilloscope.md) |
+| Decode a serial or I²C message | [Oscilloscope (Scope)](11-oscilloscope.md#logic-analyzer) |
 | Follow a guided mission or take a quiz | [Learning](06-learning.md) |
 | Save, download or import a project | [Saving and sharing](07-saving-and-sharing.md) |
 | Sign in | [Saving and sharing](07-saving-and-sharing.md#sign-in) |
