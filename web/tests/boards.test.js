@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Examples } = require('./tools/load-parts');
+const { Examples, Parts } = require('./tools/load-parts');
 const Boards = require('../js/boards.js');
 const Pico = require('../js/parts/pico.js');
 
@@ -76,4 +76,74 @@ test('the picker is skipped when Pico is off and follows the link and the memory
   assert.deepEqual(Boards.choose({ pico: true, query: 'esp32', memory: 'pico' }), { step: 'gallery', board: 'esp32', single: false });
   assert.deepEqual(Boards.choose({ pico: true, query: '', memory: 'esp32' }), { step: 'gallery', board: 'esp32', single: false });
   assert.deepEqual(Boards.choose({ pico: true, query: 'nope', memory: '' }), { step: 'pick', board: '', single: false });
+});
+test('the Home catalog includes every existing board and the Pico W variant, but no new board family', () => {
+  const html = Boards.catalogHtml('board-choice');
+  assert.equal((html.match(/data-catalog-id=/g) || []).length, 3);
+  assert.match(html, /data-board="esp32"/);
+  assert.match(html, /data-board="pico"/);
+  assert.match(html, /data-blank="picow"/);
+  assert.match(html, /radio is not emulated/);
+  assert.deepEqual(Boards.available(), ['esp32', 'pico']);
+  const prior = Pico.enabled;
+  try {
+    Pico.enabled = () => false;
+    const disabled = Boards.catalogHtml('board-choice');
+    assert.equal((disabled.match(/data-catalog-id=/g) || []).length, 1);
+    assert.doesNotMatch(disabled, /data-blank="picow"|data-board="pico"/);
+    assert.throws(() => Boards.blankProject('picow'), /disabled/);
+  } finally { Pico.enabled = prior; }
+});
+test('the Pico W catalog action creates the supported variant without changing its electrical model', () => {
+  const project = Boards.blankProject('picow');
+  assert.equal(project.mode, 'js');
+  const board = project.parts.find(part => part.type === 'pico');
+  assert.equal(board.props.variant, 'picow');
+  assert.equal(project.parts.filter(part => part.type === 'pico').length, 1);
+  assert.ok(!project.parts.some(part => part.type === 'picow'));
+  assert.throws(() => Boards.blankProject('uno'), /Unsupported/);
+});
+
+test('circuit previews render the complete circuit in layer order without changing it', () => {
+  const project = Examples.EX.blink();
+  const original = JSON.stringify(project);
+  const preview = Boards.circuitPreview(project);
+  assert.equal((preview.match(/class="example-preview-part"/g) || []).length, project.parts.length);
+  assert.equal((preview.match(/class="example-preview-wire"/g) || []).length, project.wires.length);
+  assert.ok(preview.indexOf('data-preview-type="breadboard"') < preview.indexOf('data-preview-type="esp32"'));
+  assert.doesNotMatch(preview, /data-pin=/);
+  assert.equal(JSON.stringify(project), original);
+});
+
+test('circuit previews include rotated parts and all wire bends in their frame', () => {
+  const project = {
+    parts: [{ id: 'R', type: 'resistor', x: -80, y: -40, rot: 1, props: { r: 220 } }],
+    wires: [{ a: { x: -80, y: -40 }, b: { x: 700, y: 800 }, pts: [{ x: -150, y: -200 }], color: 'green' }],
+  };
+  const frame = Boards.circuitPreview(project).match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+  assert.ok(frame[0] < -150 && frame[1] < -200);
+  assert.ok(frame[0] + frame[2] > 700 && frame[1] + frame[3] > 800);
+  assert.throws(() => Boards.circuitPreview({ parts: [{ type: 'not-a-part' }] }), /Missing artwork/);
+  assert.ok(Parts.T.resistor);
+});
+
+test('example tables filter by board and query and retain tab and table semantics', () => {
+  const gallery = Boards.galleryHtml('pico', '', 'button');
+  assert.match(gallery, /role="tablist"/);
+  assert.match(gallery, /role="table"/);
+  assert.match(gallery, /data-board-tab="pico" aria-selected="true"/);
+  assert.equal((gallery.match(/data-ex=/g) || []).length, 1);
+  assert.match(gallery, /data-ex="pico-button"/);
+  assert.doesNotMatch(gallery, /data-ex="blink"/);
+  assert.match(Boards.galleryHtml('pico', '', 'no-such-example'), /No examples match/);
+});
+
+test('every registered example has a complete finite circuit preview', () => {
+  for (const [key] of Examples.LIST) {
+    const project = Examples.EX[key]();
+    const preview = Boards.circuitPreview(project);
+    assert.doesNotMatch(preview, /NaN|Infinity/, key);
+    assert.equal((preview.match(/class="example-preview-part"/g) || []).length, project.parts.length, key);
+    assert.equal((preview.match(/class="example-preview-wire"/g) || []).length, project.wires.length, key);
+  }
 });

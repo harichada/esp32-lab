@@ -159,6 +159,7 @@
     hasDynamics() { return this.project.parts.some((p) => p.type === 'capacitor' || p.type === 'scope' || (P.T[p.type] && P.T[p.type].dynamic)); }
     // advance simulated time by dt seconds (transient), measuring parts afterwards
     advance(dt, maxSteps = 400) {
+      for (const p of this.project.parts) if (P.T[p.type] && P.sensorStep(p, this.partState(p), dt)) this.dirty = true;
       if (this.needsRebuild()) this.build();
       const C = this.circuit;
       if (!this.hasDynamics()) { C.solve(1, false); C._h = dt; this.t += dt; this._after(dt); return; }
@@ -177,6 +178,7 @@
     }
     // quasi-static re-solve used for lock-step GPIO replies (capacitors hold their voltage)
     settle() {
+      for (const p of this.project.parts) if (P.T[p.type] && P.sensorStep(p, this.partState(p), 0)) this.dirty = true;
       if (this.needsRebuild()) this.build();
       const C = this.circuit; C._h = 1e-6;
       if (this.hasDynamics()) C.solve(1e-6, false); else C.solve(1, false);
@@ -192,6 +194,12 @@
         main: (p) => self.mains.get(p.id), V: (n) => C.v(n), I: (e) => C.current(e), state: (p) => self.partState(p), log: (m) => self.log.push(m), pinV: (p, n) => self.pinVoltage(p, n), esp: (p) => self.espRuntime(p),
       };
       this.cx = cx;
+      for (const p of this.project.parts) {
+        const model = P.T[p.type] && P.T[p.type].physical;
+        if (!model || !model.supply) continue;
+        const st = this.partState(p), powered = P.sensorPowered(p, this.pinVoltage(p, model.supplyPin || 'VCC') - this.pinVoltage(p, 'GND'));
+        if (st.sensorPowered !== powered) { st.sensorPowered = powered; this.dirty = true; }
+      }
       if (!quiet) {
         let burned = false;
         for (const p of this.project.parts) { const d = P.T[p.type]; if (d && d.measure) { const was = self.partState(p).burned; d.measure(p, cx, dt); if (!was && self.partState(p).burned) burned = true; } }

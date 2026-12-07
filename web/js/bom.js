@@ -51,7 +51,12 @@
   // Placement searches build temporary parts with these ids. They are not on the board.
   const PROBE = new Set(['_seat', '_new']);
   function list(proj) {
-    const m = new Map(); const add = (e, n = 1) => { const o = m.get(e.key); if (o) o.qty += n; else m.set(e.key, Object.assign({ qty: n }, e)); };
+    const m = new Map();
+    const add = (entry, type, props) => {
+      const row = m.get(entry.key);
+      if (row) row.qty++;
+      else m.set(entry.key, { ...entry, qty: 1, type, props });
+    };
     const parts = (proj && proj.parts) || [];
     const seen = new Set();
     let hasEsp = false, hasBb = false;
@@ -61,15 +66,15 @@
       if (p.type === 'breadboard') hasBb = true;
       if (p.id && seen.has(p.id)) continue;
       if (p.id) seen.add(p.id);
-      const f = C[p.type]; if (f) add(f(p.props || {}));
+      const f = C[p.type]; if (f) add(f(p.props || {}), p.type, p.props);
     }
     // Match the part type, not the catalog key. An ESP32 or breadboard entry
     // whose key is not 'esp32' / 'bb' must not add a second line of each.
     if (parts.length) {
-      if (!hasEsp && proj.mode !== 'circuit') add(C.esp32());
-      if (!hasBb) add(C.breadboard());
+      if (!hasEsp && proj.mode !== 'circuit') add(C.esp32(), 'esp32');
+      if (!hasBb) add(C.breadboard(), 'breadboard');
       const w = ((proj && proj.wires) || []).length;
-      add({ key: 'jw', name: 'Jumper wires (M-M / M-F assortment)', q: 'breadboard jumper wires dupont kit', note: w ? '~' + w + ' wires in this circuit' : '' }, 1);
+      add({ key: 'jw', name: 'Jumper wires (M-M / M-F assortment)', q: 'breadboard jumper wires dupont kit', note: w ? '~' + w + (w === 1 ? ' wire' : ' wires') + ' in this circuit' : '' }, 'jumper');
     }
     return [...m.values()].map((e) => Object.assign(e, { url: AZ(e.q) }));
   }
@@ -83,14 +88,40 @@
     if (!open) return false;
     render(el, proj); return true;
   }
+  function rowHtml(e) {
+    const name = esc(e.name);
+    const model = /^(.*?) \(([^()]+)\)$/.exec(e.name);
+    const note = [model && model[2], e.note].filter(Boolean).join(' · ');
+    return `<tr class="bom-row"><th scope="row"><div class="bom-part"><i class="part-sample" aria-hidden="true">${root.PartPreview.art(e.type, e.props)}</i><div>${model ? esc(model[1]) : name}${note ? `<small>${esc(note)}</small>` : ''}</div></div></th>` +
+      `<td class="bom-qty">${e.qty}</td><td class="bom-source"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" aria-label="Find ${name} on Amazon (opens in a new tab)"><span>Amazon</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7m0-4.5-7 7M7 4H4a1.5 1.5 0 0 0-1.5 1.5v6.8A1.2 1.2 0 0 0 3.7 13.5h6.8A1.5 1.5 0 0 0 12 12V9"/></svg></a></td></tr>`;
+  }
   function render(el, proj) {
-    if (!el) return; const L = list(proj);
-    const total = componentCount(L);
-    el.innerHTML = `<div class="bom-h"><div><div class="bom-t">${esc((proj && proj.name) || 'Project')}</div><div class="muted small">${L.length} line items · ${total} components + jumper wires</div></div><button id="bBomCopy" type="button">Copy list</button></div>` +
-      (L.length ? `<div class="bom-list" role="table">${L.map((e) => `<div class="bom-row" role="row"><span class="bom-q mono" role="cell">${e.qty}×</span><span class="bom-n" role="cell">${esc(e.name)}${e.note ? `<small>${esc(e.note)}</small>` : ''}</span><a class="bom-a" role="cell" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Buy on Amazon ↗</a></div>`).join('')}</div>` : '<p class="muted">No physical parts in this project yet.</p>') +
-      '<p class="muted small">Links open an Amazon search for a matching part; check pinout/voltage (3.3 V logic) before buying. Supplies, ground symbols, meters and scope probes are virtual and not listed.</p>';
+    if (!el) return;
+    const rows = list(proj), total = componentCount(rows), name = esc((proj && proj.name) || 'Project');
+    const summary = `${total} component${total === 1 ? '' : 's'} · ${rows.length} line item${rows.length === 1 ? '' : 's'}`;
+    el.innerHTML = `<div class="bom-h"><div><h2 class="bom-t">${name}</h2>${rows.length ? `<p>${summary}</p>` : ''}</div>` +
+      (rows.length ? '<button id="bBomCopy" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy list</span></button>' : '') + '</div>' +
+      (rows.length ? '<div class="bom-manual" hidden><label>Copy the selected list manually:<textarea readonly></textarea></label></div>' +
+        '<table class="bom-table"><caption class="sr-only">Parts list for ' + name + '</caption><thead><tr><th scope="col">Component</th><th scope="col" class="bom-qty">Qty</th><th scope="col" class="bom-source"><span>Source</span><span class="bom-vendor">Amazon</span></th></tr></thead><tbody>' +
+        rows.map(rowHtml).join('') + '</tbody></table><p class="bom-foot">Amazon links open matching searches. Check the pinout and 3.3 V logic compatibility before buying. Virtual supplies, meters and probes are not listed.</p>' :
+        '<div class="bom-empty"><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg><div><strong>No physical parts yet</strong><p>Add a component from the Parts library to start this list.</p></div></div>');
+    if (!rows.length) return;
     const b = el.querySelector('#bBomCopy');
-    b.onclick = async () => { const t = text(proj); try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove(); } b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy list'; }, 1500); };
+    b.onclick = async () => {
+      const value = text(proj), manual = el.querySelector('.bom-manual'), label = b.querySelector('span');
+      label.textContent = 'Copy list';
+      try { await navigator.clipboard.writeText(value); }
+      catch {
+        manual.hidden = false;
+        const area = manual.querySelector('textarea'); area.value = value; area.focus(); area.select();
+        try { if (!document.execCommand('copy')) return; }
+        catch { return; } // The selected, labeled text remains available for manual copy.
+        b.focus();
+      }
+      manual.hidden = true;
+      label.textContent = 'Copied';
+      setTimeout(() => { label.textContent = 'Copy list'; }, 1500);
+    };
   }
   root.Bom = { list, text, render, sync, componentCount, CATALOG: C };
   if (typeof module !== 'undefined') module.exports = root.Bom;

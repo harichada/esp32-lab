@@ -29,29 +29,46 @@
   // ---------- ESP32 DevKit V1 ----------
   T.esp32.svg = function (p, st) {
     const ET = P.ESP_TOP, EB = P.ESP_BOT, xs = ET.map((_, i) => i * G);
-    let s = `<rect x="-13" y="-8" width="168" height="106" rx="5" fill="url(#aPcbBlk)" stroke="#07080a" stroke-width=".8" filter="url(#fShadow)"/>`;
-    s += `<rect x="-11" y="-6" width="164" height="102" rx="4" fill="none" stroke="#ffffff10" stroke-width=".8"/>`;
-    [[-8, -3], [150, -3], [-8, 93], [150, 93]].forEach(([x, y]) => { s += hole(x, y, 1.8); });
+    let s = `<rect x="-13" y="-8" width="168" height="106" rx="5" fill="#101715" stroke="#040807" stroke-width=".8" filter="url(#fShadow)"/>`;
+    s += `<rect x="-11.5" y="-6.5" width="165" height="103" rx="4" fill="url(#aPcbBlk)" stroke="#717e6e" stroke-opacity=".3" stroke-width=".4"/>`;
+    for (let i = 2; i < 14; i++) {
+      const x = i * G;
+      s += `<path d="M${x} 5 V${12 + i % 3 * 2} L${75 + i % 4} ${24 + i * 2} M${x} 85 V${79 - i % 3 * 2} L${78 + i % 4} ${60 - i}" fill="none" stroke="#53675b" stroke-opacity=".32" stroke-width=".45"/>`;
+    }
+    for (const [x, y] of [[21, 14], [21, 76], [51, 14], [53, 78], [70, 32], [73, 58], [81, 19], [81, 71]]) {
+      s += `<circle cx="${x}" cy="${y}" r="1.1" fill="#697264"/><circle cx="${x}" cy="${y}" r=".5" fill="#101916"/>`;
+    }
+    [[-8, -3], [150, -3], [-8, 93], [150, 93]].forEach(([x, y]) => { s += hole(x, y, 2.3); });
     s += header(xs, 0) + header(xs, 90);
-    // micro-USB
-    s += `<rect x="-26" y="33" width="24" height="24" rx="2" fill="url(#aShield)" stroke="#6c737c" stroke-width=".6"/><rect x="-26" y="38" width="5" height="14" rx="1" fill="#24272c"/><rect x="-22" y="40.5" width="15" height="9" rx="1.5" fill="#101215"/><rect x="-20" y="43.6" width="11" height="2.6" rx=".6" fill="#c9a227"/>`;
-    // AMS1117 regulator (SOT-223) + CP2102 bridge + passives
-    s += `<rect x="2" y="24" width="14" height="10" rx=".8" fill="#1d1f23" stroke="#3a3e45" stroke-width=".5"/><rect x="5" y="20.5" width="8" height="3.5" fill="#c3c8ce"/>${[4, 9, 14].map((x) => `<rect x="${x - 1}" y="34" width="2" height="2.5" fill="#c3c8ce"/>`).join('')}${silk(9, 30.5, 'AMS1117', 2.4)}`;
-    s += `<rect x="21" y="40" width="15" height="15" rx="1" fill="#1d1f23" stroke="#3a3e45" stroke-width=".5"/><circle cx="23.5" cy="42.5" r=".8" fill="#555"/>${silk(28.5, 48.8, 'CP2102', 2.3)}`;
-    for (let i = 0; i < 6; i++) s += `<rect x="${40 + (i % 3) * 7}" y="${22 + Math.floor(i / 3) * 6}" width="4" height="2.2" rx=".4" fill="${i % 2 ? '#a77b3d' : '#5d636b'}"/>`;
-    // EN / BOOT buttons
-    for (const [x, t] of [[10, 'EN'], [70, 'BOOT']]) s += `<rect x="${x - 6}" y="60" width="12" height="12" rx="1" fill="url(#aShield)" stroke="#6c737c" stroke-width=".5"/><circle cx="${x}" cy="66" r="3.6" fill="#1b1c1f" stroke="#000" stroke-width=".4"/><circle cx="${x - 1}" cy="65" r="1.4" fill="#fff" opacity=".18"/>${silk(x, 80, t, 3.6)}`;
-    // LEDs: blue GPIO2, red power
+    s += `<g data-board-component="micro-usb"><path d="M-26 35 L-23 32 H-4 V58 H-23 L-26 55 Z" fill="url(#aShield)" stroke="#707981" stroke-width=".6"/><path d="M-26 38 H-21 V52 H-26 Z" fill="#22292b"/><rect x="-23" y="39" width="14" height="12" rx="1" fill="#192020"/><rect x="-21" y="43" width="11" height="4" fill="#a5a18b"/>`;
+    for (let i = 0; i < 5; i++) s += `<rect x="-7" y="${39 + i * 2.5}" width="7" height="1" fill="url(#aLeadV)"/>`;
+    s += `<path d="M-20 34 h10 M-20 56 h10 M-17 35 v3 M-17 52 v3" stroke="#7d858b" stroke-width=".8" fill="none"/><rect x="-9" y="33" width="3" height="4" rx=".6" fill="#7e878a"/><rect x="-9" y="53" width="3" height="4" rx=".6" fill="#7e878a"/></g>`;
+    for (const [y, label] of [[20, 'EN'], [70, 'BOOT']]) {
+      s += `<g data-board-component="${label.toLowerCase()}"><rect x="-4" y="${y - 6}" width="13" height="12" rx="1" fill="url(#aShield)" stroke="#788086" stroke-width=".5"/><rect x="-1" y="${y - 4}" width="7" height="8" rx="2" fill="#454b49"/><circle cx="2.5" cy="${y}" r="2.8" fill="#202826"/><path d="M-5 ${y - 3} h2 M-5 ${y + 3} h2 M8 ${y - 3} h2 M8 ${y + 3} h2" stroke="#ced4cf" stroke-width="1.3"/>${silk(13, y + 1, label, 3.2, 'start')}</g>`;
+    }
+    s += `<g data-board-component="ams1117"><rect x="28" y="12" width="10" height="7" rx=".5" fill="url(#aLeadV)"/><rect x="24" y="18" width="18" height="12" rx=".8" fill="#1b201f" stroke="#525c57" stroke-width=".4"/>${silk(33, 23, 'AMS1117', 2.5)}${silk(33, 27, '3.3', 2.8)}`;
+    for (let i = 0; i < 3; i++) s += `<rect x="${26 + i * 6}" y="30" width="2" height="6" fill="url(#aLeadV)"/>`;
+    s += `</g><g data-board-component="cp2102"><rect x="30" y="50" width="20" height="20" rx=".7" fill="#171c1b" stroke="#737b70" stroke-width=".4"/><circle cx="33" cy="53" r=".8" fill="#8d9589"/>`;
+    for (let i = 0; i < 7; i++) {
+      const offset = 2 + i * 2.4;
+      s += `<path d="M${30 + offset} 47 v3 M${30 + offset} 70 v3 M27 ${50 + offset} h3 M50 ${50 + offset} h3" stroke="#bec5bd" stroke-width="1.15"/>`;
+    }
+    s += `${silk(40, 58, 'SILABS', 2.6)}${silk(40, 62, 'CP2102', 2.8)}${silk(40, 66, 'USB UART', 2)}</g>`;
+    s += `<g data-board-component="crystal"><rect x="37" y="38" width="15" height="7" rx="1" fill="#b9b7a0" stroke="#e0e0cb" stroke-width=".5"/><rect x="39" y="39" width="11" height="5" rx=".6" fill="#9d9d89"/>${silk(44.5, 42.8, '12.000', 2.2)}</g>`;
+    const passives = [[17, 35, 1], [17, 44, 0], [17, 53, 1], [28, 40, 0], [54, 15, 0], [64, 15, 1], [55, 33, 1], [64, 33, 0], [57, 48, 0], [66, 48, 1], [56, 68, 0], [66, 68, 0], [32, 77, 1], [43, 77, 0]];
+    for (const [x, y, ceramic] of passives) {
+      s += `<rect x="${x - .7}" y="${y - .5}" width="7.4" height="4.3" rx=".4" fill="#aeb6af"/><rect x="${x + .7}" y="${y - .2}" width="4.6" height="3.7" rx=".3" fill="${ceramic ? '#ab9765' : '#282d2a'}"/>`;
+      if (!ceramic) s += silk(x + 3, y + 2.5, '103', 1.6);
+    }
+    for (const y of [23, 55]) s += `<g data-board-component="reset-transistor"><path d="M69 ${y - 1} h3 M69 ${y + 4} h3 M77 ${y + 1.5} h3" stroke="#c5cbc3" stroke-width="1.4"/><rect x="71" y="${y - 2}" width="6" height="8" rx=".6" fill="#1a201d" stroke="#525c54" stroke-width=".4"/></g>`;
     const led2 = st && st.pinLevel ? st.pinLevel[2] : 0;
-    s += `<rect x="27" y="64" width="6" height="4" rx=".6" fill="${led2 ? '#9cd0ff' : '#28405e'}"/><circle cx="30" cy="66" r="9" fill="#4aa3ff" opacity="${led2 ? 0.65 : 0}" filter="url(#fGlow)" pointer-events="none"/>${silk(30, 75, 'IO2', 3)}`;
-    s += `<rect x="43" y="64" width="6" height="4" rx=".6" fill="#ff5a4e"/><circle cx="46" cy="66" r="6" fill="#ff3b30" opacity=".5" filter="url(#fGlow)" pointer-events="none"/>${silk(46, 75, 'PWR', 3)}`;
-    s += `<text x="58" y="46" font-size="9" font-weight="700" fill="#f4f4f4" text-anchor="middle" font-family="Inter,system-ui,sans-serif" pointer-events="none">ESP32</text>${silk(58, 54, 'DEVKIT V1', 3.6)}`;
-    // WROOM module: shield can + PCB antenna
-    s += `<rect x="88" y="7" width="66" height="76" rx="1.5" fill="#20242a" stroke="#000" stroke-width=".5"/>`;
-    s += `<rect x="92" y="12" width="50" height="66" rx="1.6" fill="url(#aShield)" stroke="#7d8590" stroke-width=".6"/><rect x="94" y="14" width="46" height="62" rx="1" fill="none" stroke="#ffffff80" stroke-width=".5"/>`;
-    s += `<circle cx="117" cy="30" r="6.5" fill="none" stroke="#6f7781" stroke-width="1"/><path d="M113 30 a4 4 0 0 1 8 0 M114.5 32.5 a2.6 2.6 0 0 1 5 0" stroke="#6f7781" stroke-width=".8" fill="none"/>`;
-    s += `<text x="117" y="46" font-size="5" font-weight="700" fill="#4a5059" text-anchor="middle" font-family="Inter,system-ui,sans-serif" pointer-events="none">ESP32-WROOM-32</text><text x="117" y="53" font-size="3.3" fill="#5d646d" text-anchor="middle" font-family="ui-monospace,monospace" pointer-events="none">ESPRESSIF · FCC ID 2AC7Z</text><rect x="109" y="58" width="16" height="12" rx="1" fill="none" stroke="#6f7781" stroke-width=".5"/><text x="117" y="66" font-size="5" fill="#5d646d" text-anchor="middle" pointer-events="none">CE</text>`;
-    s += `<rect x="143" y="10" width="13" height="70" fill="#1a2a3a" opacity=".55"/><path d="M146 14 h8 v6 h-6 v6 h6 v6 h-6 v6 h6 v6 h-6 v6 h6 v6 h-6 v6 h6 v8" stroke="url(#aGold)" stroke-width="1.6" fill="none"/>`;
+    s += `<rect x="55" y="76" width="5" height="3" rx=".4" fill="${led2 ? '#abd9ff' : '#1e3b48'}"/><circle cx="57.5" cy="77.5" r="7" fill="#4aa3ff" opacity="${led2 ? .6 : 0}" filter="url(#fGlow)" pointer-events="none"/>`;
+    s += `<rect x="64" y="76" width="5" height="3" rx=".4" fill="#e45b43"/><circle cx="66.5" cy="77.5" r="4" fill="#ff3b30" opacity=".25" filter="url(#fGlow)" pointer-events="none"/>`;
+    s += `<g data-board-component="wroom-module"><rect x="81" y="8" width="74" height="74" rx="1.2" fill="#26302b" stroke="#060b08" stroke-width=".5"/>`;
+    for (let i = 0; i < 14; i++) s += `<rect x="${84 + i * 4.7}" y="7" width="2.3" height="3.5" fill="#b6ae8d"/><rect x="${84 + i * 4.7}" y="79.5" width="2.3" height="3.5" fill="#b6ae8d"/>`;
+    s += `<rect x="84" y="12" width="52" height="66" rx="1.1" fill="url(#aShield)" stroke="#7d8788" stroke-width=".65"/><path d="M86 14 H134 V76 H86 Z" fill="none" stroke="#f8fcf0" stroke-opacity=".65" stroke-width=".5"/><path d="M88 15 H132 M88 74 H132" stroke="#88918d" stroke-opacity=".5" stroke-width=".5"/>`;
+    s += `<g transform="translate(110 45) rotate(-90)" fill="#626f6b" font-family="ui-monospace,monospace" text-anchor="middle"><text y="-9" font-size="4.3">ESP-WROOM-32</text><text y="-2" font-size="2.8">Wi-Fi · Bluetooth</text><text y="6" font-size="2.7">ESPRESSIF SYSTEMS</text><text y="17" font-size="6">CE</text></g>`;
+    s += `<rect x="138" y="10" width="17" height="70" fill="#222b24"/><path d="M139 16 H152 V23 H141 V30 H152 V37 H141 V44 H152 V51 H141 V58 H152 V70" stroke="#a99b62" stroke-width="1.5" fill="none"/><path d="M139 17 H151" stroke="#dfcf91" stroke-width=".4"/></g>`;
     ET.forEach((n, i) => { s += `<rect x="${i * G - 3.5}" y="-3.5" width="7" height="7" class="pin espp" style="fill:transparent;stroke:none" data-pin="${n}"/>` + silk(i * G, 7.5, n, 3.6, 'end', -90); });
     EB.forEach((n, i) => { s += `<rect x="${i * G - 3.5}" y="86.5" width="7" height="7" class="pin espp" style="fill:transparent;stroke:none" data-pin="${n}"/>` + silk(i * G, 82.5, n, 3.6, 'start', -90); });
     return s;
@@ -120,7 +137,7 @@
   T.buzzer.svg = function (p, st) {
     const on = st && st.on;
     let s = `<line x1="0" y1="0" x2="0" y2="-6" stroke="url(#aLeadV)" stroke-width="1.6"/><line x1="20" y1="0" x2="20" y2="-6" stroke="url(#aLeadV)" stroke-width="1.6"/>`;
-    s += `<circle cx="10" cy="-19" r="14" fill="url(#aBuz)" stroke="#000" stroke-width=".6" filter="url(#fShadow)"/><circle cx="10" cy="-19" r="10.5" fill="none" stroke="#ffffff14" stroke-width="1.2"/><circle cx="10" cy="-19" r="3" fill="#050506" stroke="#3a3e45" stroke-width=".6"/><text x="-0.5" y="-23" font-size="6" fill="#bbb" pointer-events="none">+</text>`;
+    s += `<g data-physical-component="buzzer-can"><circle cx="10" cy="-19" r="14" fill="url(#aBuz)" stroke="#000" stroke-width=".6" filter="url(#fShadow)"/><circle cx="10" cy="-19" r="12.4" fill="none" stroke="#777" stroke-opacity=".3" stroke-width=".6"/><circle cx="10" cy="-19" r="10.5" fill="none" stroke="#ffffff14" stroke-width="1.2"/><circle cx="10" cy="-19" r="3" fill="#050506" stroke="#3a3e45" stroke-width=".6"/><text x="-0.5" y="-23" font-size="6" fill="#bbb" pointer-events="none">+</text><text x="10" y="-10" text-anchor="middle" font-family="ui-monospace,monospace" font-size="3.1" fill="#bbb">${P.esc(P.fmt(P.physicalNumber(p, 'frequency', 2000, 100, 8000), 'Hz'))}</text></g>`;
     if (on) s += `<g class="buz-wave"><path d="M29 -29 q6 10 0 20 M34 -33 q9 14 0 28"/></g><circle cx="10" cy="-19" r="16" fill="#ffd84a" opacity=".15" filter="url(#fGlow)"/>`;
     return s + dots(this.pins(p)) + `<text x="-3" y="9" class="plbl small">+</text>`;
   };

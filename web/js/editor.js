@@ -316,39 +316,60 @@
     // Move wire ends that sit on this part's pins to the pins' new positions.
     // An end that also meets another part cannot move without breaking that
     // joint: leave it and say so, instead of quietly leaving the pin open.
-    _followWires(part, before) {
-      const warnings = [];
+    _wireFollowers(before, translating = false) {
+      const warnings = [], ends = [], whole = [];
       const oldAt = new Map();
-      for (const pin of before) {
-        const k = this._pinKey(pin.x, pin.y);
-        if (!oldAt.has(k)) oldAt.set(k, []);
-        oldAt.get(k).push(pin.name);
+      for (const [id, pins] of before) {
+        for (const pin of pins) {
+          const k = this._pinKey(pin.x, pin.y);
+          if (!oldAt.has(k)) oldAt.set(k, []);
+          oldAt.get(k).push({ id, name: pin.name });
+        }
       }
       const others = new Map();
       for (const q of this.proj.parts) {
-        if (q.id === part.id) continue;
+        // A dragged component's pin takes precedence over the hole underneath it.
+        if (before.has(q.id) || (translating && q.type === 'breadboard')) continue;
         for (const pin of this._pinWorlds(q)) {
           const k = this._pinKey(pin.x, pin.y);
           if (!others.has(k)) others.set(k, []);
           others.get(k).push(q.id + '.' + pin.name);
         }
       }
-      const now = new Map(this._pinWorlds(part).map((pin) => [pin.name, pin]));
-      const ends = [];
-      for (const w of this.proj.wires) ends.push({ w, end: 'a', x: w.a.x, y: w.a.y }, { w, end: 'b', x: w.b.x, y: w.b.y });
-      for (const e of ends) {
-        const names = oldAt.get(this._pinKey(e.x, e.y));
-        if (!names) continue;
-        const share = others.get(this._pinKey(e.x, e.y)) || [];
-        if (names.length !== 1 || share.length) {
-          const who = names.map((n) => part.id + '.' + n).join(', ');
-          warnings.push({ id: part.id, msg: share.length ? `wire ${e.w.id} cannot follow ${who} — that point also connects ${share.join(', ')}` : `wire ${e.w.id} cannot follow ${who} — those pins no longer share one point` });
-          continue;
+      for (const w of this.proj.wires) {
+        let attached = 0;
+        for (const end of ['a', 'b']) {
+          const key = this._pinKey(w[end].x, w[end].y), pins = oldAt.get(key);
+          if (!pins) continue;
+          const share = others.get(key) || [];
+          if (new Set(pins.map(pin => pin.id)).size !== pins.length || share.length) {
+            const who = pins.map(pin => pin.id + '.' + pin.name).join(', ');
+            warnings.push({ id: pins[0].id, msg: share.length ? `wire ${w.id} cannot follow ${who} — that point also connects ${share.join(', ')}` : `wire ${w.id} cannot follow ${who} — those pins no longer share one point` });
+            continue;
+          }
+          ends.push({ w, end, id: pins[0].id, name: pins[0].name });
+          attached++;
         }
-        const np = now.get(names[0]); if (!np) continue;
+        if (attached === 2) whole.push(w);
+      }
+      return { ends, whole, warnings };
+    }
+    _applyWireFollowers(followers, dx = 0, dy = 0) {
+      const pins = new Map();
+      for (const e of followers.ends) {
+        if (!pins.has(e.id)) {
+          const part = this.part(e.id); if (!part) continue;
+          pins.set(e.id, new Map(this._pinWorlds(part).map(pin => [pin.name, pin])));
+        }
+        const np = pins.get(e.id).get(e.name); if (!np) continue;
         e.w[e.end].x = np.x; e.w[e.end].y = np.y;
       }
-      return warnings;
+      if (dx || dy) for (const w of followers.whole) for (const point of w.pts || []) { point.x += dx; point.y += dy; }
+    }
+    _followWires(part, before) {
+      const followers = this._wireFollowers(new Map([[part.id, before]]));
+      this._applyWireFollowers(followers);
+      return followers.warnings;
     }
     rotateSel() {
       if (!this.sel || !this.sel.part) return;
@@ -857,7 +878,9 @@
         if (this.hooks.running() && d.interactive && !ev.shiftKey) { const kEl = ev.target.closest && ev.target.closest('[data-key]'); if (d.keyAt && !kEl) { /* keypad body: fall through to drag */ } else { this.hooks.press(hit, true, kEl ? +kEl.dataset.key : undefined); this.mode = { k: 'press', p: hit }; svg_capture(this.svg, ev); return; } }
         if (d.click && !ev.shiftKey && this.hooks.running()) { if (d.click(hit)) { this.render(); this.hooks.changed(false); } return; }
         if (ev.ctrlKey || ev.metaKey) { this._toggleMulti(hit.id); return; }
+        this._keepMulti = ui2On() && this.multi.has(hit.id);
         this.select({ part: hit.id });
+        this._keepMulti = false;
         this.mode = { k: 'drag', p: hit, ox: hit.x, oy: hit.y, sx: w.x, sy: w.y, moved: false };
         return;
       }
@@ -938,6 +961,10 @@
           if (!m.moved) {
             this.push(); m.moved = true;
             m.group = (ui2On() && this.multi && this.multi.has(m.p.id)) ? [...this.multi] : [m.p.id];
+            const parts = m.group.map(id => this.part(id)).filter(Boolean);
+            // Bind once: passing another wire during the drag must not pick it up.
+            m.followers = this._wireFollowers(new Map(parts.map(p => [p.id, this._pinWorlds(p)])), true);
+            this._setWarnings(m.followers.warnings);
           }
           const dx = nx - m.p.x, dy = ny - m.p.y;
           const ids = m.group || [m.p.id];
@@ -946,6 +973,8 @@
             q.x += dx; q.y += dy;
             const g = this.partEls.get(id); if (g) g.setAttribute('transform', P.partTransform(q));
           }
+          this._applyWireFollowers(m.followers, dx, dy);
+          this.renderWires();
           this._pinIdx = null;
           if (m.p.type !== 'breadboard') {   // show which breadboard holes/strips the part's legs will land in
             const holes = []; for (const pin of P.T[m.p.type].pins(m.p)) { const pw = P.pinWorld(m.p, pin); const h = this.pinIndex().find((q) => q.bb && q.pos.x === pw.x && q.pos.y === pw.y); if (h) holes.push(h.pos); }
@@ -1064,7 +1093,11 @@
       const ids = this.multi && this.multi.size ? [...this.multi] : (this.sel && this.sel.part ? [this.sel.part] : []);
       if (!ids.length || (!dx && !dy)) return;
       this.push();
+      const parts = ids.map(id => this.part(id)).filter(Boolean);
+      const followers = this._wireFollowers(new Map(parts.map(p => [p.id, this._pinWorlds(p)])), true);
       for (const id of ids) { const p = this.part(id); if (!p) continue; p.x += dx; p.y += dy; }
+      this._applyWireFollowers(followers, dx, dy);
+      this._setWarnings(followers.warnings);
       this._pinIdx = null; this.render(); this.hooks.changed(true); if (this.hooks.selected) this.hooks.selected(this.sel);
     }
     _clearGhost() { this._ghostType = ''; this._ghostW = null; if (this.ovHl && !this.mode) this.ovHl.innerHTML = ''; }

@@ -1,4 +1,4 @@
-// Lessons, quiz, and compare stay out of the page unless their flag is on.
+// Lessons and comparison stay out of the page unless their flag is on.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,23 +9,21 @@ const Facts = require('../js/boardfacts.js');
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 
 test('the page writes nothing unless a learn flag is on', () => {
-  assert.match(html, /if \(!lessons && !quiz && !compare\) return/);
+  assert.match(html, /if \(!lessons && !compare\) return/);
   assert.equal(html.split('src="js/boardfacts.js').length, 2);
   assert.equal(html.split('src="js/lessons.js').length, 2);
-  assert.equal(html.split('src="js/quiz.js').length, 2);
+  assert.equal(html.includes('js/quiz.js'), false);
   assert.equal(html.split('src="js/compare.js').length, 2);
-  assert.match(html, /if \(lessons\) document\.write\('<script src="js\/lessons\.js\?v=1"/);
-  assert.match(html, /if \(quiz\) document\.write\('<script src="js\/quiz\.js\?v=1"/);
+  assert.match(html, /if \(lessons\) document\.write\('<script src="js\/lessons\.js\?v=2"/);
   assert.match(html, /if \(compare\) document\.write\('<script src="js\/compare\.js\?v=1"/);
-  assert.match(html, /js\/boards\.js\?v=6/);
+  assert.match(html, /js\/boards\.js\?v=11/);
 });
 
-test('every quiz answer is a spot on that board, and the facts cover both boards', () => {
+test('board facts cover both supported families without the removed quiz activity', () => {
   const fields = ['MCU', 'Cores', 'Clock', 'Flash', 'RAM', 'GPIO', 'ADC', 'PWM', 'Wireless', 'Logic level', 'Typical price'];
   for (const id of ['esp32', 'pico']) {
     const board = Facts.get(id);
-    assert.equal(Facts.quizOk(id), true, id);
-    assert.ok(board.quiz.length >= 6, id);
+    assert.equal(board.quiz, undefined);
     assert.ok(board.summary.length > 40, id);
     assert.ok(board.pick.length > 20, id);
     assert.ok(board.code.includes('setup'), id);
@@ -54,7 +52,7 @@ function hits(a, b) {
   return a.x < b.r && a.r > b.x && a.y < b.b && a.b > b.y;
 }
 
-test('each label maps to its official pin, and the boxes stay on the board', () => {
+test('labels map to official pins and sit outside the artwork without overlaps', () => {
   const pico = Facts.get('pico');
   const p = (id) => pico.spots.find((s) => s.id === id);
   assert.equal(p('gp0').pin, 1);
@@ -105,12 +103,11 @@ test('each label maps to its official pin, and the boxes stay on the board', () 
 
   for (const board of [pico, esp]) {
     const boxes = board.spots.map(box);
+    const [x, y, w, h] = board.viewBox.split(' ').map(Number);
     const edge = board.board;
     for (const spot of boxes) {
-      assert.ok(spot.x >= edge.x, board.id + ' ' + spot.id + ' left');
-      assert.ok(spot.y >= edge.y, board.id + ' ' + spot.id + ' top');
-      assert.ok(spot.r <= edge.x + edge.w, board.id + ' ' + spot.id + ' right');
-      assert.ok(spot.b <= edge.y + edge.h, board.id + ' ' + spot.id + ' bottom');
+      assert.ok(spot.x >= x && spot.y >= y && spot.r <= x + w && spot.b <= y + h, board.id + ' ' + spot.id + ' clipped');
+      assert.ok(!hits(spot, { x: edge.x, y: edge.y, r: edge.x + edge.w, b: edge.y + edge.h }), spot.id + ' covers hardware');
     }
     for (let i = 0; i < boxes.length; i++) {
       for (let j = i + 1; j < boxes.length; j++) {
@@ -150,7 +147,7 @@ function namedPin(boardId, header, index) {
   return espAt((header === 'top' ? ESP_TOP : ESP_BOT)[index]);
 }
 
-test('every leader starts on its label edge and ends on the named pin', () => {
+test('every leader runs from its label to the named header pin or physical component', () => {
   for (const id of ['pico', 'esp32']) {
     const board = Facts.get(id);
     const svg = Facts.diagram(id);
@@ -165,9 +162,15 @@ test('every leader starts on its label edge and ends on the named pin', () => {
       const y1 = +line[3];
       const x2 = +line[4];
       const y2 = +line[5];
-      const onEdge = y1 === spot.y || y1 === spot.y + spot.h;
+      const onEdge = y1 === spot.y || y1 === spot.y + spot.h || x1 === spot.x + spot.w;
       assert.equal(onEdge, true, id + ' ' + spot.id + ' start is not on the box edge');
       assert.ok(x1 >= spot.x && x1 <= spot.x + spot.w, id + ' ' + spot.id + ' start x');
+      assert.ok(y1 >= spot.y && y1 <= spot.y + spot.h, id + ' ' + spot.id + ' start y');
+      if (spot.at) {
+        assert.deepEqual([x2, y2], spot.at);
+        assert.ok(x2 > board.board.x && x2 < board.board.x + board.board.w && y2 > board.board.y && y2 < board.board.y + board.board.h);
+        continue;
+      }
       const at = spot.pointsAt || spot;
       const named = namedPin(id, at.header, at.index);
       assert.ok(named, id + ' ' + spot.id + ' index');

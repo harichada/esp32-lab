@@ -1,7 +1,7 @@
-/* Lessons, quiz, and compare. Loaded only when one of those flags is on. */
+/* Lessons and comparison. Loaded only when one of those flags is on. */
 #learnPanel {
   position: fixed;
-  z-index: 80;
+  z-index: 81;
   top: 56px;
   right: 12px;
   width: min(560px, calc(100vw - 24px));
@@ -20,7 +20,7 @@
 #learnPanel h2 { flex: 1; margin: 0; font-size: 18px; }
 #learnPanel h3 { margin: 16px 0 8px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--mut, #a8b0bd); }
 #learnPanel p { margin: 8px 0; font-size: 14px; line-height: 1.45; }
-#learnClose, .learn-link, .learn-groups button, .learn-links button, .learn-compare button, #quizHint, #quizSkip {
+#learnClose, .learn-link, .learn-groups button, .learn-links button, .learn-compare button {
   min-height: 44px;
   border-radius: 10px;
   border: 1px solid var(--line2, rgba(255,255,255,.16));
@@ -33,15 +33,33 @@
 .learn-specs li { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 10px; background: var(--l2, rgba(255,255,255,.04)); min-width: 0; }
 .learn-specs span { color: var(--mut, #a8b0bd); font-size: 12px; }
 .learn-specs strong { font-size: 14px; overflow-wrap: anywhere; }
-.learn-figure { width: 100%; overflow: hidden; }
+.learn-figure { margin: 0; width: 100%; overflow: hidden; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.learn-figure figcaption { padding: 10px 14px; border-top: 1px solid var(--line); color: var(--txt2); background: var(--l1); font: 400 var(--type-label)/1.55 var(--font); }
 .learn-svg { width: 100%; height: auto; display: block; background: var(--l0, #101216); border-radius: 12px; }
-.learn-leader, .learn-pin { pointer-events: none; }
+.learn-leader { pointer-events: none; }
 .learn-leader { stroke: rgba(255,255,255,.55); stroke-width: 1.25; }
-.learn-pin { fill: #d7b15a; }
 .learn-spot rect { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.45); }
 .learn-spot text { fill: var(--txt, #f4f6fb); pointer-events: none; }
 .learn-spot.is-hot rect, .learn-spot.is-hint rect { fill: rgba(34,211,238,.28); stroke: #22d3ee; }
 .learn-spot:focus-visible rect { stroke: var(--acc, #22d3ee); stroke-width: 2; }
+#learnPanel .learn-plate { border-radius: 0; }
+#learnPanel .learn-plate .learn-spot { cursor: pointer; color: var(--txt); }
+#learnPanel .learn-plate .learn-spot rect { fill: transparent; stroke: none; }
+#learnPanel .learn-plate .learn-spot text { fill: currentColor; font: 550 9px var(--font); }
+#learnPanel .learn-plate[data-map="pico"] .learn-spot text { font-size: 10.5px; }
+#learnPanel .learn-plate .learn-leader-rim { fill: none; stroke: var(--l1); stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+#learnPanel .learn-plate line { stroke: var(--mut); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+#learnPanel .learn-plate circle { fill: var(--acc); stroke: var(--l1); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#learnPanel .learn-plate .learn-spot:is(:hover, :focus-within, .is-hot, :has([aria-pressed="true"])) { color: var(--acc); }
+#learnPanel .learn-plate .learn-spot:is(:hover, :focus-within, .is-hot, :has([aria-pressed="true"])) line { stroke: var(--acc); stroke-width: 2.5; }
+#learnPanel .learn-plate :is(.is-hot, [aria-pressed="true"], [role="button"]:focus-visible) rect { fill: var(--acc-bg); stroke: var(--acc); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+#learnPanel .learn-plate [role="button"]:focus-visible { outline: none; }
+#learnPanel .learn-plate [role="button"]:focus-visible rect { stroke-width: 3; }
+#learnPanel .learn-groups [aria-pressed="true"] { border-color: var(--acc); background: var(--acc-bg); color: var(--acc); }
+@media (max-width: 360px) {
+  #learnPanel .learn-plate .learn-spot text { font-size: 10.25px; }
+  #learnPanel .learn-plate[data-map="pico"] .learn-spot text { font-size: 12px; }
+}
 .learn-groups, .learn-links, .learn-card-links, .learn-bar { display: flex; flex-wrap: wrap; gap: 8px; }
 .learn-pitfalls { margin: 0; padding-left: 18px; }
 .learn-pitfalls li { margin: 6px 0; font-size: 14px; line-height: 1.45; }

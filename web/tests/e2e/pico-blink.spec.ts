@@ -68,7 +68,7 @@ test('Studio Dark lists the Pico and can start a blank Pico project', async ({ p
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { app?: { proj?: { board?: string } } }).app?.proj)).toBe(true);
   await expect(page.locator('html')).toHaveAttribute('data-ui', '3');
   await expect(page.locator('#ui3Board')).toHaveText('Raspberry Pi Pico');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('body')).toHaveClass(/viewsch/);
   await expect(page.locator('#schLayTidy')).toHaveAttribute('aria-pressed', 'true');
   const tile = page.locator('.pitem[data-type="pico"]');

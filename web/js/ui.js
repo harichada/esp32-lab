@@ -15,6 +15,8 @@
   // nothing in it. Only real tabs change the selection, and the last one is restored.
   function selectDockTab(name, doc) {
     doc = doc || document;
+    const home = doc.getElementById && doc.getElementById('boardHome');
+    if (home) home.hidden = true;
     const tabs = [...doc.querySelectorAll('#tabs [data-tab]')];
     let btn = tabs.find((b) => b.dataset.tab === name && b.style.display !== 'none');
     if (!btn) btn = tabs.find((b) => b.dataset.tab === 'code' && b.style.display !== 'none');

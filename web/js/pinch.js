@@ -58,8 +58,11 @@
     const m = ed.mode;
     if (m && m.k === 'drag' && m.p) {
       if (m.moved) {
-        m.p.x = m.ox; m.p.y = m.oy;
-        if (ed.undoS && ed.undoS.length) ed.undoS.pop();
+        if (ed.undoS && ed.undoS.length && typeof ed._restore === 'function') ed._restore(ed.undoS.pop());
+        else {
+          m.p.x = m.ox; m.p.y = m.oy;
+          if (ed.undoS && ed.undoS.length) ed.undoS.pop();
+        }
       }
     } else if (m && m.k === 'wire') {
       if (typeof ed.cancelWire === 'function') ed.cancelWire();

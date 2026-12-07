@@ -9,6 +9,7 @@ if (typeof global.window === 'undefined') global.window = global;
 const FILES = [
   'solver.js',
   'parts.js',
+  'part-preview.js',
   'parts-art.js',
   'scope.js',
   'sim.js',

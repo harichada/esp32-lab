@@ -6,7 +6,7 @@ body.m .m-only{display:revert!important}
 body.m #mDial.m-only,body.m #mTicker.m-only,body.m #mSel.m-only,body.m .m-symbar.m-only{display:flex!important}
 body.m #mMore.m-only{display:flex!important}
 body.m [hidden].m-only,body.m #mWireBar[hidden]{display:none!important}
-body.m :is(input:not([type=checkbox]):not([type=range]),select,textarea){font-size:16px!important}
+body.m :is(input:not([type=checkbox]):not([type=range]),select,textarea){font-size:1rem!important}
 /* ---- top bar ---- */
 body.m header#top{position:fixed;left:0;right:0;top:0;height:var(--mTop);padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));gap:10px;z-index:40;
   background:var(--glass2);backdrop-filter:saturate(1.4) blur(18px);-webkit-backdrop-filter:saturate(1.4) blur(18px);border-bottom:1px solid var(--hair)}
@@ -110,7 +110,7 @@ body.m .codebar{gap:8px;flex-wrap:wrap}body.m .codebar .tabs-sp{display:none}
 body.m .codebar .fld{font-size:13px;flex:1 1 140px}body.m .codebar .fld select,body.m .codebar .fld input{height:44px;flex:1;width:100%}
 body.m .filetabs{overflow-x:auto;max-width:100%}body.m .filetabs button{height:40px;min-height:40px;font-size:14px}
 body.m .codewrap{font-size:14px;border-radius:12px}body.m .gutter{font-size:12px;min-width:38px}body.m .gutter div{height:calc(14px*1.6);padding:0 8px 0 4px}
-body.m #code{font-size:14px!important;-webkit-text-size-adjust:100%}
+body.m #code{font-size:inherit;-webkit-text-size-adjust:100%}
 body.m #modeNote{font-size:13px}
 .m-symbar{gap:6px;overflow-x:auto;flex:none;scrollbar-width:none;padding:2px 0}.m-symbar::-webkit-scrollbar{display:none}
 .m-symbar button{flex:none;min-width:44px;height:44px;justify-content:center;font-family:var(--mono);font-size:17px;border-radius:10px;background:var(--l3);border-color:var(--line);padding:0 10px}.m-symbar button:first-child{font-family:var(--font);font-size:14px}

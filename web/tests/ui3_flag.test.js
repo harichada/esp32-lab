@@ -79,6 +79,8 @@ test('closed Studio Dark panels have a way back, including Escape on My Projects
   const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
   assert.match(ui, /toggleCode/);
   assert.match(ui, /key === 'j'/);
-  assert.match(app, /if \(d\.hidden \|\| e\.key !== 'Escape'\) return;/);
+  const projects = app.slice(app.indexOf('function projectsDialog()'), app.indexOf('function newBlankDialog('));
+  assert.match(projects, /if \(d\.hidden\) return;/);
+  assert.match(projects, /if \(e\.key !== 'Escape'\) return;[\s\S]*?close\(\)/);
   assert.match(app, /d\._onEsc = onEsc/);
 });

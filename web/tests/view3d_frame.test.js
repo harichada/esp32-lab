@@ -8,6 +8,22 @@ require('../js/viewchrome.js');
 const { fitCameraToBox, contentPadding } = globalThis.View3DFit;
 const { viewChipState, blocks3d } = globalThis.ViewChrome;
 
+test('white-frame protection accepts warm light-theme margins but still detects a blank GPU frame', () => {
+  const sample = rgb => {
+    const gl = {
+      drawingBufferWidth: 96, drawingBufferHeight: 64, PACK_ALIGNMENT: 1, RGBA: 2, UNSIGNED_BYTE: 3,
+      getParameter: () => 4, pixelStorei() {},
+      readPixels(_x, _y, width, _height, _format, _type, buffer) {
+        for (let x = 0; x < width; x++) buffer.set([...rgb, 255], x * 4);
+      },
+    };
+    return globalThis.View3D.prototype._whiteFraction(gl);
+  };
+  assert.equal(sample([241, 234, 220]), 0, 'ivory is a real light-theme background, not a GPU fault');
+  assert.equal(sample([32, 39, 35]), 0);
+  assert.equal(sample([255, 255, 255]), 1);
+});
+
 // Blink breadboard body in world units (part at the origin): x −6…636, z −14…208, a few mm thick.
 function boardBox() {
   return new THREE.Box3(new THREE.Vector3(-6, -38, -14), new THREE.Vector3(636, 24, 208));

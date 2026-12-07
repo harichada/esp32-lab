@@ -37,18 +37,6 @@
     if (value) value = wrap(value);
   }
 
-  hook('BoardFacts', function (api) {
-    if (!api || api.__night || typeof api.diagram !== 'function') return api;
-    const orig = api.diagram.bind(api);
-    api.diagram = function (id) {
-      if (!on() || !root.BoardArt) return orig(id);
-      const svg = root.BoardArt.lesson(id);
-      return svg || orig(id);
-    };
-    api.__night = true;
-    return api;
-  });
-
   hook('Compare', function (api) {
     if (!api || api.__night || typeof api.open !== 'function') return api;
     const orig = api.open.bind(api);
@@ -75,7 +63,7 @@
     if (typeof Boards.art === 'function') {
       const orig = Boards.art.bind(Boards);
       Boards.art = function (id) {
-        if (!on()) return orig(id);
+        if (!on() || root.Parts && root.Parts.T[id]) return orig(id);
         return Art.card(id);
       };
     }
@@ -158,7 +146,7 @@
   }
   function workspaceQuery() {
     const q = new URLSearchParams(root.location.search);
-    const keys = ['ex', 'resume', 'p', 'board', 'lessons', 'quiz', 'compare', 'missions'];
+    const keys = ['ex', 'resume', 'p', 'board', 'lessons', 'compare', 'missions'];
     for (let i = 0; i < keys.length; i++) if (q.get(keys[i])) return true;
     return false;
   }
@@ -189,12 +177,12 @@
     if (!showLanding() || doc.getElementById('nightLand')) return;
     const Art = root.BoardArt;
     const boards = root.Boards && root.Boards.available ? root.Boards.available() : ['esp32', 'pico'];
-    const cards = boards.map(function (id) {
+    const cards = root.Boards && root.Boards.catalogHtml ? root.Boards.catalogHtml('night-card board-choice') : boards.map(function (id) {
       const info = root.Boards && root.Boards.INFO ? root.Boards.INFO[id] : null;
       const title = info ? info.title : id;
       const line = info ? info.line : '';
       return '<button type="button" class="night-card" data-night-board="' + Art.esc(id) + '">' +
-        Art.card(id) +
+        (root.Boards && root.Boards.art ? root.Boards.art(id) : Art.card(id)) +
         '<span class="night-card-copy"><strong>' + Art.esc(title) + '</strong><span>' + Art.esc(line) + '</span></span></button>';
     }).join('');
     const land = doc.createElement('section');
@@ -206,17 +194,21 @@
         '<p class="night-kicker">Night Bench</p>' +
         '<h1 id="nightLandTitle">Wire it. Run it.</h1>' +
         '<p class="night-lead">A hands-on bench for ESP32 and Pico sketches. Pick a board, explore its pins, and start building.</p>' +
-        '<div class="night-hero-art">' + Art.hero('esp32') + '</div>' +
+        '<div class="night-hero-art">' + (root.Boards && root.Boards.productArt ? root.Boards.productArt('esp32') : Art.hero('esp32')) + '</div>' +
       '</div>' +
       '<div class="night-pick"><h2>Pick a board</h2><div class="night-cards">' + cards + '</div></div>';
     doc.body.appendChild(land);
-    land.addEventListener('click', function (e) {
+    land.addEventListener('click', async function (e) {
       const skip = e.target.closest && e.target.closest('.night-skip');
-      const card = e.target.closest && e.target.closest('[data-night-board]');
+      const card = e.target.closest && e.target.closest('[data-night-board],[data-board],[data-blank]');
       if (skip) { e.preventDefault(); dismiss(''); return; }
-      if (card) dismiss(card.getAttribute('data-night-board'));
+      if (card && card.dataset.blank) {
+        try {
+          if (await root.app.importProject(root.Boards.blankProject(card.dataset.blank))) { dismiss(''); root.Boards.hideHome(); }
+        } catch (error) { console.warn(error); root.app.cmd.toast('Could not start this board. Please try again.', true); }
+      } else if (card) dismiss(card.dataset.board || card.getAttribute('data-night-board'));
     });
   }
-  if (doc.body) mountLanding();
-  else doc.addEventListener('DOMContentLoaded', mountLanding);
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', mountLanding);
+  else mountLanding();
 })(typeof window !== 'undefined' ? window : globalThis);

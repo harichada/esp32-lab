@@ -66,7 +66,7 @@
     if (!on() || document.body.dataset.ui3 === '1') return;
     if (!app() || !app().editor) return;
     document.body.dataset.ui3 = '1';
-    window.UI3 = ui3Api({ on: on, openCode: (tab) => openDrawer(tab || 'code'), toggleCode: toggleCode, toggleParts: toggleParts, toggleInspector: toggleInspector, setHome: setHome });
+    window.UI3 = ui3Api({ on: on, openCode: (tab) => openDrawer(tab || 'code'), toggleCode: toggleCode, toggleParts: toggleParts, toggleInspector: toggleInspector, setHome: setHome, afterPalette: buildPaletteExtras });
     retireClassic();
     if (document.body.classList.contains('c-palette')) document.body.classList.add('ui3-pal-min');
     if (document.body.classList.contains('c-side')) document.body.classList.add('ui3-side-min');
@@ -491,13 +491,21 @@
       forceSch = true;
       if (window.Examples && app().importProject(Examples.newBlank(kind))) setHome(false);
     };
-    $('#ui3Pick').onclick = (e) => {
-      const b = e.target.closest('[data-board]');
+    $('#ui3Pick').onclick = async (e) => {
+      const b = e.target.closest('[data-board],[data-blank]');
       if (!b || !window.Boards) return;
+      if (b.dataset.blank) {
+        try {
+          if (await app().importProject(Boards.blankProject(b.dataset.blank))) { forceSch = true; setHome(false); }
+        } catch (error) { console.warn(error); app().cmd.toast('Could not start this board. Please try again.', true); }
+        return;
+      }
       boardForcePick = false;
       Boards.clearBoardQuery();
       Boards.remember(b.dataset.board);
       paintWelcome();
+      const desk = document.getElementById('ui3Desk');
+      if (desk) desk.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     };
     $('#ui3Back').onclick = () => setHome(false);
     $('#ui3HomeKeys').onclick = () => click('bKeys');
@@ -520,7 +528,7 @@
     if (open && tourOn) stopTour();
     document.body.classList.toggle('ui3-home', open);
     const home = document.getElementById('ui3home');
-    if (home) home.hidden = !open;
+    if (home) { if (open && home.hidden) home.scrollTop = 0; home.hidden = !open; }
     const back = document.getElementById('ui3Back');
     if (back) back.hidden = !(open && app().proj);
     if (open) paintWelcome();
@@ -548,8 +556,8 @@
     if (moreLegal) moreLegal.textContent = legalText;
     const picking = !choice.single && choice.step === 'pick';
     if (pick) {
-      pick.hidden = !picking;
-      if (picking) pick.innerHTML = '<h2>Pick a board</h2><p class="ui3-lede">Then you only see that board’s examples.</p><div class="ui3-pick-grid">' + Boards.cardsHtml('ui3-tile board-choice') + '</div>';
+      pick.hidden = false;
+      pick.innerHTML = '<h2>Pick a board</h2><p class="ui3-lede">Every supported board is available here.</p>' + Boards.catalogHtml('ui3-tile board-choice');
     }
     if (desk) desk.hidden = picking;
     if (picking) {
@@ -568,16 +576,24 @@
     if (more) more.hidden = !choice.single;
     const list = Examples.LIST || [];
     const byKey = Object.fromEntries(list.map((row) => [row[0], row[1]]));
-    if (choice.single || !window.Boards) {
+    if (!window.Boards) {
       gallery.innerHTML = FEATURED.filter(([k]) => byKey[k] || k === 'blank').map(([k, name, level]) =>
         `<button type="button" class="ui3-tile" data-ex="${esc(k)}"><span class="ui3-level">${esc(level)}</span><strong>${esc(byKey[k] || name)}</strong></button>`).join('');
       if (all) all.innerHTML = list.map(([k, name]) => `<button type="button" data-ex="${esc(k)}"><span>${esc(name)}</span></button>`).join('');
     } else {
       gallery.innerHTML = Boards.galleryHtml(board, 'ui3-tile');
-      if (all) all.innerHTML = Boards.examplesFor(board).map((item) => `<button type="button" data-ex="${esc(item.key)}"><span>${esc(item.name)}</span></button>`).join('');
+      if (all) all.replaceChildren();
+      if (more) more.hidden = true;
     }
-    if (window.LearnHost && LearnHost.attach) LearnHost.attach(gallery, { step: 'gallery', board: board });
-    gallery.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
+    if (window.Boards) Boards.hydrateGallery(gallery);
+    gallery.onclick = (e) => {
+      const tab = e.target.closest('[data-board-tab]');
+      if (tab && window.Boards) {
+        boardForcePick = false; Boards.clearBoardQuery(); Boards.remember(tab.dataset.boardTab);
+        paintWelcome(); Boards.focusBoardTab(gallery, tab.dataset.boardTab); return;
+      }
+      const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex);
+    };
     if (all) all.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b) openTemplate(b.dataset.ex); };
     if (recent && app().store && app().store.list) {
       const rows = app().store.list().slice(0, 6);
@@ -592,14 +608,16 @@
     if (key === 'blank') {
       forceSch = true;
       const kind = welcomeBoard() === 'pico' ? 'pico' : 'esp32';
-      if (window.Examples && app().importProject(Examples.newBlank(kind))) setHome(false);
-      return;
+      const opened = !!(window.Examples && app().importProject(Examples.newBlank(kind)));
+      if (opened) setHome(false);
+      return opened;
     }
     if (app().ensureExamples) { try { await app().ensureExamples(); } catch (e) { /* examples.js is already on the page */ } }
     forceSch = true;
     const ok = app().cmd.loadExample ? await app().cmd.loadExample(key) : false;
-    if (ok === false && !(app().proj && app().proj.example === key)) return;
+    if (ok === false && !(app().proj && app().proj.example === key)) return false;
     setHome(false);
+    return true;
   }
   function blank() {
     if (!window.Examples) return;
@@ -857,21 +875,17 @@
   }
 
   function buildPaletteExtras() {
-    const pal = document.getElementById('palette'); if (!pal || $('#ui3chips')) return;
-    document.querySelectorAll('.pitem').forEach((it) => { const g = it.closest('.pgrid'); if (g && !it.dataset.cat) it.dataset.cat = g.dataset.cat || ''; });
+    const pal = document.getElementById('palette'); if (!pal || $('#pal-starter')) return;
     const list = document.getElementById('palList');
-    const cat = document.createElement('div'); cat.className = 'pcat'; cat.dataset.cat = 'Starter'; cat.textContent = 'Starter';
-    const grid = document.createElement('div'); grid.className = 'pgrid'; grid.dataset.cat = 'Starter';
+    const cat = document.createElement('button'); cat.type = 'button'; cat.className = 'pcat'; cat.dataset.cat = 'Starter';
+    cat.innerHTML = '<span>Starter</span><small class="pcat-count" aria-hidden="true"></small>'; cat.setAttribute('aria-controls', 'pal-starter');
+    const grid = document.createElement('div'); grid.className = 'pgrid'; grid.id = 'pal-starter'; grid.dataset.cat = 'Starter';
     list.prepend(grid); list.prepend(cat);
     const starter = STARTER.slice();
     if (window.PicoBoards && PicoBoards.enabled()) starter.push('pico');
     starter.forEach((t) => { const it = list.querySelector(`.pitem[data-type="${t}"]`); if (it) { it.dataset.cat = 'Starter'; grid.appendChild(it); } });
-    document.querySelectorAll('.pitem').forEach((it) => {
-      if (it.querySelector('.ui3-spec') || !window.Parts) return;
-      const d = Parts.T[it.dataset.type]; if (!d) return;
-      const s = document.createElement('small'); s.className = 'ui3-spec'; s.textContent = specOf(it.dataset.type, d);
-      if (s.textContent) it.appendChild(s);
-    });
+    applyChip();
+    if ($('#ui3chips')) return;
     const row = document.createElement('div');
     row.id = 'ui3chips'; row.className = 'ui3-chips'; row.tabIndex = 0; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'Part categories');
     const cats = [];
@@ -884,31 +898,16 @@
     const search = pal.querySelector('.pal-search');
     if (search) search.after(row);
     const input = document.getElementById('palSearch');
-    if (input && !input.dataset.ui3) {
-      input.dataset.ui3 = '1';
-      const prev = input.oninput;
-      input.oninput = (e) => { if (typeof prev === 'function') prev.call(input, e); applyChip(); };
-    }
-  }
-  function specOf(type, d) {
-    const r = d.props && d.props.r;
-    if (r) { const n = Number(r); const text = n >= 1000 ? (n / 1000) + ' kΩ' : n + ' Ω'; return type === 'resistor' && n === 220 ? text + ' · ¼ W' : text; }
-    if (d.props && d.props.color) return String(d.props.color);
-    return d.cat || '';
+    input.addEventListener('input', applyChip);
   }
   function applyChip() {
-    if (chip === 'All') return;
-    document.querySelectorAll('.pitem').forEach((it) => { if (it.dataset.cat !== chip) it.hidden = true; });
-    document.querySelectorAll('.pgrid').forEach((g) => {
-      const any = [...g.children].some((c) => !c.hidden);
-      g.hidden = !any;
-      if (g.previousElementSibling && g.previousElementSibling.classList.contains('pcat')) g.previousElementSibling.hidden = !any;
-    });
+    const q = $('#palSearch').value.trim().toLowerCase();
+    document.querySelectorAll('.pitem').forEach(it => { it.hidden = (chip !== 'All' && it.dataset.cat !== chip) || !it.dataset.q.includes(q); });
+    app().syncPaletteGroups();
   }
 
   function openExamples() {
-    if (!window.Examples) return;
-    openMenu($('#ui3rail [data-rail="examples"]') || $('#ui3Name'), () => (Examples.LIST || []).map(([k, name]) => [name, () => openTemplate(k)]));
+    return Boards.openExamples($('#ui3rail [data-rail="examples"]') || $('#ui3Name'), key => openTemplate(key));
   }
   function openMenu(anchor, items) {
     closeMenu();

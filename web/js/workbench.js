@@ -5,6 +5,15 @@
     const root = document.documentElement;
     if (root.dataset.ui === '2' || root.dataset.ui === '3' || !window.Mobile) return;
     document.body.classList.add('bench-nav');
+    const menu = document.getElementById('tbMore');
+    for (const [id, label] of [['bRestart', 'Restart simulation'], ['bReset', 'Reset simulation state']]) {
+      const button = document.getElementById(id);
+      if (!menu || !button) continue;
+      const text = document.createElement('span');
+      text.className = 'tb-lab'; text.textContent = label;
+      button.appendChild(text);
+      menu.appendChild(button);
+    }
     const nav = document.createElement('nav');
     nav.id = 'benchPhone';
     nav.setAttribute('aria-label', 'Workbench');
@@ -39,18 +48,68 @@
       if (button) Mobile.openDock(button.dataset.output);
     });
 
-    const more = document.getElementById('mMore');
-    if (more) {
+    function mountMoreLinks() {
+      const more = document.getElementById('mMore');
+      if (!more) return false;
+      if (more.querySelector('#benchExamples')) return true;
+      const shortcuts = document.createElement('div');
+      shortcuts.className = 'bench-more-shortcuts';
       const boards = document.createElement('button');
-      boards.type = 'button';
-      boards.className = 'bench-board-link';
-      boards.textContent = 'Boards & examples';
+      boards.type = 'button'; boards.id = 'benchHome'; boards.className = 'bench-board-link';
+      boards.textContent = 'Home & boards';
       boards.onclick = () => { Mobile.setSheet(null); if (window.Boards) Boards.mount(); };
-      more.appendChild(boards);
+      const examples = document.createElement('button');
+      examples.type = 'button';
+      examples.id = 'benchExamples';
+      examples.className = 'bench-board-link';
+      examples.textContent = 'Browse examples';
+      examples.onclick = () => {
+        Mobile.setSheet(null);
+        Boards.openExamples(nav.querySelector('[data-bench="more"]'));
+      };
+      shortcuts.append(boards, examples);
+      const heading = more.querySelector('.m-sh-h');
+      if (heading) heading.after(shortcuts); else more.prepend(shortcuts);
+      const quickLabel = more.querySelector('label[for="mSelExample"]');
+      if (quickLabel) quickLabel.textContent = 'Quick open';
+      return true;
     }
+    if (!mountMoreLinks()) {
+      const pendingMore = new MutationObserver(() => {
+        if (mountMoreLinks()) pendingMore.disconnect();
+      });
+      pendingMore.observe(document.body, { childList: true });
+    }
+
+    const minimap = document.getElementById('minimap'), side = document.getElementById('side');
+    const medium = window.matchMedia('(min-width:901px) and (max-width:1180px)');
+    let overview, mapAnchor;
+    if (minimap && side) {
+      mapAnchor = document.createComment('Circuit overview canvas');
+      minimap.before(mapAnchor);
+    }
+    function placeOverview() {
+      if (!mapAnchor) return;
+      const compact = medium.matches && !document.body.classList.contains('m');
+      if (compact) {
+        if (!overview) {
+          overview = document.createElement('section');
+          overview.className = 'bench-overview';
+          overview.setAttribute('aria-label', 'Circuit overview');
+          overview.innerHTML = '<h3>Viewport overview</h3>';
+          side.appendChild(overview);
+        }
+        if (minimap.parentElement !== overview) overview.appendChild(minimap);
+      } else if (minimap.parentNode !== mapAnchor.parentNode) mapAnchor.after(minimap);
+      if (overview) overview.hidden = !compact || minimap.classList.contains('off') ||
+        document.body.classList.contains('view3d') || document.body.classList.contains('viewsch');
+    }
+    window.addEventListener('resize', placeOverview);
+    if (minimap) new MutationObserver(placeOverview).observe(minimap, { attributes: true, attributeFilter: ['class'] });
 
     const original = document.getElementById('bRun');
     function sync() {
+      placeOverview();
       const running = document.body.classList.contains('running');
       const building = original.disabled && !running;
       const button = nav.querySelector('[data-bench="run"]');
@@ -61,6 +120,7 @@
       button.setAttribute('aria-busy', building ? 'true' : 'false');
       button.disabled = building || !window.app || !window.app.proj;
       const sheet = document.body.dataset.msheet;
+      if (sheet && sheet !== 'more' && window.Boards) Boards.hideHome();
       nav.querySelectorAll('[data-bench]:not([data-bench="run"])').forEach(item => {
         const selected = item.dataset.bench === (sheet === 'dock' ? 'code' : sheet || 'circuit');
         item.setAttribute('aria-pressed', selected ? 'true' : 'false');

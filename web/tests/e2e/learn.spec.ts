@@ -1,4 +1,4 @@
-// Board lessons, the find-the-part quiz, and the comparison.
+// Board lessons and comparison; the removed quiz switch remains inert.
 // The static server adds no meta tag, so the query flags are the switches.
 import { test, expect, type Page } from '@playwright/test';
 
@@ -57,39 +57,6 @@ async function openLesson(page: Page, board: string) {
   await expect(panel).toBeHidden();
 }
 
-async function answerQuiz(page: Page, board: string, missFirst: boolean) {
-  await page.locator(`[data-quiz="${board}"]`).first().click();
-  const questions = await page.evaluate((id) => {
-    const facts = (window as unknown as { BoardFacts: { get: (k: string) => { quiz: { prompt: string, accept: string[] }[] } } }).BoardFacts;
-    return facts.get(id).quiz.map((q) => ({ prompt: q.prompt, accept: q.accept[0] }));
-  }, board);
-  expect(questions.length).toBeGreaterThanOrEqual(6);
-  for (let i = 0; i < questions.length; i++) {
-    const q = questions[i];
-    await expect(page.locator('#quizPrompt')).toHaveText(q.prompt);
-    const spot = page.locator(`#learnPanel [data-spot="${q.accept}"]`);
-    await spot.scrollIntoViewIfNeeded();
-    await expect(spot).toBeVisible();
-    const box = await spot.boundingBox();
-    expect(box && box.width).toBeGreaterThanOrEqual(40);
-    expect(box && box.height).toBeGreaterThanOrEqual(40);
-    const hit = await spot.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return !!(at && (at === el || el.contains(at) || (at.closest && at.closest('[data-spot]') === el)));
-    });
-    expect(hit, q.prompt).toBe(true);
-    if (i === 0 && missFirst) {
-      await page.locator('#learnPanel [data-spot="usb"]').click();
-      await expect(page.locator('#quizScore')).toContainText('First try: 0 of 6');
-    }
-    await spot.click();
-  }
-  const want = missFirst ? 'First try: 5 of 6' : 'First try: 6 of 6';
-  await expect(page.locator('#quizScore')).toContainText(want);
-  await page.locator('#learnClose').click();
-}
-
 test('nothing loads when the flags are off', async ({ page }) => {
   const errors = await install(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -108,18 +75,19 @@ test('nothing loads when the flags are off', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('each flag loads only its own page', async ({ page }) => {
+test('the removed quiz flag cannot load an activity or entry point', async ({ page }) => {
   const errors = await install(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?quiz=1&resume=0');
   await ready(page);
-  await expect(page.locator('[data-quiz="esp32"]')).toBeVisible();
+  await expect(page.locator('[data-quiz]')).toHaveCount(0);
   const onlyQuiz = await page.evaluate(() => ({
     lessons: !!(window as unknown as { Lessons?: unknown }).Lessons,
     quiz: !!(window as unknown as { Quiz?: unknown }).Quiz,
     compare: !!(window as unknown as { Compare?: unknown }).Compare,
   }));
-  expect(onlyQuiz).toEqual({ lessons: false, quiz: true, compare: false });
+  expect(onlyQuiz).toEqual({ lessons: false, quiz: false, compare: false });
+  await expect(page.locator('script[src*="quiz.js"]')).toHaveCount(0);
   await expect(page.locator('[data-learn]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -130,8 +98,7 @@ async function walk(page: Page, where: string) {
   await expect(page.locator('[data-compare="1"]').first()).toBeVisible();
   await openLesson(page, 'esp32');
   await openLesson(page, 'pico');
-  await answerQuiz(page, 'esp32', true);
-  await answerQuiz(page, 'pico', false);
+  await expect(page.locator('[data-quiz]')).toHaveCount(0);
   await page.locator('[data-compare="1"]').first().click();
   const panel = page.locator('#learnPanel');
   await expect(panel).toBeVisible();
@@ -154,7 +121,7 @@ async function walk(page: Page, where: string) {
   expect(layout === '' || layout === 'tidy').toBe(true);
 }
 
-test('lessons, quiz, and compare work on the original home', async ({ page }) => {
+test('lessons and comparison work on the original home without quiz', async ({ page }) => {
   test.setTimeout(90_000);
   const errors = await install(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -164,22 +131,78 @@ test('lessons, quiz, and compare work on the original home', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test('Examples opens the selected board map and its hardware labels work by keyboard and pointer', async ({ page }) => {
+  const errors = await install(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?ui=0&lessons=1&resume=0');
+  await page.locator('#boardHome [data-browse-examples]').last().click();
+  const menu = page.locator('#examplesDialog'), panel = page.locator('#learnPanel');
+  for (const [board, name, note] of [['esp32', 'CP2102', 'USB-to-serial bridge'], ['pico', 'RP2040', 'dual-core microcontroller']]) {
+    await menu.locator(`[data-board-tab="${board}"]`).click();
+    const guide = menu.getByRole('button', { name: 'Learn this board', exact: true });
+    await expect(guide).toHaveAttribute('data-learn', board);
+    await guide.press('Enter');
+    const map = panel.locator('.learn-plate'), caption = panel.locator('figcaption');
+    await expect(map).toHaveAttribute('data-map', board);
+    const image = map.locator('image');
+    await expect(image).toHaveAttribute('href', new RegExp(board + '-top\\.webp'));
+    const endpointsOnHardware = await image.evaluate(async (node: SVGImageElement) => {
+      const img = new Image(); img.src = node.href.baseVal; await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const sx = canvas.width / node.width.baseVal.value, sy = canvas.height / node.height.baseVal.value;
+      return sx === sy && ctx.getImageData(0, 0, 1, 1).data[3] === 0 &&
+        [...node.ownerSVGElement!.querySelectorAll('circle')].every(dot =>
+          ctx.getImageData((dot.cx.baseVal.value - node.x.baseVal.value) * sx, (dot.cy.baseVal.value - node.y.baseVal.value) * sy, 1, 1).data[3] > 200);
+    });
+    expect(endpointsOnHardware).toBe(true);
+    const label = map.getByRole('button', { name: new RegExp('^' + name + ':') });
+    await label.press('Space');
+    await expect(label).toHaveAttribute('aria-pressed', 'true');
+    await expect(caption).toContainText(note);
+    const usb = map.getByRole('button', { name: /^USB:/ });
+    await usb.click();
+    await expect(caption).toContainText('Micro-USB');
+    await expect(label).toHaveAttribute('aria-pressed', 'false');
+    await usb.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(guide).toBeFocused();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a missing board image leaves the pin guide and specifications usable', async ({ page }) => {
+  const errors = await install(page);
+  await page.route('**/assets/boards/esp32-top.webp*', route => route.abort());
+  await page.goto('/?ui=0&lessons=1&resume=0');
+  await page.locator('#boardHome [data-learn="esp32"]').click();
+  const panel = page.locator('#learnPanel');
+  await expect(panel.locator('figcaption')).toContainText('Board image unavailable');
+  await expect(panel.locator('.learn-plate')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Power', exact: true }).click();
+  await expect(panel.locator('[data-note="power"]')).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Specifications' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test.describe('classic phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('lessons, quiz, and compare work at 390', async ({ page }) => {
+  test('lessons and comparison work at 390 without quiz', async ({ page }) => {
     test.setTimeout(90_000);
     const errors = await install(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/?ui=2&lessons=1&quiz=1&compare=1&resume=0');
     await ready(page);
     await expect(page.locator('body')).toHaveClass(/\bm\b/);
-    await walk(page, '#ui2Ex');
+    await walk(page, '#examplesDialog');
     expect(errors).toEqual([]);
   });
 });
 
-test('lessons, quiz, and compare work in Studio Dark', async ({ page }) => {
+test('lessons and comparison work in Studio Dark without quiz', async ({ page }) => {
   test.setTimeout(90_000);
   const errors = await install(page);
   await page.setViewportSize({ width: 1440, height: 900 });

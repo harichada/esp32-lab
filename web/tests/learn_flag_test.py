@@ -1,4 +1,4 @@
-"""SIM_LESSONS, SIM_QUIZ, and SIM_COMPARE default off and leave index.html unchanged."""
+"""Lessons/comparison are opt-in; the removed quiz flag is ignored."""
 import os
 import sys
 import unittest
@@ -15,7 +15,6 @@ WEB = Path(__file__).resolve().parents[1]
 PAGE = (WEB / 'index.html').read_bytes()
 FLAGS = (
     ('SIM_LESSONS', 'lessons', b'<meta name="lessons" content="1">', server.lessons_enabled),
-    ('SIM_QUIZ', 'quiz', b'<meta name="quiz" content="1">', server.quiz_enabled),
     ('SIM_COMPARE', 'compare', b'<meta name="compare" content="1">', server.compare_enabled),
 )
 
@@ -25,6 +24,14 @@ class LearnFlagTests(unittest.TestCase):
         for name, _meta, _tag, _fn in FLAGS:
             os.environ.pop(name, None)
         os.environ.pop('SIM_MISSIONS', None)
+        os.environ.pop('SIM_QUIZ', None)
+
+    def test_removed_quiz_flag_is_ignored(self):
+        os.environ['SIM_QUIZ'] = '1'
+        body, plain = server.lab_page()
+        self.assertTrue(plain)
+        self.assertEqual(body, PAGE)
+        self.assertNotIn(b'<meta name="quiz"', body)
 
     def test_default_is_off_and_the_file_is_unchanged(self):
         for _name, _meta, tag, fn in FLAGS:

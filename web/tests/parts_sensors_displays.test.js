@@ -29,6 +29,128 @@ test('analog modules: joystick, LDR module, soil, MQ-2 give the expected ADC vol
   r = rig(mk('mq2', 'G', 400, 100, { ppm: 200 }), { GND: 'GND.1', VCC: '3V3', AO: 'D34' }); const clean = r.sim.pinVoltage(r.proj.parts[1], 'AO');
   r.proj.parts[1].props.ppm = 8000; r.sim.dirty = true; r.sim.advance(0.01); assert.ok(r.sim.pinVoltage(r.proj.parts[1], 'AO') > clean + 0.5);
 });
+test('active buzzer load, operating window and polarity affect the solved circuit', () => {
+  const q = mk('buzzer', 'BZ', 400, 100, { resistance: 100, frequency: 3000 });
+  let r = rig(q, { '+': '3V3', '-': 'GND.1' });
+  const current = r.sim.cx.I(r.sim.cx.main(q)), voltage = r.sim.pinVoltage(q, '+') - r.sim.pinVoltage(q, '-');
+  assert.ok(Math.abs(current - voltage / 100) < 1e-8);
+  assert.strictEqual(r.st.on, true); assert.strictEqual(r.st.frequency, 3000);
+  q.props.resistance = 200; r.sim.dirty = true; r.sim.advance(0.01);
+  assert.ok(r.sim.cx.I(r.sim.cx.main(q)) < current * 0.51);
+  q.props.maxVoltage = 2; r.sim.advance(0.01);
+  assert.strictEqual(r.st.on, false); assert.ok(r.sim.warnings.some(w => /exceeds its maximum/.test(w.msg)));
+  q.props.resistance = 0; r.sim.dirty = true; r.sim.advance(0.01);
+  assert.ok(Number.isFinite(r.sim.cx.I(r.sim.cx.main(q))));
+  assert.ok(r.sim.warnings.some(w => /Equivalent load/.test(w.msg)), 'invalid load must be reported, not silently accepted');
+  r = rig(mk('buzzer', 'BZ'), { '+': 'GND.1', '-': '3V3' });
+  assert.strictEqual(r.st.on, false); assert.ok(r.sim.warnings.some(w => /polarity is reversed/.test(w.msg)));
+});
+test('sensor response time and calibration change the measured value and actual AO voltage', () => {
+  const q = mk('soil', 'SOIL', 400, 100, { moist: 0, responseMs: 1000 });
+  const r = rig(q, { VCC: '3V3', GND: 'GND.1', AO: 'D34' });
+  q.props.moist = 100;
+  r.sim.advance(1);
+  const expected = 100 * (1 - Math.exp(-1));
+  assert.ok(Math.abs(P.sensorValue(q, 'moist', r.st) - expected) < 1e-8);
+  const ratio = r.sim.pinVoltage(q, 'AO') / r.sim.pinVoltage(q, 'VCC');
+  assert.ok(Math.abs(ratio - (0.84 - 0.46 * expected / 100)) < 0.001, 'ADC voltage must use the lagged reading');
+  q.props.offset_moist = 10; r.sim.dirty = true; r.sim.advance(0);
+  assert.ok(Math.abs(P.sensorValue(q, 'moist', r.st) - expected - 10) < 1e-8);
+  q.props.sensitivity = 3; r.sim.dirty = true; r.sim.advance(0);
+  assert.strictEqual(P.sensorValue(q, 'moist', r.st), 100, 'calibrated measurement saturates at the sensor range');
+  q.props.responseMs = NaN; r.sim.advance(0);
+  assert.ok(r.sim.warnings.some(w => /Response time/.test(w.msg)));
+});
+test('default buzzer still operates through a series resistor and averaged GPIO PWM drive', () => {
+  const q = mk('buzzer', 'BZ'), r = rig(q, { '+': 'D26', '-': 'GND.1' });
+  const resistor = mk('resistor', 'RB', 600, 100, { r: 100 });
+  r.proj.parts.push(resistor);
+  const pins = P.T.resistor.pins(resistor);
+  r.proj.wires.find(w => w.id === 'w+').a = P.pinWorld(resistor, pins[0]);
+  r.proj.wires.push({ id: 'to-buzzer', a: P.pinWorld(resistor, pins[1]), b: P.pinWorld(q, P.T.buzzer.pins(q)[0]), pts: [] });
+  r.sim.topoDirty = true;
+  r.rt.pinMode(26, 'OUTPUT'); r.rt.write(26, 1); r.sim.advance(0.01);
+  assert.strictEqual(r.st.on, true);
+  r.rt.pwm(26, 0.5); r.sim.advance(0.01);
+  assert.strictEqual(r.st.on, true); assert.ok(r.st.voltage >= q.props.minVoltage);
+  r.rt.write(26, 0); r.sim.advance(0.01); assert.strictEqual(r.st.on, false);
+});
+test('supply settings alter real current and strict ratings disable an underpowered sensor', () => {
+  const q = mk('ldrmod', 'LDR', 400, 100, { lux: 1000, currentMa: 7.5 });
+  const r = rig(q, { VCC: '3V3', GND: 'GND.1', AO: 'D34', DO: 'D25' });
+  assert.ok(Math.abs(r.sim.cx.I(r.sim.cx.main(q)) - 0.0075) < 0.0001);
+  const us = mk('hcsr04', 'US', 400, 100, { strictPower: true });
+  const low = rig(us, { VCC: '3V3', GND: 'GND.1', TRIG: 'D25', ECHO: 'D14' });
+  assert.strictEqual(low.st.sensorPowered, false);
+  assert.ok(low.sim.warnings.some(w => /outside the modeled/.test(w.msg)));
+  low.rt.pinMode(25, 'OUTPUT'); low.rt.write(25, 1); low.sim.advance(20e-6); low.rt.write(25, 0); low.sim.advance(0.001);
+  assert.strictEqual(low.st.pings || 0, 0);
+  const powered = rig(mk('hcsr04', 'US', 400, 100, { strictPower: true }), { VCC: 'VIN', GND: 'GND.1', TRIG: 'D25', ECHO: 'D14' });
+  assert.strictEqual(powered.st.sensorPowered, true);
+});
+test('DHT calibration is carried by the actual single-wire payload and checksum', () => {
+  const q = mk('dht11', 'DHT', 400, 100, { temp: 27, hum: 61, offset_temp: -2, offset_hum: 5 });
+  const r = rig(q, { VCC: '3V3', GND: 'GND.1', DATA: 'D4' }), pin = r.rt.pins[4];
+  pin.out = true; pin.level = 0; r.rt.version++; r.sim.settle();
+  pin.out = false; r.rt.version++; r.sim.settle();
+  const bits = [];
+  for (let i = 0; i < 41; i++) { pin.pu = !pin.pu; r.rt.version++; r.sim.settle(); if (i < 40) bits.push(r.rt.pinInput[4]); }
+  const bytes = Array.from({ length: 5 }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8).join(''), 2));
+  assert.deepStrictEqual(bytes, [66, 0, 25, 0, 91]);
+});
+test('a sensor with VDD reports actual supply power rather than looking for a nonexistent VCC pin', () => {
+  const q = mk('ds18b20', 'TS', 400, 100, { strictPower: true });
+  const r = rig(q, { VDD: '3V3', GND: 'GND.1', DQ: 'D4' });
+  assert.strictEqual(r.st.sensorPowered, true);
+  assert.ok(Math.abs(r.sim.cx.I(r.sim.cx.main(q)) - 0.001) < 0.00001);
+  assert.ok(!r.sim.warnings.some(w => /not powered|outside the modeled/.test(w.msg)));
+});
+test('BMP280 register data follows calibrated and lagged temperature rather than only Inspector text', () => {
+  const q = mk('bmp280', 'BMP', 400, 100, { temp: 20, offset_temp: 3, responseMs: 1000 });
+  const r = rig(q, { VCC: '3V3', GND: 'GND.1', SDA: 'D21', SCL: 'D22' });
+  const dev = globalThis.PartsReg.i2cDev(q, () => r.st);
+  const temperature = () => {
+    dev.start(false); dev.write(0xFA); dev.start(true);
+    const raw = (dev.read() << 12) | (dev.read() << 4) | (dev.read() >> 4); dev.stop();
+    return globalThis.I2CDev.bmeTfine(raw) / 5120;
+  };
+  assert.ok(Math.abs(temperature() - 23) < 0.05);
+  q.props.temp = 40; r.sim.advance(1);
+  assert.ok(Math.abs(temperature() - (23 + 20 * (1 - Math.exp(-1)))) < 0.05);
+});
+test('HC-SR04 requires a 10 us trigger and adjusts echo time for air temperature', () => {
+  const q = mk('hcsr04', 'US', 400, 100, { cm: 100 }), r = rig(q, { VCC: '3V3', GND: 'GND.1', TRIG: 'D25', ECHO: 'D14' });
+  r.rt.pinMode(25, 'OUTPUT');
+  const pulse = dt => { r.rt.write(25, 1); r.sim.advance(dt); r.rt.write(25, 0); r.sim.advance(1e-6); };
+  pulse(5e-6); assert.strictEqual(r.st.pings || 0, 0, 'too-short triggers are ignored');
+  pulse(10e-6);
+  const at20 = r.st.t1 - r.st.t0;
+  assert.ok(Math.abs(at20 - 2 / (331.3 + 0.606 * 20)) < 1e-10);
+  q.props.ambientC = 40; pulse(10e-6);
+  assert.ok(Math.abs((r.st.t1 - r.st.t0) - 2 / (331.3 + 0.606 * 40)) < 1e-10);
+  assert.ok(r.st.t1 - r.st.t0 < at20);
+});
+test('PIR non-retrigger mode expires during continuous motion and stops driving when unpowered', () => {
+  const q = mk('pir', 'PIR', 400, 100, { hold: 0.5, retrigger: false });
+  const r = rig(q, { VCC: '3V3', GND: 'GND.1', OUT: 'D26' });
+  q.props.motion = true; r.sim.advance(0.01); r.sim.advance(0.01);
+  assert.ok(r.sim.pinVoltage(q, 'OUT') > 3);
+  r.sim.advance(0.6); r.sim.advance(0.01); assert.ok(r.sim.pinVoltage(q, 'OUT') < 0.2);
+  q.props.retrigger = true; r.sim.advance(0.01); r.sim.advance(0.01);
+  assert.ok(r.sim.pinVoltage(q, 'OUT') > 3);
+  r.proj.wires = r.proj.wires.filter(w => w.id !== 'wVCC'); r.sim.topoDirty = true;
+  r.sim.advance(0.01); r.sim.advance(0.01);
+  assert.strictEqual(r.st.sensorPowered, false); assert.ok(r.sim.pinVoltage(q, 'OUT') < 0.2);
+});
+test('HX711 overload saturates at the configured load-cell capacity and warns', () => {
+  const q = mk('hx711', 'HX', 400, 100, { grams: 3000, capacityGrams: 1000, scale: 400, offset: 0 });
+  const r = rig(q, { VCC: '3V3', GND: 'GND.1', DT: 'D4', SCK: 'D5' });
+  r.rt.pinMode(5, 'OUTPUT'); r.rt.write(5, 0); r.sim.settle();
+  let value = 0;
+  for (let i = 0; i < 25; i++) { r.rt.write(5, 1); r.sim.settle(); if (i < 24) value = (value << 1) | r.rt.pinInput[4]; r.rt.write(5, 0); r.sim.settle(); }
+  assert.strictEqual(value, 400000);
+  assert.ok(r.sim.warnings.some(w => /capacity exceeded/.test(w.msg)));
+});
 test('PIR holds OUT high for the hold time after motion', () => {
   const q = mk('pir', 'PIR', 400, 100, { hold: 1 }), r = rig(q, { GND: 'GND.1', VCC: '3V3', OUT: 'D26' });
   assert.ok(r.sim.pinVoltage(q, 'OUT') < 0.2); q.props.motion = true; r.sim.advance(0.05); r.sim.advance(0.01); assert.ok(r.sim.pinVoltage(q, 'OUT') > 3);

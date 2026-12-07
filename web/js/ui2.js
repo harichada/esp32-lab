@@ -92,7 +92,7 @@
       </div>
       <div class="ui2-actions">
         <button type="button" id="ui2Run" class="primary">${ic('i-play')}<span>Run</span></button>
-        <button type="button" id="ui2Boards">Boards</button>
+        <button type="button" id="ui2Boards" title="Home and board selection">Home</button>
         <button type="button" id="ui2New">${ic('i-plus')} New</button>
         <button type="button" id="ui2Examples">Examples</button>
         <button type="button" id="ui2More" aria-haspopup="menu" aria-expanded="false" aria-label="More">${ic('i-more')}</button>
@@ -457,7 +457,7 @@
     bindRadioKeys(tools.querySelector('.ui2-sets'));
     if (window.GuestParts && GuestParts.syncPalette && !GuestParts._ui2) {
       const orig = GuestParts.syncPalette;
-      GuestParts.syncPalette = function (scope) { orig(scope); badgeLocks(); applyFilter(); };
+      GuestParts.syncPalette = function (scope) { orig(scope); applyFilter(); };
       GuestParts._ui2 = true;
     }
     document.addEventListener('click', (e) => {
@@ -470,11 +470,7 @@
       if (it) document.documentElement.dataset.dragPart = it.dataset.type || '';
     }, true);
     document.addEventListener('dragend', () => { delete document.documentElement.dataset.dragPart; if (ed()) ed()._clearGhost(); }, true);
-    badgeLocks();
     applyFilter();
-  }
-  function badgeLocks() {
-    document.querySelectorAll('.pitem-lock span').forEach((el) => el.remove());
   }
   function noteRecent(type) {
     if (!type) return;
@@ -504,15 +500,10 @@
       if (q && !(it.dataset.q || '').includes(q)) show = false;
       it.hidden = !show;
     });
-    document.querySelectorAll('.pgrid').forEach((g) => {
-      const any = [...g.children].some((c) => !c.hidden);
-      g.hidden = !any;
-      if (g.previousElementSibling && g.previousElementSibling.classList.contains('pcat')) g.previousElementSibling.hidden = !any;
-    });
+    app().syncPaletteGroups();
     const guest = window.GuestParts && GuestParts.guest && GuestParts.guest();
     const locked = guest && [...document.querySelectorAll('.pitem')].some((it) => !it.hidden && it.classList.contains('pitem-locked'));
     const bar = $('#ui2Lock'); if (bar) bar.hidden = !locked;
-    badgeLocks();
   }
   function stampCats() {
     document.querySelectorAll('.pgrid').forEach((g) => { [...g.children].forEach((it) => { if (!it.dataset.cat) it.dataset.cat = g.dataset.cat || ''; }); });
@@ -552,7 +543,6 @@
     stampCats();
     refreshChips();
     hookSearch();
-    badgeLocks();
     applyFilter();
     if (document.body.classList.contains('m') && window.Mobile_track) window.Mobile_track(true);
   }
@@ -831,7 +821,7 @@
     if (phone) pop.classList.add('ui2-pop-sheet');
     let items = [
       ['Projects', 'bProjects'], ['Examples', 'ui2Examples'], ['Save', 'bSave'], ['Download', 'bDownload'], ['Import', 'fileIn'],
-      ['Boards', 'ui2Boards'], ['Network output', 'panel:net'], ['Parts list', 'panel:bom'], ['Build log', 'panel:build'],
+      ['Home & boards', 'ui2Boards'], ['Network output', 'panel:net'], ['Parts list', 'panel:bom'], ['Build log', 'panel:build'],
       ['Breadboard view', 'view:2d'], ['Schematic view', 'view:schematic'], ['3D view', 'view:3d'],
       ['Command palette', 'bCmdk'], ['Keyboard shortcuts', 'bKeys'], ['Theme', 'bTheme'],
       ['Getting started', 'guide'], ['Restart', 'bRestart'], ['Reset', 'bReset'], ['About', 'about'],
@@ -896,12 +886,13 @@
     if (!gallery || !window.Boards) return;
     const choice = Boards.resolve(startForce);
     gallery.innerHTML = choice.step === 'gallery' && choice.board ? Boards.galleryHtml(choice.board, 'ui2-choice board-ex') : '';
+    Boards.hydrateGallery(gallery);
   }
   function paintUi2Start(d, opts) {
     const body = d.querySelector('#ui2StartBody');
     const choice = window.Boards ? Boards.resolve(startForce) : { step: 'gallery', board: 'esp32', single: true };
     if (!choice.single && choice.step === 'pick') {
-      body.innerHTML = '<p>Pick a board. Then you only see that board’s examples.</p><div class="board-pick">' + Boards.cardsHtml('ui2-choice board-choice') + '</div>';
+      body.innerHTML = '<p>Choose a board to explore its examples, or open the editor directly.</p>';
     } else if (!choice.single && choice.board === 'pico') {
       body.innerHTML = `<p>${Boards.INFO.pico.line}</p>
         <button type="button" class="ui2-choice primary" data-go="pico-blink">Open Pico Blink</button>
@@ -926,9 +917,9 @@
     }
     fillStartGallery(d);
     if (window.Boards && choice.board) body.insertAdjacentHTML('afterbegin', Boards.presentation(choice.board));
-    if (window.LearnHost && LearnHost.attach) LearnHost.attach(body, choice);
-    const focus = body.querySelector('[data-go="guide"]') || body.querySelector('[data-board]') || body.querySelector('[data-go="pico-blink"]') || body.querySelector('button');
-    if (focus && !(opts && opts.refocus === false)) focus.focus();
+    if (window.Boards) body.insertAdjacentHTML('afterbegin', Boards.catalogHtml('ui2-choice board-choice'));
+    const focus = body.querySelector('[data-catalog-id]') || body.querySelector('[data-go="guide"]') || body.querySelector('button');
+    if (focus && !(opts && opts.refocus === false)) focus.focus({ preventScroll: true });
   }
   async function ensureStartExamples() {
     const live = app();
@@ -955,21 +946,29 @@
       else if (!e.shiftKey && (i < 0 || i === buttons.length - 1)) { e.preventDefault(); buttons[0].focus(); }
     });
     d.onclick = async (e) => {
-      const b = e.target.closest('[data-go],[data-board],[data-change],[data-ex]'); if (!b && e.target === d) { d.hidden = true; return; }
+      const b = e.target.closest('[data-go],[data-board],[data-board-tab],[data-change],[data-ex],[data-blank]'); if (!b && e.target === d) { d.hidden = true; return; }
       if (!b) return;
       if (b.hasAttribute('data-change')) {
         if (window.Boards) Boards.clearBoardQuery();
         startForce = true; paintUi2Start(d); return;
       }
-      if (b.dataset.board) {
+      if (b.dataset.board || b.dataset.boardTab) {
+        const board = b.dataset.board || b.dataset.boardTab;
         startForce = false;
-        if (window.Boards) { Boards.clearBoardQuery(); Boards.remember(b.dataset.board); }
-        paintUi2Start(d);
+        if (window.Boards) { Boards.clearBoardQuery(); Boards.remember(board); }
+        paintUi2Start(d, { refocus: false });
         await ensureStartExamples();
-        if (!d.hidden) fillStartGallery(d);
+        if (!d.hidden) {
+          fillStartGallery(d);
+          if (b.dataset.boardTab) Boards.focusBoardTab(d, board);
+          else {
+            const detail = d.querySelector('.board-focus');
+            if (detail) detail.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          }
+        }
         return;
       }
-      const go = b.dataset.go;
+      const go = b.dataset.blank ? 'blank' : b.dataset.go;
       if (go === 'close') { d.hidden = true; $('#ui2Boards').focus(); return; }
       {
         const choices = d.querySelectorAll('.ui2-choice');
@@ -997,7 +996,7 @@
         return;
       }
       if (go === 'blank') {
-        const raw = window.Examples.newBlank(b.dataset.kind || 'esp32');
+        const raw = Boards.blankProject(b.dataset.blank || b.dataset.kind || 'esp32');
         try { if (!app().importProject(raw)) return; }
         catch (err) { console.warn('Could not start the circuit', err); app().cmd.toast('Could not start the circuit. Free up browser storage and try again.', true); return; }
         d.hidden = true;
@@ -1032,6 +1031,8 @@
     };
     }
     d.hidden = false;
+    d.scrollTop = 0;
+    const card = d.querySelector('.ui2-card'); if (card) card.scrollTop = 0;
     paintUi2Start(d);
     try { await ensureStartExamples(); }
     catch (err) { console.warn('Could not load the starter circuits', err); }
@@ -1218,135 +1219,12 @@ void loop() {
     if (el.textContent !== text) el.textContent = text;
   }
 
-  function partThumb(part) {
-    if (!part || !window.Parts || !Parts.T[part.type] || typeof Parts.T[part.type].svg !== 'function') return '';
-    try {
-      const d = Parts.T[part.type];
-      const p = { id: 'T', type: part.type, x: 0, y: 0, rot: 0, props: JSON.parse(JSON.stringify(d.props || {})) };
-      const sz = d.size(p);
-      const pins = d.pins(p) || [];
-      let x0 = 0, y0 = 0, x1 = sz.w, y1 = sz.h;
-      for (const q of pins) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
-      const pad = 8;
-      return `<svg viewBox="${x0 - pad} ${y0 - pad} ${Math.max(1, x1 - x0 + 2 * pad)} ${Math.max(1, y1 - y0 + 2 * pad)}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${d.svg(p, null)}</svg>`;
-    } catch (e) { return ''; }
-  }
-  function exampleDifficulty(parts) {
-    const types = (parts || []).map((p) => p && p.type).filter((t) => t && t !== 'breadboard' && t !== 'label' && t !== 'ground' && t !== 'vcc33' && t !== 'vcc5');
-    const extra = types.filter((t) => !starterSet.has(t));
-    if (extra.length >= 3 || types.length >= 8) return 'Advanced';
-    if (extra.length || types.length >= 5) return 'Intermediate';
-    return 'Beginner';
-  }
-  let examplePaintSeq = 0;
-  function ensureExampleDialog() {
-    let d = $('#ui2Ex');
-    if (d) return d;
-    d = document.createElement('div');
-    d.id = 'ui2Ex'; d.className = 'modal';
-    d.innerHTML = `<div class="ui2-card" role="dialog" aria-modal="true" aria-labelledby="ui2ExTitle" tabindex="0">
-      <div class="row"><h2 id="ui2ExTitle" style="flex:1;margin:0">Examples</h2><button type="button" data-x="1" aria-label="Close">${ic('i-x')}</button></div>
-      <p>Open a circuit to read it. Editing makes a copy in My Projects.</p>
-      <div class="ui2-ex" id="ui2ExGrid"></div></div>`;
-    d.hidden = true;
-    document.body.appendChild(d);
-    d.onclick = (e) => { if (e.target === d || e.target.closest('[data-x]')) { d.hidden = true; return; } };
-    return d;
-  }
-  function paintExampleGrid(d, focusNow) {
-    const grid = $('#ui2ExGrid');
-    const list = (window.Examples && Examples.LIST) || [];
-    const choice = window.Boards ? Boards.resolve() : { single: true, step: 'gallery', board: 'esp32' };
-    if (!choice.single && choice.step === 'pick') {
-      grid.innerHTML = '<p>Pick a board to see its examples.</p>' + Boards.cardsHtml('ui2-choice board-choice');
-      grid.onclick = (e) => {
-        const card = e.target.closest('[data-board]');
-        if (!card) return;
-        Boards.clearBoardQuery();
-        Boards.remember(card.dataset.board);
-        showExamples();
-      };
-      if (focusNow) {
-        const first = grid.querySelector('[data-board]');
-        if (first) first.focus();
-      }
-      return;
-    }
-    const rows = (!choice.single) ? list.filter((row) => Boards.boardOf(row[0], row) === choice.board) : list;
-    const title = $('#ui2ExTitle');
-    if (title) title.textContent = choice.single ? 'Examples' : ((Boards.INFO[choice.board] && Boards.INFO[choice.board].title) || 'Examples');
-    let change = d.querySelector('[data-change-ex]');
-    if (!choice.single && !change) {
-      change = document.createElement('button');
-      change.type = 'button';
-      change.dataset.changeEx = '1';
-      change.textContent = 'Change board';
-      title.parentNode.appendChild(change);
-      change.onclick = () => { if (window.Boards) Boards.clearBoardQuery(); startForce = true; d.hidden = true; showStart(); };
-    }
-    if (change) change.hidden = !!choice.single;
-    const built = rows.map(([key, name]) => {
-      let notes = '', chips = '', thumb = '', level = 'Beginner', parts = null;
-      try {
-        const ex = Examples.EX[key]();
-        notes = String(ex.notes || '').replace(/\s+/g, ' ').slice(0, 120);
-        const labels = [];
-        parts = ex.parts || [];
-        level = exampleDifficulty(parts);
-        parts.forEach((p) => {
-          if (!p || p.type === 'breadboard' || p.type === 'label') return;
-          const lab = (Parts.T[p.type] && Parts.T[p.type].label) || p.type;
-          if (labels.indexOf(lab) < 0 && labels.length < 4) labels.push(lab);
-        });
-        chips = labels.map((lab) => `<span>${esc(lab)}</span>`).join('');
-        const hero = parts.find((p) => p && p.type && p.type !== 'breadboard' && p.type !== 'label' && p.type !== 'esp32') || parts.find((p) => p && p.type === 'esp32');
-        thumb = partThumb(hero);
-      } catch (err) { notes = ''; }
-      if (window.Boards) level = Boards.levelOf(key, parts);
-      const locked = window.GuestParts && GuestParts.exampleLocked && GuestParts.exampleLocked(key);
-      return { level: level, html: `<button type="button" data-ex="${esc(key)}"><span class="ui2-ex-top">${thumb ? `<span class="ui2-ex-thumb">${thumb}</span>` : ''}<span class="ui2-ex-copy"><span class="ui2-ex-title">${esc(name)}</span><span class="ui2-ex-meta"><span class="ui2-diff">${level}</span>${locked ? '<span class="ui2-badge">Locked</span>' : ''}</span></span></span>${notes ? `<span class="ui2-ex-notes">${esc(notes)}</span>` : ''}${chips ? `<span class="ui2-ex-chips">${chips}</span>` : ''}</button>` };
+  function showExamples() {
+    return Boards.openExamples($('#ui2Examples'), async key => {
+      const opened = await app().cmd.loadExample(key);
+      if (opened) { window.__ui2NeedStart = false; syncId(); }
+      return opened;
     });
-    if (choice.single) grid.innerHTML = built.map((card) => card.html).join('');
-    else {
-      grid.innerHTML = ['Start', 'Beginner', 'Intermediate', 'Advanced'].map((level) => {
-        const html = built.filter((card) => card.level === level).map((card) => card.html).join('');
-        return html ? `<h3 class="board-level">${level}</h3>${html}` : '';
-      }).join('');
-    }
-    grid.onclick = (e) => {
-      const b = e.target.closest('[data-ex]'); if (!b) return;
-      const key = b.dataset.ex;
-      if (window.GuestParts && GuestParts.exampleLocked(key)) {
-        if (!app().flushAutosave()) return;
-        try { clStorage.session.setItem('__pendingEx', key); } catch (e) { /* sign-in still opens without the resume marker */ }
-        try {
-          const u = new URL(location.href);
-          u.searchParams.delete('ex'); u.searchParams.delete('p'); u.searchParams.delete('t');
-          u.searchParams.set('ex', key);
-          history.replaceState(null, '', u);
-        } catch (e) { /* ignore */ }
-        GuestParts.promptExample(key);
-        return;
-      }
-      d.hidden = true;
-      window.__ui2NeedStart = false;
-      app().cmd.loadExample(key);
-      syncId();
-    };
-    if (focusNow) { const close = d.querySelector('[data-x]'); if (close) close.focus(); }
-  }
-  async function showExamples() {
-    const seq = ++examplePaintSeq;
-    const d = ensureExampleDialog();
-    const focusNow = !!d.hidden;
-    // Paint before the part scripts load. The dialog has to be on screen as soon
-    // as Examples is clicked, and a board card has to switch the list in the
-    // same turn. A later paint fills in examples those scripts register.
-    paintExampleGrid(d, focusNow);
-    d.hidden = false;
-    try { await ensureStartExamples(); } catch (e) { /* the grid shows what is already registered */ }
-    if (seq !== examplePaintSeq || d.hidden) return;
-    paintExampleGrid(d, false);
   }
 
   function openConnect(start) {

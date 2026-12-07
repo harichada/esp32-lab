@@ -90,7 +90,7 @@ test('opening or replacing a project clears the selection and empties the Inspec
   assert.match(setProject, /app\.schematic\.sel = null/);
   // The Inspector is filled only from this hook, so select(null) is what paints it empty.
   assert.match(src, /selected:\s*\(s\)\s*=>\s*\{\s*renderInspector\(s\)/);
-  assert.match(src, /function renderInspector\(sel\)[\s\S]*?if \(!sel\) \{ el\.innerHTML = '<p class="muted">Select a part or wire\.<\/p>'/);
+  assert.match(src, /function renderInspector\(sel\)[\s\S]*?if \(!sel\) \{ el\.innerHTML = '<div class="empty">[\s\S]*?Select a part or wire/);
   // File and New imports flush through importProject, then activate via openProject.
   assert.match(src, /function openProject\(id\)[\s\S]*?setProject\(p\)/);
   assert.match(src, /async function loadExample\(k[\s\S]*?setProject\(ex/);

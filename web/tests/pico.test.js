@@ -349,6 +349,11 @@ test('Pico projects keep their board through save and load, and tidy can draw th
   const rows = Bom.list(Examples.EX['pico-blink']());
   assert.ok(rows.some((r) => /Raspberry Pi Pico/.test(r.name)));
   assert.equal(rows.some((r) => /ESP32 dev board/.test(r.name)), false);
+  const mixed = Bom.list({ parts: [{ type: 'pico', props: {} }, { type: 'pico', props: { variant: 'picow' } }] });
+  assert.deepEqual(mixed.filter(r => r.type === 'pico').map(r => [r.name, r.qty]), [
+    ['Raspberry Pi Pico (RP2040)', 1], ['Raspberry Pi Pico W (RP2040)', 1],
+  ]);
+  assert.match(mixed.find(r => r.key === 'picow').url, /Pico%20W/);
   const espRows = Bom.list(Examples.newBlank('esp32'));
   assert.ok(espRows.some((r) => /ESP32 dev board/.test(r.name)));
 });

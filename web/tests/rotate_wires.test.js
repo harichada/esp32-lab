@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { WEB, Parts: P, Sim, Netlist } = require('./tools/load-parts');
+const { WEB, Parts: P, Sim, Netlist, Examples } = require('./tools/load-parts');
 
 function pinAt(part, name) {
   return P.pinWorld(part, P.T[part.type].pins(part).find((q) => q.name === name));
@@ -56,12 +56,13 @@ DomNode.prototype.addEventListener = function () {};
 DomNode.prototype.getBoundingClientRect = function () { return { width: 800, height: 600, left: 0, top: 0 }; };
 DomNode.prototype.remove = function () {};
 
-function editorHarness() {
+function editorHarness(ui = '') {
   const g = globalThis;
   g.window = g;
   g.addEventListener = () => {};
   g.document = {
     body: { classList: { contains: () => false } },
+    documentElement: { dataset: { ui } },
     createElementNS: () => new DomNode(),
     getElementById: () => null,
     addEventListener: () => {},
@@ -81,12 +82,26 @@ function editorHarness() {
       box.text = list.map((x) => (x.id ? x.id + ' ' : '') + x.msg).join('\n');
     },
   });
+  ed.ovHl = new DomNode(); ed.ovWire = new DomNode();
   return { ed, box };
 }
 
+function drag(ed, id, offset = { x: 0, y: 0 }) {
+  ed.view = { x: 0, y: 0, s: 1 };
+  const part = ed.part(id), start = { x: part.x + offset.x, y: part.y + offset.y };
+  const target = { closest: (selector) => selector === '.part' ? { dataset: { id } } : null };
+  const event = (dx, dy) => ({ target, button: 0, clientX: start.x + dx, clientY: start.y + dy, pointerType: 'mouse' });
+  ed._down(event(0, 0));
+  assert.equal(ed.mode.k, 'drag');
+  return {
+    move(dx, dy) { ed._move(event(dx, dy)); },
+    end(dx, dy) { ed._up(event(dx, dy)); },
+  };
+}
+
 // GPIO2 -> 220Ω -> LED anode, LED cathode -> GND. No shared junctions.
-function blink() {
-  const esp = { id: 'ESP1', type: 'esp32', x: 0, y: 0, rot: 0, props: { power: 'usb' } };
+function blink(espY = 0) {
+  const esp = { id: 'ESP1', type: 'esp32', x: 0, y: espY, rot: 0, props: { power: 'usb' } };
   const r = { id: 'R1', type: 'resistor', x: 120, y: 90, rot: 0, props: { r: 220 } };
   const led = { id: 'LED1', type: 'led', x: 220, y: 90, rot: 0, props: { color: 'red', vf: 1.9, imax: 0.03 } };
   const wires = [
@@ -172,4 +187,122 @@ test('a wire that shares its point with another part stays put and a warning is 
   const appjs = fs.readFileSync(path.join(WEB, 'js/app.js'), 'utf8');
   assert.match(appjs, /editor\.warnings/);
   assert.match(appjs, /#warnBox/);
+});
+
+test('dragging a rotated LED keeps its wires attached live, with the same circuit and reversible movement', () => {
+  const { ed } = editorHarness();
+  const proj = blink();
+  proj.wires[1].pts = [{ x: 190, y: 90 }, { x: 190, y: 130 }];
+  ed.setProject(proj);
+  ed.select({ part: 'LED1' }); ed.rotateSel();
+  const before = JSON.parse(JSON.stringify(proj)), nets = groups(proj), current = ledCurrent(proj);
+  const gesture = drag(ed, 'LED1');
+  for (const [dx, dy] of [[30, 20], [90, 100]]) {
+    gesture.move(dx, dy);
+    assert.deepEqual(proj.wires[1].b, copy(pinAt(ed.part('LED1'), 'A')));
+    assert.deepEqual(proj.wires[2].a, copy(pinAt(ed.part('LED1'), 'C')));
+    assert.deepEqual(proj.wires[1].a, before.wires[1].a, 'the stationary resistor end stays put');
+    assert.deepEqual(proj.wires[1].pts, before.wires[1].pts, 'manual bends stay put when only one end moves');
+  }
+  gesture.end(90, 100);
+  assert.deepEqual(groups(proj), nets);
+  assert.ok(Math.abs(ledCurrent(proj) - current) / current < 0.05);
+  const after = JSON.parse(JSON.stringify(proj));
+  ed.undo();
+  assert.deepEqual(proj, before);
+  ed.redo();
+  assert.deepEqual(proj, after);
+});
+
+test('moving a selection keeps internal wires and bends together without moving external ends twice', () => {
+  const { ed } = editorHarness('2');
+  const proj = blink(-200);
+  proj.wires[1].pts = [{ x: 180, y: 90 }, { x: 180, y: 130 }];
+  ed.setProject(proj);
+  ed.multi = new Set(['R1', 'LED1']); ed.sel = { part: 'R1' };
+  const before = JSON.parse(JSON.stringify(proj)), nets = groups(proj);
+  ed.nudge(100, 0);
+  const gesture = drag(ed, 'R1');
+  gesture.move(20, 30); gesture.move(40, 60); gesture.end(40, 60);
+  for (const id of ['R1', 'LED1']) {
+    const old = before.parts.find(p => p.id === id);
+    assert.equal(ed.part(id).x, old.x + 140);
+    assert.equal(ed.part(id).y, old.y + 60);
+  }
+  assert.deepEqual(proj.wires[0].a, before.wires[0].a);
+  assert.deepEqual(proj.wires[2].b, before.wires[2].b);
+  assert.deepEqual(proj.wires[0].b, copy(pinAt(ed.part('R1'), '1')));
+  assert.deepEqual(proj.wires[1].a, copy(pinAt(ed.part('R1'), '2')));
+  assert.deepEqual(proj.wires[1].b, copy(pinAt(ed.part('LED1'), 'A')));
+  assert.deepEqual(proj.wires[2].a, copy(pinAt(ed.part('LED1'), 'C')));
+  assert.deepEqual(proj.wires[1].pts, before.wires[1].pts.map(p => ({ x: p.x + 140, y: p.y + 60 })));
+  assert.deepEqual(groups(proj), nets);
+  assert.equal(ed.warnings.length, 0);
+});
+
+test('a drag does not pick up an unrelated wire as the component passes its endpoint', () => {
+  const { ed } = editorHarness();
+  const proj = blink(), anode = pinAt(proj.parts[2], 'A');
+  const unrelated = { id: 'loose', a: { x: anode.x + 30, y: anode.y + 20 }, b: { x: 900, y: 900 }, color: 'blue' };
+  proj.wires.push(unrelated);
+  ed.setProject(proj);
+  const before = JSON.parse(JSON.stringify(unrelated));
+  const gesture = drag(ed, 'LED1');
+  gesture.move(30, 20); gesture.move(60, 40); gesture.end(60, 40);
+  assert.deepEqual(unrelated, before);
+  assert.deepEqual(proj.wires[1].b, copy(pinAt(ed.part('LED1'), 'A')));
+});
+
+test('moving a component preserves shared stationary joints and reports the ambiguous connection', () => {
+  const { ed, box } = editorHarness();
+  const proj = blink(), cathode = copy(pinAt(proj.parts[2], 'C'));
+  proj.parts.push({ id: 'GND1', type: 'ground', x: cathode.x, y: cathode.y, rot: 0, props: {} });
+  ed.setProject(proj); ed.select({ part: 'LED1' });
+  ed.nudge(40, 20);
+  assert.deepEqual(proj.wires[2].a, cathode);
+  assert.deepEqual(proj.wires[1].b, copy(pinAt(ed.part('LED1'), 'A')));
+  assert.equal(box.hidden, false);
+  assert.match(box.text, /cannot follow.*GND1/);
+});
+
+test('direct component wires follow a seated part while other breadboard-hole wiring stays put', () => {
+  const { ed } = editorHarness();
+  const proj = Examples.EX.blink(), led = proj.parts.find(p => p.type === 'led');
+  const boardWires = JSON.parse(JSON.stringify(proj.wires));
+  const direct = { id: 'direct', a: copy(pinAt(led, 'A')), b: { x: 800, y: 400 }, color: 'blue' };
+  proj.wires.push(direct);
+  ed.setProject(proj); ed.select({ part: led.id });
+  ed.nudge(30, 20);
+  assert.deepEqual(direct.a, copy(pinAt(led, 'A')));
+  assert.deepEqual(proj.wires.slice(0, -1), boardWires);
+  assert.equal(ed.warnings.length, 0);
+});
+
+test('moving the breadboard carries its attached wires and bends without moving unrelated circuit content', () => {
+  const { ed } = editorHarness();
+  const proj = Examples.EX.blink(), board = proj.parts.find(p => p.type === 'breadboard');
+  proj.wires.push({ id: 'loose', a: { x: 900, y: 400 }, b: { x: 950, y: 500 }, pts: [{ x: 920, y: 450 }], color: 'blue' });
+  ed.setProject(proj); ed.select({ part: board.id });
+  const before = JSON.parse(JSON.stringify(proj));
+  const shifted = (dx, dy) => before.wires.map(wire => wire.id === 'loose' ? wire : {
+    ...wire,
+    a: { x: wire.a.x + dx, y: wire.a.y + dy },
+    b: { x: wire.b.x + dx, y: wire.b.y + dy },
+    pts: wire.pts.map(point => ({ x: point.x + dx, y: point.y + dy })),
+  });
+  ed.nudge(-20, -20);
+  assert.deepEqual(proj.wires, shifted(-20, -20), 'keyboard movement keeps the wiring attached');
+  const gesture = drag(ed, board.id, { x: 500, y: 105 });
+  gesture.move(-30, -20);
+  assert.deepEqual(proj.wires, shifted(-50, -40), 'wires and internal bends follow during the drag');
+  gesture.end(-30, -20);
+  assert.deepEqual(proj.wires, shifted(-50, -40));
+  assert.equal(ed.warnings.length, 0);
+  assert.notEqual(ed.part(board.id).x, before.parts.find(p => p.id === board.id).x);
+  assert.deepEqual(proj.parts.filter(p => p.id !== board.id), before.parts.filter(p => p.id !== board.id));
+  const after = JSON.parse(JSON.stringify(proj));
+  ed.undo(); ed.undo();
+  assert.deepEqual(proj, before);
+  ed.redo(); ed.redo();
+  assert.deepEqual(proj, after);
 });

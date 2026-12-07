@@ -43,7 +43,7 @@
     return dirty;
   }
   const isI2c = (type) => !!I2C[type];
-  const i2cDev = (q) => I2C[q.type] ? I2C[q.type](q) : null;
+  const i2cDev = (q, state) => I2C[q.type] ? I2C[q.type](q, state) : null;
   root.PartsReg = { register, example, beforeBuild, after, isI2c, i2cDev, bomFlush, I2C, BOM, EXS };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.PartsReg;
 })(typeof window !== 'undefined' ? window : globalThis);

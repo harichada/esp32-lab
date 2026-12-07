@@ -115,24 +115,40 @@
     $('#mParts').onclick = () => { haptic(6); setSheet(sheet === 'parts' ? null : 'parts'); setTimeout(() => window.Mobile_orbit && window.Mobile_orbit(), 350); };
     telemetry();
     // sheets: parts (palette), code/serial/other (dock), inspector (side), more (new)
-    const pal = $('#palette'); pal.classList.add('m-sheet'); sheetHead(pal, 'Parts');
+    const pal = $('#palette'); pal.classList.add('m-sheet'); sheetHead(pal, 'Parts library');
     const chips = document.createElement('div'); chips.className = 'm-chips';
     const cats = $$('.pcat', pal).map((c) => c.dataset.cat);
-    chips.innerHTML = ['All', ...cats].map((c, i) => `<button class="m-chip${i ? '' : ' on'}" data-c="${c}">${c}</button>`).join('');
+    chips.innerHTML = ['All', ...cats].map((c, i) => `<button class="m-chip${i ? '' : ' on'}" data-c="${c}" aria-pressed="${!i}">${c}</button>`).join('');
     $('.pal-search', pal).after(chips); trackPhoneChrome(chips);
-    chips.onclick = (e) => { const b = e.target.closest('.m-chip'); if (!b) return; $$('.m-chip', chips).forEach((x) => x.classList.toggle('on', x === b)); filterCat(b.dataset.c); track.scrollLeft = 0; requestAnimationFrame(() => window.Mobile_orbit()); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); };
-    function filterCat(c) { $$('.pitem', track).forEach((it) => it.classList.toggle('m-off', c !== 'All' && it.dataset.cat !== c)); $$('.pcat', pal).forEach((h) => { const on = c === 'All' || h.dataset.cat === c; h.classList.toggle('m-off', !on); h.nextElementSibling.classList.toggle('m-off', !on); if (on) { h.classList.remove('closed'); h.nextElementSibling.classList.remove('closed'); } }); }
+    chips.onclick = (e) => { const b = e.target.closest('.m-chip'); if (!b) return;
+      $$('.m-chip', chips).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      $$('.pitem', track).forEach(it => it.classList.toggle('m-off', b.dataset.c !== 'All' && it.dataset.cat !== b.dataset.c));
+      app.syncPaletteGroups(); track.scrollLeft = 0; requestAnimationFrame(orbit);
+      b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: RM.matches ? 'auto' : 'smooth' });
+    };
     $('#palSearch').setAttribute('enterkeyhint', 'search');
     const pl = $('#palList'); let cr = 0;
     const track = document.createElement('div'); track.id = 'mTrack'; track.className = 'm-only'; pl.before(track);
-    $$('.pgrid', pl).forEach((g) => [...g.children].forEach((it) => { it.dataset.cat = g.dataset.cat; }));
-    window.Mobile_track = (on) => { if (on) $$('.pitem', pl).forEach((it) => track.appendChild(it)); else { $$('.pitem', track).forEach((it) => { const g = pl.querySelector(`.pgrid[data-cat="${CSS.escape(it.dataset.cat)}"]`); if (g) g.appendChild(it); it.style.transform = ''; it.style.opacity = ''; }); } };
-    const orbit = () => { cr = 0; if (!document.body.classList.contains('m') || sheet !== 'parts') return; const r = track.getBoundingClientRect(), cx = r.left + r.width / 2;
-      for (const it of track.querySelectorAll('.pitem')) { if (it.offsetParent === null) continue; const b = it.getBoundingClientRect(); const d = Math.max(-1.6, Math.min(1.6, (b.left + b.width / 2 - cx) / (r.width / 2)));
-        it.style.transform = RM.matches ? '' : `perspective(700px) translateZ(${(-Math.abs(d) * 70).toFixed(1)}px) rotateY(${(-d * 32).toFixed(1)}deg)`; it.style.opacity = (1 - Math.min(0.65, Math.abs(d) * 0.4)).toFixed(2); it.classList.toggle('m-focus', Math.abs(d) < 0.22); } };
+    window.Mobile_track = (on) => {
+      if (on) {
+        const cat = document.querySelector('#palette .m-chip.on')?.dataset.c || 'All';
+        $$('.pitem', pl).forEach(it => { it.classList.toggle('m-off', cat !== 'All' && it.dataset.cat !== cat); track.appendChild(it); });
+      } else {
+        $$('.pitem', track).forEach(it => { const g = pl.querySelector(`.pgrid[data-cat="${CSS.escape(it.dataset.cat)}"]`); if (g) g.appendChild(it);
+          it.classList.remove('m-off'); it.style.transform = ''; it.style.opacity = ''; });
+      }
+      window.app.syncPaletteGroups();
+    };
+    const orbit = () => { cr = 0; if (!document.body.classList.contains('m') || sheet !== 'parts') return;
+      const r = track.getBoundingClientRect(), cx = r.left + r.width / 2;
+      for (const it of track.querySelectorAll('.pitem')) {
+        const b = it.getBoundingClientRect();
+        it.classList.toggle('m-focus', b.width > 0 && b.left <= cx && cx <= b.right);
+      }
+    };
     track.addEventListener('scroll', () => { if (!cr) cr = requestAnimationFrame(orbit); }, { passive: true });
     window.Mobile_orbit = () => requestAnimationFrame(orbit);
-    $('#palSearch').addEventListener('input', () => { track.scrollLeft = 0; const any = $$('.pitem', track).some((x) => !x.hidden && !x.classList.contains('m-off')); track.classList.toggle('m-empty', !any); requestAnimationFrame(orbit); });
+    $('#palSearch').addEventListener('input', () => { track.scrollLeft = 0; requestAnimationFrame(orbit); });
     track.addEventListener('click', (e) => {
       const it = e.target.closest('.pitem'); if (!it) return;
       if (it.getAttribute('data-guest-locked') === '1' || (window.GuestParts && GuestParts.blocks(it.dataset.type))) {
@@ -140,7 +156,7 @@
         if (window.GuestParts) GuestParts.promptType(it.dataset.type);
         return;
       }
-      setSheet(null); app.cmd.toast('Added ' + it.querySelector('span').textContent + ' · drag to place');
+      setSheet(null); app.cmd.toast('Added ' + it.querySelector('.pitem-name').textContent + ' · drag to place');
     }, true);
     const dock = $('#dock'); dock.classList.add('m-sheet'); sheetHead(dock, 'Code');
     const side = $('#side'); side.classList.add('m-sheet'); sheetHead(side, 'Properties');

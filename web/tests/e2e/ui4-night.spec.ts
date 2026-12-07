@@ -151,11 +151,11 @@ test('a new visitor on /?ui=4 sees the landing and can skip to the editor', asyn
   await ready(page);
   const land = page.locator('#nightLand');
   await expect(land).toBeVisible();
-  await expect(land.locator('.night-hero-svg')).toBeVisible();
-  await expect(land.locator('[data-night-board="esp32"] .ba-pcb')).toHaveCount(1);
-  await expect(land.locator('[data-night-board="pico"]')).toBeVisible();
-  const legend = await land.locator('.ba-legend').evaluate((el) => getComputedStyle(el).display);
-  expect(legend).toBe('none');
+  await expect(land.locator('.night-hero-art .board-render')).toBeVisible();
+  await expect(land.locator('[data-board="esp32"] [data-board-component="cp2102"]')).toHaveCount(1);
+  await expect(land.locator('[data-board="pico"]')).toBeVisible();
+  await expect(land.locator('[data-board="pico"] [data-board-component="rp2040"]')).toHaveCount(1);
+  await expect(land.locator('[data-blank="picow"]')).toBeVisible();
   await land.locator('.night-skip').click();
   await expect(land).toBeHidden();
   await expect(page.locator('#boardHome')).toBeVisible();

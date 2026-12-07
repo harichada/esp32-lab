@@ -30,9 +30,97 @@ The desktop toolbar always keeps **More** visible. **More > Interface** opens
 Studio Dark, and **Switch back** returns to the current interface; these switch
 layouts, not the shared warm design.
 
+Home is a circuit-first studio: an editable starter is the main preview, or the
+current local project when returning from the editor. The complete board shelf
+stays available underneath, followed by recent local projects and existing
+examples. Browsing boards does not replace the open circuit. **Continue building**
+returns to it; a recent-project shortcut uses the normal save-before-open path.
+Bundled starter previews are explicitly static illustrations generated from the
+actual simulator's complete 3D meshes, with live-project SVG fallback. Regenerate
+them against a local frontend with `node web\tools\render-circuit-previews.cjs`.
+Saved-project previews always use that project's actual parts and wires.
+
+The **Parts library** groups components into counted drawers. Search by name,
+category or displayed specification; click, tap, drag or use the keyboard to add
+a part. The **Parts list** output tab uses the same component previews alongside
+the circuit's quantities, notes and sourcing links. **Copy list** exports the
+plain-text bill of materials. On phones, open the inventory from **More → Panels**.
+Board and common-part images are baked from the simulator's meshes; other parts
+use their catalog SVG. Regenerate the component images against a local frontend
+with `node web\tools\render-board-previews.cjs --parts`.
+
+The workbench uses a single output-tab strip.
+Run and Stop remain in the main toolbar; Restart and Reset are in **More** on
+the classic desktop layout. They call the same simulation commands. Mobile
+drawers, keyboard shortcuts, the other interface layouts and saved panel sizes
+are unchanged. At intermediate desktop widths the side panels compact and the
+existing minimap moves into the Inspector, leaving the circuit and tool tray
+clear. The minimap returns to its canvas position on wider layouts; its on/off
+preference and navigation behavior are preserved.
+
+Typography uses shared rem-based roles: 16px prose, 14px controls, 13px labels and
+12px captions at the default browser text size. Inter is shipped locally for
+interface copy; serif headings are reserved for arrival and teaching, and
+JetBrains Mono for code and data. Phone parts use readable mixed-case labels.
+Code, highlighting and line numbers share one line metric, including when a
+visitor increases their browser text size. Existing hardware pin markings keep
+their electrical artwork coordinates.
+
+The examples browser and board galleries use board tabs and a table with a large
+circuit preview, description, execution mode and difficulty. Previews render the
+example's actual parts and wires, lazily as rows enter view; they do not compile
+or run the project. Search filters the current board. On phones each table row
+stacks without shrinking the circuit preview. Opening retains the existing
+read-only, copy-on-edit and sign-in restrictions.
+
+Board artwork is first-party, hardware-referenced SVG: the ESP32 DevKit V1 shows
+the WROOM shield/antenna, CP2102, AMS1117, USB, EN/BOOT and support components;
+the Pico includes RP2040, QSPI flash, BOOTSEL, power components and crystal, with
+the existing Pico W variant's wireless shield. The 3D boards reuse those faces on
+raised component bodies. Pin coordinates and saved footprints are unchanged.
+These are detailed illustrations, not photographs or dimensionally certified
+CAD models; component placement differs between board revisions and clones.
+References: [30-pin DOIT layout](https://deepbluembedded.com/esp32-pinout-devkit-v1-datasheet-schematic/)
+and [official Pico hardware/design documents](https://www.raspberrypi.com/products/raspberry-pi-pico/).
+
+Select a buzzer or sensor and expand **Physical properties** in the Inspector.
+Active buzzers expose oscillator frequency, equivalent resistive load, operating
+voltage limits and opt-in synthesized audio. Reversed polarity, insufficient
+voltage and overvoltage silence the modeled buzzer; invalid values and unsafe
+supplies produce warnings. The generic default is a 220-ohm DC load with a
+1-5.5 V operating window; both are editable rather than a specific manufacturer's
+rating. Playback starts only during Run, requires a browser
+audio gesture, and stops on Stop, project changes or when the page is hidden.
+Playback volume is not calibrated sound-pressure level.
+
+Supported sensors expose calibration offsets and, where meaningful, sensitivity
+and a first-order response time. Those values feed the solved analog outputs and
+the existing DHT, I2C and HX711 data paths, not just their labels. HC-SR04 echo
+timing accounts for air temperature and rejects trigger pulses shorter than
+10 microseconds; PIR supports retriggerable or single-shot hold; load cells
+saturate and warn above their configured capacity. Supply load changes actual
+circuit current. **Enforce modeled supply range** is opt-in to preserve older
+3.3 V teaching circuits that use nominally 5 V modules. Zero response time and
+zero offsets retain the earlier instant environmental controls.
+
+The 3D view uses cylindrical buzzer/transducer cans, vented housings, a PIR dome,
+sensor PCBs, raised ICs and a shaped soil probe rather than rectangular image
+blocks. Existing pins, wiring and JSON project formats are unchanged. These are
+generic teaching models, not certified CAD, gas-specific calibration, sensor
+noise/thermal simulations, or a substitute for the actual module's datasheet.
+DS18B20's existing unbridged 1-Wire timing remains unsupported.
+Physical references include [Adafruit's DHT guide](https://learn.adafruit.com/dht/overview)
+and [PIR hardware guide](https://learn.adafruit.com/pir-passive-infrared-proximity-motion-sensor/overview).
+
 `?missions=1` (also `true`, `yes`, or `on`) opens the Missions panel for that visit. `SIM_MISSIONS=1` (also `true`, `yes`, or `on`) writes `<meta name="missions" content="1">` on the lab page, which is the same switch for every visit. Unset, `0`, or any other value serves `index.html` unchanged and the panel stays out. The panel lists guided builds for the board chosen in the picker (ESP32 or Pico). Each step says which part to seat, which breadboard holes it uses, and which pins to wire. The check uses the circuit solver: the part has to be present and those pins have to share a net. **Wire it for me** builds the current step. On the classic canvas toolbar the Missions button sits clear of the top bar. At phone width that toolbar is hidden, so a floating Missions button sits clear of the top bar and the bottom controls, and Missions is also in the More menu. Studio Dark keeps its rail button and its floating button. Closing the panel and opening it again returns to the current step. Choosing that same mission again does not replace the wiring or the code. **Edit code** opens the sketch, and on a phone it opens the code sheet. **Start over** asks first and keeps the code. **Run** uses the JavaScript sketch already in the editor, which stays editable, and reports whether the LED blinks, the button lights it, the pot changes its brightness, the serial line appears, the buzzer beeps, or the light sensor moves the reading. Guests can open the missions that use only the starter parts. A mission that needs a locked part uses the same sign-in rule as the parts list. The schematic still opens on Tidy.
 
-`?lessons=1`, `?quiz=1`, and `?compare=1` (each also `true`, `yes`, or `on`) turn on board lessons, the find-the-part quiz, and the ESP32 versus Pico comparison for that visit. `SIM_LESSONS`, `SIM_QUIZ`, and `SIM_COMPARE` write the matching meta tag. Each one is off unless it is set, and a flag that is off does not load its script. With all three off, `index.html` is unchanged. On the board picker, a board card gains **Learn this board** and **Quiz** only for the flags that are on, and **Compare** sits above the cards. A lesson has a short summary, the spec cards, the main parts labeled on the board, a pin guide (power, GPIO, ADC, PWM, and I2C, SPI, and UART labels), common pitfalls, a first sketch, and links to the matching examples and missions. The quiz asks about six clicks per board, with Hint, Skip, and a score that counts only a correct click on the first try. Choosing a column in the comparison selects that board and opens its examples. Tidy stays the schematic default.
+`?lessons=1` and `?compare=1` (also `true`, `yes`, or `on`) enable board lessons and comparison. `SIM_LESSONS` and `SIM_COMPARE` enable them for every visit; both default off. Lessons retain board specifications, pin guides, pitfalls, first code and links to circuits. Comparison opens the selected board's examples. Quiz and assembly games are not part of Circuit Lab; the old `?quiz=1` and `SIM_QUIZ` switches no longer enable anything. Guided circuit-building missions remain available.
+
+In **Examples**, choose the ESP32 or Pico tab and select the outlined **Learn this board** button. **On the board** shows a top view of the simulator's hardware model, with the USB connector on the left. Click, tap or keyboard-select a label to identify its component or pin; the **Pin guide** highlights related pins together. The guide images are shipped locally, so opening a lesson does not require WebGL. Regenerate both from the canonical meshes with `node web\tools\render-board-previews.cjs --guides` against the local frontend on port 4198.
+
+Home always lists the supported ESP32 and Pico boards, including a direct blank-project action for the existing Pico W variant. A remembered selection only chooses the examples below; it no longer hides the catalog. Pico W uses the existing Pico electrical/runtime model, and its radio is not emulated. Product images are generated from the app's own board meshes, not copied from the reference site. To regenerate them, start a local frontend and run `node web\tools\render-board-previews.cjs http://127.0.0.1:4198/` from the repository root.
+
+The 3D bench follows the saved light/dark theme without resetting the camera or project. Collapsing Parts keeps the circuit and Inspector in their assigned grid columns. Notifications stack above the phone controls rather than covering one another. Product-image fades and notification entrances respect reduced motion.
 
 Raspberry Pi Pico is on unless you turn it off. With no `pico` query and no meta tag, the page loads the board. `?pico=0` (also `false`, `no`, or `off`) is the kill switch and skips `pico.js`. `SIM_PICO=0` (also `false`, `no`, or `off`) puts `<meta name="pico" content="0">` on the lab page, which is the same kill switch for every visit. Unset `SIM_PICO` leaves the file unchanged and the board on. A saved Pico project or `?ex=pico-blink`, `pico-button`, or `pico-pot` still loads the board when the kill switch is on. `?ui=3` is Studio Dark. It does not change the Pico switch. The first screen asks you to pick ESP32 DevKit or Raspberry Pi Pico, then lists only that board’s examples. `?board=esp32` or `?board=pico` opens that list, and the last choice is remembered. With the kill switch on, the picker is skipped and the page matches the ESP32-only start. The Pico is in the classic palette and in the Studio Dark palette, including the phone parts sheet, and a Pico schematic opens in the Tidy arrangement. The sketch is JavaScript with arduino-pico pin numbers: the onboard LED is GP25 (pin 64 on Pico W), Pico Blink also drives an external LED from GP15, and `analogRead` is 10-bit by default. It is not MicroPython, and QEMU stays ESP32-only.
 
@@ -55,6 +143,9 @@ The circuit solver uses modified nodal analysis with Newton–Raphson, and backw
 - Examples (`?ex=…`) open **read-only**. "Make a copy" (or simply editing code, defines, parts or wires) copies it into **📁 My Projects**, which auto-saves to localStorage and opens with `?p=<id>`. My Projects: open, rename, duplicate, delete, export/import JSON, and an optional **server copy** (`/api/projects`, stored in `SIM_PROJECT_DIR`, default `~/.esp32lab/projects`).
   Local edits are saved after 600 ms and flushed before opening another project/example or importing, when the page becomes hidden, and on page exit. "Not saved" means the latest edits have not been written; "Saved locally" does not confirm a server or account copy. A failed save keeps the current project open and exportable, blocks replacement, and can be retried with Save after freeing storage. Browsers do not guarantee exit events on a forced close. Account downloads preserve both versions when any durable project content differs, including headers, defines, runtime mode and device settings.
 - Wiring: click a pin, then click the target pin (dragging works too). A preview follows the cursor, pins snap from a few pixels away, hovering shows the pin name (e.g. "ESP32 GPIO4") and highlights everything on the same net (breadboard strips too). Clicking empty space adds a bend, Esc cancels, and "right-angle wires" routes with L bends. Select a wire and press Delete/Backspace to remove it; right-click it for delete, colour or bends; double-click it to add a bend and drag the white handles. Ctrl+Z/Ctrl+Y undo and redo. Labelled key shortcuts only press keys while the sketch is running.
+
+- Home and discovery: Home offers a one-action Blink starter, the complete example browser, and direct editor entry. The logo and desktop Home control return there; on phones, More starts with Home & boards and Browse examples. Examples retain board tabs, real circuit previews, search and access restrictions, with Beginner, Intermediate and Advanced filters for finding an appropriate project. Filters stay selected while searching. Opening a circuit or project returns to the editor without replacing unrelated saved work. Project dialogs support keyboard focus containment, responsive actions and explicit local/account storage wording.
+- Moving parts: directly attached wire ends follow while dragging or nudging components with the arrow keys, including when a component pin sits in a breadboard hole. The breadboard behaves the same way for wire ends attached to its holes. When both ends of a wire move, its bends move with them; unrelated components and wires stay put. Moving an individual component does not pull wiring from other holes on the same breadboard strip; an endpoint shared with a stationary component stays in place and shows a warning rather than silently breaking that joint. Undo/redo and cancelling a touch drag restore the parts and their wires together.
 
 ## Network log and virtual devices (Wi-Fi remote)
 - **Network tab** (next to Serial): timestamped WiFi/DHCP/DNS/TCP connect/HTTP (method, host:port, path, status, bytes, latency, errors) and UDP send/recv of the emulated ESP32, decoded by the server from the QEMU network hub and the slirp guest-forwards, plus the virtual devices' reactions (`DEV`) and firmware `[net]` lines (`FW`). Filter box (`http`, `udp`, `8060`, `errors`…), Copy and Clear. Turn off with `?netlog=0` (browser) or `SIM_NETLOG=0` (server).

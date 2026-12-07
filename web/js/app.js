@@ -19,6 +19,12 @@ async function fetchRetry(u, o, n = 4) {
   const STORE = 'esp32lab.project.v1';
   const store = new Projects.ProjectStore();
   const app = window.app = { store, readOnly: false, saveState: 'saved', netlog: new NetLogMod.NetLog(), proj: null, sim: null, world: new Devices.MockWorld(), run: null, serialText: '', file: 'sketch', irFrames: [], lastBits: null };
+  const buzzerAudio = app.buzzerAudio = new window.BuzzerAudio();
+  function enableBuzzerAudio() {
+    if (app.proj && app.proj.parts.some(p => p.type === 'buzzer' && p.props.audible === true)) {
+      buzzerAudio.unlock().catch(error => toast(error.message, true));
+    }
+  }
   // ---------------- project ----------------
   function normalize(p) {
     p.parts = p.parts || []; p.wires = p.wires || []; p.files = p.files || {}; p.mode = p.mode || 'qemu'; p.defines = p.defines || []; p.code = p.code ?? '';
@@ -250,7 +256,7 @@ async function fetchRetry(u, o, n = 4) {
       return Promise.resolve(true);
     }
     if (!picoModule) {
-      picoModule = loadScriptOnce('js/parts/pico.js?v=4').then(() => {
+      picoModule = loadScriptOnce('js/parts/pico.js?v=6').then(() => {
         if (!window.PicoBoards) throw new Error('pico.js did not register');
         const prev = PicoBoards._force;
         PicoBoards._force = true;
@@ -299,8 +305,8 @@ async function fetchRetry(u, o, n = 4) {
   function renderBanner(saved) {
     if (window.dispatchEvent && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('projectchange'));
     const b = $('#projBanner'); if (!b || !app.proj) return;
-    if (app.readOnly) b.innerHTML = `<span class="pb-ex">📘 Example: <b>${P.esc(app.proj.name || '')}</b> — read-only</span><button id="bCopy" class="primary">Make a copy</button><span class="muted">editing anything makes a copy automatically</span>`;
-    else b.innerHTML = `<span class="pb-my">✎ My project: <b id="pbName" title="Click to rename">${P.esc(app.proj.name || 'Untitled')}</b></span><span class="muted">${app.saveState === 'unsaved' ? 'Not saved' : saved ? 'saved ' + new Date().toLocaleTimeString() : 'Saved locally'}</span>`;
+    if (app.readOnly) b.innerHTML = `<span class="pb-ex"><svg class="ic" aria-hidden="true"><use href="#i-examples"/></svg> Example: <b>${P.esc(app.proj.name || '')}</b></span><button id="bCopy" class="primary">Make a copy</button><span class="muted">Edits create your own local copy</span>`;
+    else b.innerHTML = `<span class="pb-my"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg> My project: <b id="pbName" title="Click to rename">${P.esc(app.proj.name || 'Untitled')}</b></span><span class="muted">${app.saveState === 'unsaved' ? 'Not saved' : saved ? 'saved ' + new Date().toLocaleTimeString() : 'Saved locally'}</span>`;
     setProjectTitle(app.proj.name);
     const k = $('#projKind'); if (k) { k.textContent = app.readOnly ? 'Example · read-only' : 'My project'; k.className = 'chip-tag ' + (app.readOnly ? 'ex' : 'mine'); }
     syncExampleTip(); syncDocTitle();
@@ -317,42 +323,67 @@ async function fetchRetry(u, o, n = 4) {
     return true;
   }
   function projectsDialog() {
-    let d = $('#projDlg'); if (!d) { d = document.createElement('div'); d.id = 'projDlg'; d.className = 'modal'; document.body.appendChild(d); }
+    let d = $('#projDlg');
+    const opener = !d || d.hidden ? document.activeElement : d._opener;
+    if (!d) { d = document.createElement('div'); d.id = 'projDlg'; d.className = 'modal'; document.body.appendChild(d); }
+    d._opener = opener;
     if (d._onEsc) window.removeEventListener('keydown', d._onEsc, true);
     const L = store.list();
-    d.innerHTML = `<div class="modal-box"><div class="row"><h3 style="flex:1;margin:0">My Projects</h3><button data-a="close">✕</button></div>
+    d.innerHTML = `<div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="projectsTitle" aria-describedby="projectsLead">
+      <div class="project-head"><h2 id="projectsTitle">My Projects</h2><button type="button" data-a="close" aria-label="Close projects">✕</button></div>
+      <p id="projectsLead">Your experiments, ready to pick up again. Local copies stay on this device.</p>
       <div id="authProj"></div>
-      <div class="row"><button data-a="new">＋ New blank</button><label class="btn">⤒ Import JSON / diagram.json<input type="file" id="projImp" accept=".json,application/json" hidden></label>
+      <div class="row project-tools"><button type="button" class="primary" data-a="new">＋ New blank</button><button type="button" data-a="import">⤒ Import JSON / diagram.json</button><input type="file" id="projImp" accept=".json,application/json" hidden>
       <label title="Also keep a copy of each project on the simulator server"><input type="checkbox" id="cbSrv" ${store.serverSync ? 'checked' : ''}> server copy</label><button type="button" data-a="srv" id="bFromServer">From server…</button></div>
-      <table class="projs">${L.map((e) => `<tr data-id="${e.id}" class="${app.proj && app.proj.id === e.id ? 'cur' : ''}"><td class="pn">${P.esc(e.name)}<br><small class="muted">${new Date(e.updated).toLocaleString()}${e.from ? ' · from ' + P.esc(e.from) : ''}</small></td>
-        <td><button data-a="open">Open</button><button data-a="ren">Rename</button><button data-a="dup">Duplicate</button><button data-a="exp">Export</button><button data-a="del">Delete</button></td></tr>`).join('') || '<tr><td class="muted">No projects yet. Open an example and press “Make a copy” (or just start editing it).</td></tr>'}</table><div id="srvList"></div></div>`;
+      <div class="project-list"><table class="projs" role="table"><caption class="sr-only">Projects saved on this device</caption><tbody role="rowgroup">${L.map((e) => `<tr role="row" data-id="${e.id}" class="${app.proj && app.proj.id === e.id ? 'cur' : ''}"><td role="cell" class="pn">${P.esc(e.name)}<br><small class="muted">${new Date(e.updated).toLocaleString()}${e.from ? ' · from ' + P.esc(e.from) : ''}</small></td>
+        <td role="cell" class="project-actions"><button data-a="open">Open</button><button data-a="ren">Rename</button><button data-a="dup">Duplicate</button><button data-a="exp">Export</button><button data-a="del">Delete</button></td></tr>`).join('') || '<tr role="row"><td role="cell" colspan="2"><div class="project-empty"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><h3>No projects yet</h3><p>Save a copy of an example, or start a blank project to keep your work here.</p></div></td></tr>'}</tbody></table><div id="srvList"></div></div></div>`;
     d.hidden = false;
+    const close = (restore = true) => {
+      d.hidden = true;
+      window.removeEventListener('keydown', d._onEsc, true);
+      if (!restore && window.Boards) Boards.hideHome();
+      const back = restore && d._opener;
+      if (back && back !== document.body && !back.disabled && back.isConnected && back.getClientRects().length && !back.closest('[hidden],[aria-hidden="true"]')) back.focus();
+      else {
+        const home = restore && document.querySelector('#boardHome:not([hidden]) [data-editor],#ui2Start:not([hidden]) button,#ui3home:not([hidden]) button');
+        if (home) home.focus(); else app.editor.focusCanvas();
+      }
+    };
     const onEsc = (e) => {
-      if (d.hidden || e.key !== 'Escape') return;
-      const blank = document.getElementById('newBlankDlg');
-      if (blank && !blank.hidden) return;
+      if (d.hidden) return;
+      if (['newBlankDlg', 'authDlg', 'authSaveDlg'].some(id => { const dialog = document.getElementById(id); return dialog && !dialog.hidden; })) return;
+      if (e.key === 'Tab' && d.contains(e.target)) {
+        const items = [...d.querySelectorAll('button:not([disabled]),input:not([type="file"]):not([disabled]),[href]')].filter(el => el.getClientRects().length);
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        return;
+      }
+      if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
-      d.hidden = true;
+      close();
     };
     d._onEsc = onEsc;
     window.addEventListener('keydown', onEsc, true);
     if (window.clAuth) window.clAuth.fillProjects(d);
+    d.querySelector('[data-a="close"]').focus();
     d.onclick = async (e) => {
-      if (e.target === d) { d.hidden = true; return; }
+      if (e.target === d) { close(); return; }
       const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('tr') && b.closest('tr').dataset.id; const a = b.dataset.a;
-      if (a === 'close') d.hidden = true;
-      else if (a === 'new') newBlankDialog(b, (kind) => { Promise.resolve(importProject(Examples.newBlank(kind))).then((ok) => { if (ok) d.hidden = true; }); });
-      else if (a === 'open') { Promise.resolve(openProject(id)).then((ok) => { if (ok) d.hidden = true; }); }
+      if (a === 'close') close();
+      else if (a === 'import') $('#projImp').click();
+      else if (a === 'new') newBlankDialog(b, (kind) => { Promise.resolve(importProject(Examples.newBlank(kind))).then((ok) => { if (ok) close(false); }); });
+      else if (a === 'open') { Promise.resolve(openProject(id)).then((ok) => { if (ok) close(false); }); }
       else if (a === 'ren') { const n = prompt('Rename project', store.list().find((x) => x.id === id).name); if (n) { if (app.proj.id === id) { app.proj.name = n; if (!save()) return; } else { try { store.rename(id, n); } catch (er) { showStorageFull(); return; } } projectsDialog(); } }
       else if (a === 'dup') { if (!flushAutosave()) return; store.duplicate(id); projectsDialog(); }
       else if (a === 'exp') { const t = store.exportJson(id); const bl = new Blob([t], { type: 'application/json' }); const l = document.createElement('a'); l.href = URL.createObjectURL(bl); l.download = (JSON.parse(t).name || 'project').replace(/[^\w.-]+/g, '_') + '.json'; l.click(); }
       else if (a === 'del') { if (confirm('Delete this project? (Export it first if you want a backup)')) { store.remove(id); if (app.proj.id === id) { clearTimeout(saveT); saveT = 0; pendingSave = null; loadExample('blink'); } projectsDialog(); } }
       else if (a === 'srv') { try { const S = await store.listServer(); $('#srvList').innerHTML = '<h4>On the server</h4>' + (S.map((x) => `<div class="row"><span style="flex:1">${P.esc(x.name)}</span><button data-a="pull" data-sid="${P.esc(x.id)}">Open</button></div>`).join('') || '<p class="muted">none</p>'); } catch (er) { toast('Server list failed', true); } }
-      else if (a === 'pull') { try { await store.pullServer(b.dataset.sid, flushAutosave); if (await Promise.resolve(openProject(b.dataset.sid))) d.hidden = true; } catch (er) { toast(er.message, true); } }
+      else if (a === 'pull') { try { await store.pullServer(b.dataset.sid, flushAutosave); if (await Promise.resolve(openProject(b.dataset.sid))) close(false); } catch (er) { toast(er.message, true); } }
     };
     $('#cbSrv').onchange = (e) => { store.serverSync = e.target.checked; if (e.target.checked && !app.readOnly) save(); };
-    $('#projImp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { const o = JSON.parse(t); Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (!ok) return; d.hidden = true; toast('Imported ' + f.name); }); } catch (er) { toast('Could not import: ' + er.message, true); } }); };
+    $('#projImp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { const o = JSON.parse(t); Promise.resolve(importProject(o.connections && o.parts && !o.wires ? importWokwi(o) : o)).then((ok) => { if (!ok) return; close(false); toast('Imported ' + f.name); }); } catch (er) { toast('Could not import: ' + er.message, true); } }); };
   }
   // "+ New blank" chooser: Basic circuit (bare breadboard, no ESP32) vs ESP32 (DevKit V1, empty sketch, real firmware).
   // Cancel / ✕ / Esc / backdrop close it without touching the current project. Focus is trapped while open.
@@ -640,6 +671,7 @@ async function fetchRetry(u, o, n = 4) {
     app.sim.resetState(); serialAppend('\n[re-attaching to the QEMU run still running on the server…]\n'); connectRun(run); return true;
   };
   function stopRun() {
+    buzzerAudio.stop();
     const r = app.run; app.run = null; if (!r) return; try { clStorage.session.removeItem('esp32run'); } catch (e) { /* */ }
     clearTimeout(r.retryT); clearInterval(r.hbT); clearInterval(r.poll); r.poll = null; document.body.classList.remove('reconnecting');
     if (r.ws) { try { r.ws.send(JSON.stringify({ t: 'stop', why: 'stop button' })); r.ws.close(); } catch (e) { /* closed */ } }
@@ -946,7 +978,7 @@ async function fetchRetry(u, o, n = 4) {
       return;
     }
     if (compileBusy) return;
-    syncCode(); stopRun(); app.proj.defines = $('#inDefines').value.split(',').map((s) => s.trim()).filter(Boolean);
+    syncCode(); stopRun(); enableBuzzerAudio(); app.proj.defines = $('#inDefines').value.split(',').map((s) => s.trim()).filter(Boolean);
     const esp = espPart();
     const mcu = sketchPart();
     if (!mcu || app.proj.mode === 'circuit') {   // basic circuit (no ESP32): nothing to compile — the MNA solver already runs live; Run just (re)starts it from t=0
@@ -1391,13 +1423,13 @@ async function fetchRetry(u, o, n = 4) {
     for (const q of app.proj.parts) {
       if (q.type !== 'dht22') continue; const g = gpioOf(esp, q, 'DATA'); if (g < 0) continue;
       const pin = rt.pins[g], st = app.sim.partState(q), prev = st.drive;
-      if (!powered(q, 'VCC', 'GND', 2.5)) { st.armed = false; st.drive = undefined; }
+      if (!P.sensorPowered(q, app.sim.pinVoltage(q, 'VCC') - app.sim.pinVoltage(q, 'GND'))) { st.armed = false; st.drive = undefined; }
       else if (pin.out && !pin.level) { st.armed = true; st.bit = -1; st.lastPu = null; st.drive = undefined; }
       else if (st.armed && !pin.out) {
         if (st.lastPu === null) st.lastPu = pin.pu;
         else if (pin.pu !== st.lastPu) {
           st.lastPu = pin.pu; st.bit++;
-          if (st.bit < 40) { const b = P.T.dht22.bytes(q); st.drive = (b[st.bit >> 3] >> (7 - (st.bit & 7))) & 1; }
+          if (st.bit < 40) { const b = P.T.dht22.bytes(q, st); st.drive = (b[st.bit >> 3] >> (7 - (st.bit & 7))) & 1; }
           else { st.drive = undefined; st.armed = false; st.reads = (st.reads || 0) + 1; }
         }
       }
@@ -1408,9 +1440,9 @@ async function fetchRetry(u, o, n = 4) {
   function i2cDev(q) {
     app.i2c = app.i2c || {}; let d = app.i2c[q.id];
     if (!d) {
-      const env = () => q.props;
-      if (window.PartsReg && PartsReg.isI2c(q.type)) return (app.i2c[q.id] = PartsReg.i2cDev(q));   // add-on I2C parts (js/parts/)
-      d = app.i2c[q.id] = q.type === 'lcd1602' ? new I2CDev.LCD1602() : q.type === 'ssd1306' ? new I2CDev.SSD1306() : q.type === 'bme280' ? new I2CDev.BME280(() => ({ temp: +q.props.temp, hum: +q.props.hum, press: +q.props.press })) : new I2CDev.MPU6050(() => ({ ax: +q.props.ax, ay: +q.props.ay, az: +q.props.az, gx: +q.props.gx, gy: +q.props.gy, gz: +q.props.gz, temp: +q.props.temp }));
+      const state = () => app.sim.partState(q), env = () => P.sensorValues(q, state());
+      if (window.PartsReg && PartsReg.isI2c(q.type)) return (app.i2c[q.id] = PartsReg.i2cDev(q, state));   // add-on I2C parts (js/parts/)
+      d = app.i2c[q.id] = q.type === 'lcd1602' ? new I2CDev.LCD1602() : q.type === 'ssd1306' ? new I2CDev.SSD1306() : q.type === 'bme280' ? new I2CDev.BME280(env) : new I2CDev.MPU6050(env);
     }
     return d;
   }
@@ -1420,7 +1452,7 @@ async function fetchRetry(u, o, n = 4) {
       if (!(/^(ssd1306|bme280|mpu6050|lcd1602)$/.test(q.type) || (window.PartsReg && PartsReg.isI2c(q.type))) || parseInt(q.props.addr, 16) !== addr) continue;
       const qs = S.pinNet.get(q.id + ':SDA'), qc = S.pinNet.get(q.id + ':SCL');
       const wired = bus === 0 ? (qs === sda && qc === scl && sda > 0 && scl > 0) : (qs > 0 && qc > 0);
-      if (wired && S.pinVoltage(q, 'VCC') - S.pinVoltage(q, 'GND') > 2.5) return q;
+      if (wired && P.sensorPowered(q, S.pinVoltage(q, 'VCC') - S.pinVoltage(q, 'GND'))) return q;
     }
     return null;
   }
@@ -1558,6 +1590,7 @@ async function fetchRetry(u, o, n = 4) {
     if (frame % 6 === 3) renderTfts();
     if (frame % 30 === 0) spiCfg();
     app.editor.refreshDynamic();
+    buzzerAudio.sync(app.sim, !!app.run && !compileBusy && (app.run.kind !== 'js' || app.run.sketch.running));
     if (frame % 2 === 0) { try { updateWireFlow(); } catch (e) { console.error(e); } }
     if (app.view3d && app.view3d.active && frame % 2 === 0) { try { app.view3d.sync(app.sim, app.sim._wireFlow || {}); } catch (e) { view3dFail(e); } }
     if (app.schematic && app.schematic.active) { try { if (frame % 8 === 0) app.schematic.touch(); app.schematic.sync(); } catch (e) { console.error(e); } }
@@ -1584,7 +1617,7 @@ async function fetchRetry(u, o, n = 4) {
   }
   function renderWarnings() {
     const w = collectWarnings();
-    const list = $('#warnList'); if (list) list.innerHTML = w.length ? w.map((x) => `<div class="w">⚠ ${x.id ? '<b>' + x.id + '</b>: ' : ''}${P.esc(x.msg)}</div>`).join('') : 'none';
+    const list = $('#warnList'); if (list) list.innerHTML = w.length ? w.map((x) => `<div class="w">⚠ ${x.id ? '<b>' + x.id + '</b>: ' : ''}${P.esc(x.msg)}</div>`).join('') : '<span class="warning-clear">No warnings to show</span>';
     const box = $('#warnBox'); if (box) { box.hidden = !w.length; box.innerHTML = w.slice(0, 4).map((x) => `⚠ ${x.id || ''} ${P.esc(x.msg)}`).join('<br>'); }
     if (app.editor) for (const [id, g] of app.editor.partEls) g.classList.toggle('warn', w.some((x) => x.id === id));
   }
@@ -1601,7 +1634,7 @@ async function fetchRetry(u, o, n = 4) {
   function renderInspector(sel) {
     const el = $('#insp');
     shownPartId = null;
-    if (!sel) { el.innerHTML = '<p class="muted">Select a part or wire.</p>'; return; }
+    if (!sel) { el.innerHTML = '<div class="empty"><svg class="ic xl" aria-hidden="true"><use href="#i-chip"/></svg><p>Select a part or wire</p><small>Explore its properties, pins, and live values here.</small></div>'; return; }
     if (sel.wire) {
       const w = app.proj.wires.find((q) => q.id === sel.wire); if (!w) { el.innerHTML = '<p class="muted">Select a part or wire.</p>'; return; }
       const ui2 = document.documentElement.dataset.ui === '2';
@@ -1614,13 +1647,24 @@ async function fetchRetry(u, o, n = 4) {
     }
     const p = app.editor.part(sel.part); if (!p) { el.innerHTML = '<p class="muted">Select a part or wire.</p>'; return; } shownPartId = p.id; const d = P.T[p.type];
     let h = `<h2>${P.esc(d.label)} <small>${p.id}</small></h2>`;
+    let physicalFields = false;
     for (const e of d.edit || []) {
+      if (e.physical && !physicalFields) {
+        const supply = d.physical.supply ? ` Modeled supply: ${d.physical.supply[0]}-${d.physical.supply[1]} V.` : '';
+        h += `<details class="physical-fields" ${p.type === 'buzzer' ? 'open' : ''}><summary>Physical properties</summary><p class="physical-note">${P.esc(d.physical.package)}.${supply}</p>`;
+        if (d.physical.channels) h += '<p class="physical-note">First-order response; 0 ms is instant. Calibrated readings clamp to the sensor range.</p>';
+        if (d.physical.supply) h += '<p class="physical-note">Strict supply limits are opt-in for older teaching circuits.</p>';
+        if (p.type === 'buzzer') h += '<p class="physical-note">Active buzzers generate their own tone from DC power. Playback is opt-in and is not calibrated loudness.</p>';
+        physicalFields = true;
+      }
       const v = p.props[e.k];
       if (e.t === 'sel') h += `<label>${e.label}<select data-k="${e.k}">${e.opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
-      else if (e.t === 'bool') h += `<label><input type="checkbox" data-k="${e.k}" ${v ? 'checked' : ''}> ${e.label}</label>`;
-      else if (e.t === 'range') h += `<label>${e.label}<input type="range" data-k="${e.k}" min="${e.log ? Math.log10(e.min) : e.min}" max="${e.log ? Math.log10(e.max) : e.max}" step="${e.log ? 0.01 : e.step}" value="${e.log ? Math.log10(v) : v}" data-log="${e.log ? 1 : ''}"></label>`;
+      else if (e.t === 'bool') h += `<label><input type="checkbox" data-k="${e.k}" ${(e.physical ? v === true || v === 'true' : v) ? 'checked' : ''}> ${e.label}</label>`;
+      else if (e.t === 'range') h += `<label>${e.label}${e.physical ? `<output data-property-value="${e.k}">${P.esc(v)}</output>` : ''}<input type="range" data-k="${e.k}" min="${e.log ? Math.log10(e.min) : e.min}" max="${e.log ? Math.log10(e.max) : e.max}" step="${e.log ? 0.01 : e.step}" value="${e.log ? Math.log10(v) : v}" data-log="${e.log ? 1 : ''}"></label>`;
+      else if (e.physical && e.t === 'num') h += `<label>${e.label}<input type="number" step="any" min="${e.min}" max="${e.max}" data-k="${e.k}" data-t="num" value="${P.esc(v)}" required></label>`;
       else h += `<label>${e.label}<input data-k="${e.k}" value="${P.esc(v)}" data-t="${e.t}"></label>`;
     }
+    if (physicalFields) h += '</details><p class="physical-reading" data-physical-reading></p>';
     if (p.type === 'esp32') h += `<label>Power<select data-k="power"><option ${p.props.power === 'usb' ? 'selected' : ''}>usb</option><option ${p.props.power !== 'usb' ? 'selected' : ''}>external</option></select></label>`;
     const sch = document.body.classList.contains('viewsch');
     const physical = P.canPhysicalFlip(p);
@@ -1643,11 +1687,30 @@ async function fetchRetry(u, o, n = 4) {
     el.innerHTML = h;
     el.querySelectorAll('[data-k]').forEach((inp) => {
       const k = inp.dataset.k, ev = inp.type === 'range' ? 'input' : 'change';
+      let rangeEditing = false;
+      if (inp.type === 'range') {
+        inp.addEventListener('change', () => { rangeEditing = false; });
+        inp.addEventListener('blur', () => { rangeEditing = false; });
+      }
       inp.addEventListener(ev, () => {
         let v = inp.type === 'checkbox' ? inp.checked : inp.value;
         if (inp.type === 'range') v = inp.dataset.log ? Math.pow(10, +v) : +v; else if (inp.dataset.t === 'num') v = +v;
-        if (inp.type !== 'range') app.editor.push(); else beforeEdit();
-        p.props[k] = v; app.sim.dirty = true; app.editor.refreshDynamic(); if (inp.type !== 'range') app.editor.render(); autosave();
+        const field = (d.edit || []).find(item => item.k === k);
+        if (field && field.physical && inp.type === 'number') {
+          inp.setCustomValidity('');
+          if (!inp.value.trim() || !Number.isFinite(v) || v < field.min || v > field.max) {
+            inp.setCustomValidity(`Enter a number from ${field.min} to ${field.max}.`); inp.reportValidity(); return;
+          }
+        }
+        if (!beforeEdit()) { renderInspector(sel); return; }
+        if (inp.type !== 'range' || !rangeEditing) app.editor.push();
+        if (inp.type === 'range') rangeEditing = true;
+        const target = app.editor.part(p.id);
+        if (!target) { toast('That part is no longer in the circuit.', true); return; }
+        target.props[k] = v;
+        const value = el.querySelector(`[data-property-value="${k}"]`); if (value) value.textContent = String(v);
+        if (k === 'audible' && v && app.run) enableBuzzerAudio();
+        app.sim.dirty = true; app.editor.refreshDynamic(); if (inp.type !== 'range') app.editor.render(); autosave();
       });
     });
     $('#iRot').onclick = () => app.editor.rotateSel();
@@ -1667,6 +1730,12 @@ async function fetchRetry(u, o, n = 4) {
     const p = app.editor.part(sel.part); if (!p) return;
     ro.textContent = app.sim.readout(p) || '';
     const d = P.T[p.type]; if (p.type === 'breadboard') return;
+    const reading = document.querySelector('[data-physical-reading]');
+    if (reading && d.physical) {
+      const st = app.sim.partState(p), values = Object.entries(d.physical.channels || {}).map(([key, channel]) => `${channel.label}: ${Number(P.sensorValue(p, key, st).toFixed(2))} ${channel.unit}`);
+      if (d.physical.supply) values.push(st.sensorPowered ? 'powered' : 'not powered');
+      reading.textContent = values.join(' · ');
+    }
     const rt = p.type === 'esp32' ? app.sim.espRuntime(p) : null;
     $('#pinTable').innerHTML = '<table class="pins">' + d.pins(p).map((q) => {
       const v = app.sim.pinVoltage(p, q.name); let extra = '';
@@ -1744,19 +1813,43 @@ async function fetchRetry(u, o, n = 4) {
     $('#netLog').innerHTML = L.map((e) => `<details class="nl c${e.code}"><summary><span class="pr">${e.proto}</span> ${P.esc(e.summary)}</summary>${e.detail ? `<pre>${P.esc(JSON.stringify(e.detail, null, 1))}</pre>` : ''}</details>`).join('') || '<p class="muted">no traffic yet</p>';
   }
   // ---------------- misc UI ----------------
-  function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+  let toastHost = null;
+  function toast(msg, err) {
+    if (!toastHost) {
+      toastHost = document.createElement('div'); toastHost.id = 'toastHost';
+      toastHost.setAttribute('role', 'region');
+      toastHost.setAttribute('aria-label', 'Notifications');
+      document.body.appendChild(toastHost);
+    }
+    const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : '');
+    t.setAttribute('role', err ? 'alert' : 'status'); t.textContent = msg;
+    toastHost.appendChild(t); setTimeout(() => t.remove(), 2600);
+  }
+  function syncPaletteGroups() {
+    const counts = new Map(), mobile = document.body.classList.contains('m');
+    document.querySelectorAll('.pitem').forEach(it => {
+      if (!it.hidden && !(mobile && it.classList.contains('m-off'))) counts.set(it.dataset.cat, (counts.get(it.dataset.cat) || 0) + 1);
+    });
+    document.querySelectorAll('#palList .pgrid').forEach(grid => {
+      const heading = grid.previousElementSibling, n = counts.get(grid.dataset.cat) || 0;
+      grid.hidden = heading.hidden = !n;
+      heading.setAttribute('aria-expanded', String(!grid.classList.contains('closed')));
+      heading.querySelector('.pcat-count').textContent = n;
+    });
+    const empty = $('#palEmpty');
+    if (empty) empty.hidden = counts.size > 0;
+  }
+  app.syncPaletteGroups = syncPaletteGroups;
   function buildPalette() {
     const cats = {}; for (const [k, d] of Object.entries(P.T)) (cats[d.cat || 'Misc'] = cats[d.cat || 'Misc'] || []).push([k, d]);
-    const thumb = (k, d) => { try { const p = { id: 'T', type: k, x: 0, y: 0, rot: 0, props: JSON.parse(JSON.stringify(d.props || {})) }; const sz = d.size(p); const pins = d.pins(p);
-        let x0 = 0, y0 = 0, x1 = sz.w, y1 = sz.h; for (const q of pins) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
-        if (k === 'breadboard') { p.props.cols = 20; x1 = 210; y0 = -14; y1 = 208; }
-        const pad = 14; return `<svg viewBox="${x0 - pad} ${y0 - pad - 20} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad + 20}" preserveAspectRatio="xMidYMid meet">${d.svg(p, null)}</svg>`; } catch (e) { return ''; } };
-    let h = ''; const jobs = [];
-    for (const [c, list] of Object.entries(cats)) {
-      h += `<div class="pcat" data-cat="${P.esc(c)}">${c}</div><div class="pgrid" data-cat="${P.esc(c)}">`;
-      for (const [k, d] of list) {
-        jobs.push([k, d]);
-        h += `<div class="pitem" draggable="true" data-type="${k}" data-q="${P.esc((d.label + ' ' + k + ' ' + c + ' ' + (d.keywords || '')).toLowerCase())}" title="${P.esc(d.label)} — drag onto the canvas or click to add"><span>${P.esc(d.label)}</span></div>`;
+    let h = '', group = 0;
+    for (const [c, items] of Object.entries(cats)) {
+      const id = 'pal-group-' + (++group);
+      h += `<button type="button" class="pcat" data-cat="${P.esc(c)}" aria-expanded="true" aria-controls="${id}"><span>${P.esc(c)}</span><small class="pcat-count" aria-hidden="true">${items.length}</small></button><div class="pgrid" id="${id}" data-cat="${P.esc(c)}">`;
+      for (const [k, d] of items) {
+        const detail = PartPreview.detail(k, d);
+        const q = [d.label, k, c, detail, d.keywords || ''].join(' ').toLowerCase();
+        h += `<button type="button" class="pitem" draggable="true" data-type="${k}" data-cat="${P.esc(c)}" data-q="${P.esc(q)}" title="${P.esc(d.label)} — drag onto the canvas or click to add"><i class="part-sample" aria-hidden="true"></i><span class="pitem-copy"><strong class="pitem-name">${P.esc(d.label)}</strong><small>${P.esc(detail)}</small></span></button>`;
       }
       h += '</div>';
     }
@@ -1764,13 +1857,21 @@ async function fetchRetry(u, o, n = 4) {
     // A phone strip may already be holding the previous items. Drop those
     // before writing the list, or the next session refresh shows them twice.
     document.querySelectorAll('.pitem').forEach((el) => { if (!list.contains(el)) el.remove(); });
-    list.innerHTML = h + '<div class="pal-empty" hidden>No parts match.</div>';
-    list.querySelectorAll('.pcat').forEach((el) => el.onclick = () => { el.classList.toggle('closed'); el.nextElementSibling.classList.toggle('closed'); });
-    $('#palSearch').oninput = (e) => { const q = e.target.value.trim().toLowerCase(); let n = 0;
-      document.querySelectorAll('.pitem').forEach((it) => { const m = !q || it.dataset.q.includes(q); it.hidden = !m; n += m; });
-      document.querySelectorAll('.pgrid').forEach((g) => { const any = [...g.children].some((c) => !c.hidden); g.hidden = !any; g.previousElementSibling.hidden = !any; if (q) g.classList.remove('closed'); });
-      document.querySelector('.pal-empty').hidden = n > 0; };
-    list.querySelectorAll('.pitem').forEach((el) => {
+    list.innerHTML = h;
+    list.onclick = e => {
+      const section = e.target.closest('.pcat'); if (!section) return;
+      const closed = section.nextElementSibling.classList.toggle('closed');
+      section.setAttribute('aria-expanded', String(!closed));
+    };
+    const search = $('#palSearch');
+    search.oninput = () => {
+      const q = search.value.trim().toLowerCase();
+      document.querySelectorAll('.pitem').forEach(it => { it.hidden = !!q && !it.dataset.q.includes(q); });
+      if (q) list.querySelectorAll('.pgrid.closed').forEach(g => g.classList.remove('closed'));
+      syncPaletteGroups();
+    };
+    const rows = [...list.querySelectorAll('.pitem')];
+    rows.forEach((el) => {
       el.addEventListener('dragstart', (ev) => {
         if (window.GuestParts && GuestParts.blocks(el.dataset.type)) {
           ev.preventDefault();
@@ -1789,29 +1890,23 @@ async function fetchRetry(u, o, n = 4) {
         }
         app.editor.addPartInView(el.dataset.type);
       });
-      el.addEventListener('keydown', (ev) => {
-        if (ev.key !== 'Enter' && ev.key !== ' ') return;
-        if (!(window.GuestParts && GuestParts.blocks(el.dataset.type))) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        GuestParts.promptType(el.dataset.type);
-      });
     });
+    search.oninput();
     if (window.GuestParts && GuestParts.syncPalette) GuestParts.syncPalette(document);
     if (window.UI2 && UI2.afterPalette) UI2.afterPalette();
-    paintThumbs(jobs, thumb);
+    else if (window.UI3 && UI3.afterPalette) UI3.afterPalette();
+    else if (document.body.classList.contains('m') && window.Mobile_track) window.Mobile_track(true);
+    paintThumbs(rows);
   }
   let thumbGen = 0;
-  function paintThumbs(jobs, thumb) {
+  function paintThumbs(jobs) {
     const token = ++thumbGen;
     const paintSome = (budget) => {
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       const now = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
       while (jobs.length && now() - t0 < budget) {
-        const pair = jobs.shift();
-        const el = document.querySelector('.pitem[data-type="' + CSS.escape(pair[0]) + '"]');
-        if (!el || el.querySelector('svg')) continue;
-        el.insertAdjacentHTML('afterbegin', thumb(pair[0], pair[1]));
+        const el = jobs.shift();
+        el.querySelector('.part-sample').innerHTML = PartPreview.art(el.dataset.type);
       }
     };
     paintSome(12);
@@ -2115,6 +2210,7 @@ async function fetchRetry(u, o, n = 4) {
     }
     function openExamples() {
       if (!ex || !sel || !exList) return;
+      if (window.Boards && Boards.openExamples) { Boards.openExamples(ex); return; }
       exList.replaceChildren();
       for (const opt of sel.options) {
         if (!opt.value) continue;
@@ -2347,7 +2443,7 @@ async function fetchRetry(u, o, n = 4) {
       // The first paint can run before add-on examples register. Recount from
       // the same list Studio Dark reads, once those scripts have loaded.
       Promise.resolve().then(async () => {
-        try { await ensureExamples(); await ensureParts(); }
+        try { await ensureExamples(); await ensureParts(); await ensureArt(); }
         catch (e) { /* the cards keep whatever is already registered */ }
         if (window.Boards && Boards.refreshHome) Boards.refreshHome();
       });
@@ -2355,7 +2451,7 @@ async function fetchRetry(u, o, n = 4) {
     function openWelcome() {
       if (document.documentElement.dataset.ui === '2' && window.UI2 && UI2.freshStart) UI2.freshStart();
       else if (document.documentElement.dataset.ui === '3') window.__ui3NeedWelcome = true;
-      else if (window.Boards && !Boards.resolve().single) { Boards.mount(); refreshWelcomeCounts(); }
+      else if (window.Boards) { Boards.mount(); refreshWelcomeCounts(); }
       else if (window.Examples) loadExample('blink');
     }
     if (pid && store.get(pid)) openProject(pid);
@@ -2387,7 +2483,7 @@ async function fetchRetry(u, o, n = 4) {
 
   // ---------------- 2D / 3D view ----------------
   let viewMode = '2d', view3dLoading = null, knob3d = null;
-  const VIEW3D_SRC = 'js/view3d.js?v=60';
+  const VIEW3D_SRC = 'js/view3d.js?v=64';
   const THREE_SRC = 'vendor/three.min.js?v=2';
   function loadScriptOnce(src) {
     return new Promise((res, rej) => {

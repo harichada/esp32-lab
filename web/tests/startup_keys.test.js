@@ -60,6 +60,7 @@ global.fetch = () => Promise.resolve({ status: 200, ok: true, json: async () => 
 require('./tools/load-parts');
 require(path.join(__dirname, '../js/storage.js'));
 require(path.join(__dirname, '../js/projects.js'));
+require(path.join(__dirname, '../js/buzzer-audio.js'));
 require(path.join(__dirname, '../js/app.js'));
 
 function fire(type, key, extra) {

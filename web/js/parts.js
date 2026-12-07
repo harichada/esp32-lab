@@ -76,6 +76,97 @@
   const T = {};   // type registry
   function def(type, d) { d.type = type; T[type] = d; return d; }
 
+  function physicalNumber(p, key, fallback, min, max) {
+    const raw = p.props[key];
+    if (raw === undefined) return fallback;
+    const value = raw === '' || raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+  }
+  function sensorValue(p, key, st, override) {
+    const d = T[p.type], channel = d.physical && d.physical.channels && d.physical.channels[key];
+    if (!channel) return +p.props[key];
+    const raw = override !== undefined ? override : st && st.sensed && st.sensed[key] !== undefined ? st.sensed[key] : physicalNumber(p, key, d.props[key], channel.min, channel.max);
+    const offset = physicalNumber(p, 'offset_' + key, 0, -(channel.offset || 0), channel.offset || 0);
+    const gain = d.physical.sensitivity ? physicalNumber(p, 'sensitivity', 1, 0.1, 3) : 1;
+    return Math.max(channel.min, Math.min(channel.max, raw * gain + offset));
+  }
+  function sensorValues(p, st) {
+    const values = Object.assign({}, p.props), channels = T[p.type].physical && T[p.type].physical.channels;
+    for (const key of Object.keys(channels || {})) values[key] = sensorValue(p, key, st);
+    return values;
+  }
+  function sensorStep(p, st, dt) {
+    const model = T[p.type].physical;
+    if (!model || !model.channels) return false;
+    const tau = physicalNumber(p, 'responseMs', 0, 0, 10000) / 1000;
+    const sensed = st.sensed || (st.sensed = {});
+    let changed = false;
+    for (const [key, channel] of Object.entries(model.channels)) {
+      const target = physicalNumber(p, key, T[p.type].props[key], channel.min, channel.max);
+      let next = sensed[key];
+      if (next === undefined || !tau) next = target;
+      else if (dt > 0) next = target + (next - target) * Math.exp(-dt / tau);
+      if (Math.abs(next - target) < 1e-8 * Math.max(1, channel.max - channel.min)) next = target;
+      if (next !== sensed[key]) { sensed[key] = next; changed = true; }
+    }
+    return changed;
+  }
+  function sensorPowered(p, voltage) {
+    const model = T[p.type].physical;
+    if (!model || !model.supply) return voltage > 2.5;
+    return p.props.strictPower === true || p.props.strictPower === 'true'
+      ? voltage >= model.supply[0] && voltage <= model.supply[1]
+      : voltage >= Math.min(2.5, model.supply[0]);
+  }
+  function sensorLoad(p, ma) {
+    const model = T[p.type].physical;
+    const current = model && model.currentMa ? physicalNumber(p, 'currentMa', model.currentMa, 0.001, Math.max(10, model.currentMa * 4)) : ma;
+    return 3.3 / (current / 1000);
+  }
+  function physicalWarning(p, cx) {
+    const d = T[p.type], model = d.physical;
+    for (const [key, channel] of Object.entries(model && model.channels || {})) {
+      if (p.props[key] === undefined) continue;
+      const raw = p.props[key], value = raw === '' || raw === null ? NaN : Number(raw);
+      if (!Number.isFinite(value) || value < channel.min || value > channel.max) return `${channel.label} must be ${channel.min}-${channel.max} ${channel.unit}; using ${d.props[key]}.`;
+    }
+    for (const field of d.edit || []) {
+      if (!field.physical || !['range', 'num'].includes(field.t) || p.props[field.k] === undefined) continue;
+      const raw = p.props[field.k], value = raw === '' || raw === null ? NaN : Number(raw);
+      if (!Number.isFinite(value) || value < field.min || value > field.max) return `${field.label}: enter a number from ${field.min} to ${field.max}; using ${d.props[field.k]}.`;
+    }
+    if (model && model.supply) {
+      const supplyPin = model.supplyPin || 'VCC', voltage = cx.pinV(p, supplyPin) - cx.pinV(p, 'GND');
+      if (voltage < Math.min(2.5, model.supply[0])) return `Sensor is not powered. Connect ${supplyPin} and GND to a suitable supply.`;
+      if (!sensorPowered(p, voltage)) return `Supply ${fmt(voltage, 'V')} is outside the modeled ${model.supply[0]}-${model.supply[1]} V range. Check the power rail.`;
+    }
+  }
+  function configureSensor(type, model) {
+    const d = T[type], priorWarn = d.warn;
+    d.physical = model;
+    d.props = Object.assign({}, d.props);
+    d.edit = (d.edit || []).slice();
+    if (model.channels && Object.keys(model.channels).length) {
+      d.props.responseMs = 0;
+      d.edit.push({ k: 'responseMs', label: 'Response time (ms)', t: 'range', min: 0, max: 10000, step: 50, physical: true });
+    }
+    if (model.sensitivity) {
+      d.props.sensitivity = 1;
+      d.edit.push({ k: 'sensitivity', label: 'Sensitivity (multiplier)', t: 'range', min: 0.1, max: 3, step: 0.01, physical: true });
+    }
+    for (const [key, channel] of Object.entries(model.channels || {})) {
+      if (!channel.offset) continue;
+      d.props['offset_' + key] = 0;
+      d.edit.push({ k: 'offset_' + key, label: `${channel.label} offset (${channel.unit})`, t: 'range', min: -channel.offset, max: channel.offset, step: channel.step || 0.1, physical: true });
+    }
+    if (model.supply) {
+      d.props.strictPower = false; d.props.currentMa = model.currentMa;
+      d.edit.push({ k: 'currentMa', label: 'Supply load at 3.3 V (mA)', t: 'num', min: 0.001, max: Math.max(10, model.currentMa * 4), physical: true },
+        { k: 'strictPower', label: 'Enforce modeled supply range', t: 'bool', physical: true });
+    }
+    d.warn = function (p, cx) { return physicalWarning(p, cx) || (priorWarn && priorWarn.call(this, p, cx)); };
+  }
+
   // ---------- breadboard 830 ----------
   // columns 1..63 along x (pitch 10). rows a..e (y=40..80), f..j (y=110..150). rails: top − y=0, + y=10; bottom + y=180, − y=190
   const BB_ROWS = { a: 40, b: 50, c: 60, d: 70, e: 80, f: 110, g: 120, h: 130, i: 140, j: 150 };
@@ -593,8 +684,8 @@
     size: () => ({ w: 20, h: 10 }),
     R: (lux) => Math.min(1e6, Math.max(100, 1e4 * Math.pow(Math.max(lux, 0.01) / 10, -0.7))),
     svg(p) { return `<line x1="0" y1="0" x2="20" y2="0" class="lead"/><circle cx="10" cy="-9" r="9" class="ldr-body"/><path d="M4 -13 q3 -3 6 0 t6 0 M4 -9 q3 -3 6 0 t6 0 M4 -5 q3 -3 6 0 t6 0" class="ldr-track"/>` + pinDots(this.pins(p)) + `<text x="10" y="-21" class="plbl">${Math.round(p.props.lux)} lx</text>`; },
-    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '1'), b: cx.node(p, '2'), r: this.R(+p.props.lux), main: true }, p); },
-    readout(p) { return 'R=' + fmt(this.R(+p.props.lux), 'Ω'); },
+    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '1'), b: cx.node(p, '2'), r: this.R(sensorValue(p, 'lux', cx.state(p))), main: true }, p); },
+    readout(p, cx) { return 'R=' + fmt(this.R(sensorValue(p, 'lux', cx.state(p))), 'Ω'); },
   });
   // ---------- power ----------
   def('battery', {
@@ -637,12 +728,36 @@
   });
   // ---------- output / instruments ----------
   def('buzzer', {
-    label: 'Buzzer (active)', cat: 'Output', props: {},
+    label: 'Buzzer (active)', cat: 'Output',
+    props: { resistance: 220, frequency: 2000, minVoltage: 1, maxVoltage: 5.5, audible: false, volume: 25 },
+    physical: { package: 'Molded active-buzzer can, sound port and polarized leads' },
+    edit: [
+      { k: 'frequency', label: 'Oscillator frequency (Hz)', t: 'range', min: 100, max: 8000, step: 50, physical: true },
+      { k: 'resistance', label: 'Equivalent load (ohms)', t: 'range', min: 10, max: 2000, step: 1, physical: true },
+      { k: 'minVoltage', label: 'Minimum operating voltage (V)', t: 'range', min: 0.1, max: 12, step: 0.1, physical: true },
+      { k: 'maxVoltage', label: 'Maximum operating voltage (V)', t: 'range', min: 0.1, max: 24, step: 0.1, physical: true },
+      { k: 'audible', label: 'Play synthesized buzzer sound', t: 'bool', physical: true },
+      { k: 'volume', label: 'Playback volume (%)', t: 'range', min: 0, max: 100, step: 1, physical: true },
+    ],
     pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 20, y: 0 }], size: () => ({ w: 20, h: 10 }),
     svg(p, st) { const on = st && st.on; return `<line x1="0" y1="0" x2="0" y2="-6" class="lead"/><line x1="20" y1="0" x2="20" y2="-6" class="lead"/><circle cx="10" cy="-18" r="13" class="buz-body"/><circle cx="10" cy="-18" r="3" class="buz-hole"/>` + (on ? `<path d="M28 -28 q6 10 0 20 M33 -32 q9 14 0 28" class="buz-wave"/>` : '') + pinDots(this.pins(p)); },
-    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '+'), b: cx.node(p, '-'), r: 42, main: true }, p); },
-    measure(p, cx) { const e = cx.main(p), st = cx.state(p); st.on = e && cx.I(e) > 0.005; },
-    readout(p, cx) { const e = cx.main(p); return e ? fmt(cx.I(e), 'A') : ''; },
+    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '+'), b: cx.node(p, '-'), r: physicalNumber(p, 'resistance', this.props.resistance, 10, 2000), main: true }, p); },
+    measure(p, cx) {
+      const e = cx.main(p), st = cx.state(p);
+      st.voltage = e ? cx.V(e.a) - cx.V(e.b) : 0;
+      st.frequency = physicalNumber(p, 'frequency', 2000, 100, 8000);
+      const min = physicalNumber(p, 'minVoltage', this.props.minVoltage, 0.1, 12), max = physicalNumber(p, 'maxVoltage', this.props.maxVoltage, 0.1, 24);
+      st.on = min <= max && st.voltage >= min && st.voltage <= max;
+    },
+    warn(p, cx) {
+      const invalid = physicalWarning(p, cx); if (invalid) return invalid;
+      if (+p.props.minVoltage > +p.props.maxVoltage) return 'Minimum buzzer voltage must not exceed its maximum.';
+      const v = cx.state(p).voltage || 0;
+      if (v < -0.1) return 'Buzzer polarity is reversed. Connect + to the positive supply.';
+      if (v > 0.1 && v < physicalNumber(p, 'minVoltage', this.props.minVoltage, 0.1, 12)) return 'Buzzer supply is below its minimum operating voltage.';
+      if (v > physicalNumber(p, 'maxVoltage', 5.5, 0.1, 24)) return 'Buzzer supply exceeds its maximum voltage; sound is disabled.';
+    },
+    readout(p, cx) { const e = cx.main(p), st = cx.state(p); return e ? `${st.on ? fmt(st.frequency, 'Hz') : 'silent'} · ${fmt(st.voltage, 'V')} · ${fmt(cx.I(e), 'A')} · ${fmt(Math.abs(st.voltage * cx.I(e)), 'W')}` : ''; },
   });
   def('voltmeter', {
     label: 'Voltmeter', cat: 'Instruments', props: {},
@@ -674,7 +789,7 @@
       svg(p, st) { return body(p, st || {}) + ['GND', 'VCC', 'SCL', 'SDA'].map((n, i) => `<text x="${i * 10}" y="-7" class="plbl small" transform="rotate(-90 ${i * 10} -7)" text-anchor="start">${n}</text>`).join('') + pinDots(this.pins(p)); },
       stamp(p, cx) {   // module load + on-board 10k pull-ups on SCL/SDA
         const v = cx.node(p, 'VCC'), g = cx.node(p, 'GND');
-        cx.add({ kind: 'R', a: v, b: g, r: 3.3 / 0.0005, main: true }, p);
+        cx.add({ kind: 'R', a: v, b: g, r: sensorLoad(p, 0.5), main: true }, p);
         cx.add({ kind: 'R', a: cx.node(p, 'SCL'), b: v, r: 10e3 }, p); cx.add({ kind: 'R', a: cx.node(p, 'SDA'), b: v, r: 10e3 }, p);
       },
       readout(p, cx) { const st = cx.state(p); return `${p.props.addr} · ${st.i2cInfo || 'no traffic yet'}`; },
@@ -779,11 +894,13 @@
     },
     stamp(p, cx) {
       const v = cx.node(p, 'VCC'), g = cx.node(p, 'GND'), d = cx.node(p, 'DATA'), st = cx.state(p);
-      cx.add({ kind: 'R', a: v, b: g, r: 3.3 / 0.0015, main: true }, p); cx.add({ kind: 'R', a: d, b: v, r: 10e3 }, p);
-      if (st.drive === 0) cx.add({ kind: 'R', a: d, b: g, r: 60 }, p); else if (st.drive === 1) cx.add({ kind: 'R', a: d, b: v, r: 60 }, p);
+      cx.add({ kind: 'R', a: v, b: g, r: sensorLoad(p, 1.5), main: true }, p); cx.add({ kind: 'R', a: d, b: v, r: 10e3 }, p);
+      if (st.sensorPowered !== false) {
+        if (st.drive === 0) cx.add({ kind: 'R', a: d, b: g, r: 60 }, p); else if (st.drive === 1) cx.add({ kind: 'R', a: d, b: v, r: 60 }, p);
+      }
     },
-    bytes(p) {   // 16-bit RH x10, 16-bit T x10 (sign bit 15), checksum
-      const h = Math.round(Math.max(0, Math.min(100, +p.props.hum)) * 10), t = Math.round(Math.max(-40, Math.min(80, +p.props.temp)) * 10), tt = t < 0 ? (0x8000 | -t) : t;
+    bytes(p, st) {   // 16-bit RH x10, 16-bit T x10 (sign bit 15), checksum
+      const h = Math.round(sensorValue(p, 'hum', st) * 10), t = Math.round(sensorValue(p, 'temp', st) * 10), tt = t < 0 ? (0x8000 | -t) : t;
       const b = [h >> 8, h & 255, tt >> 8, tt & 255]; b.push((b[0] + b[1] + b[2] + b[3]) & 255); return b;
     },
     readout(p, cx) { const st = cx.state(p); return st.reads ? `${st.reads} reads` : 'not read yet'; },
@@ -794,6 +911,21 @@
     pins: () => [], size: (p) => ({ w: String(p.props.text).length * (+p.props.size || 12) * 0.6, h: +p.props.size || 12 }),
     svg(p) { return `<text x="0" y="0" class="free-lbl" style="font-size:${+p.props.size || 12}px">${esc(p.props.text)}</text>`; },
   });
+
+  configureSensor('ldr', { package: 'Ceramic photoresistor disc with exposed resistive track', sensitivity: true,
+    channels: { lux: { label: 'Light', unit: 'lux', min: 0.1, max: 10000, offset: 1000, step: 1 } } });
+  const temperature = { label: 'Temperature', unit: 'C', min: -40, max: 85, offset: 20 };
+  const humidity = { label: 'Humidity', unit: '%RH', min: 0, max: 100, offset: 20 };
+  const pressure = { label: 'Pressure', unit: 'hPa', min: 300, max: 1100, offset: 100 };
+  configureSensor('dht22', { package: 'Vented polymer housing with four leads', supply: [3, 5.5], currentMa: 1.5,
+    channels: { temp: Object.assign({}, temperature, { max: 80 }), hum: humidity } });
+  configureSensor('bme280', { package: 'Vented environmental sensor on a breakout PCB', supply: [1.71, 3.6], currentMa: 0.5,
+    channels: { temp: temperature, hum: humidity, press: pressure } });
+  const inertial = {};
+  for (const key of ['ax', 'ay', 'az']) inertial[key] = { label: 'Accel ' + key[1].toUpperCase(), unit: 'g', min: -16, max: 16, offset: 2, step: 0.01 };
+  for (const key of ['gx', 'gy', 'gz']) inertial[key] = { label: 'Gyro ' + key[1].toUpperCase(), unit: 'deg/s', min: -2000, max: 2000, offset: 50, step: 0.1 };
+  inertial.temp = temperature;
+  configureSensor('mpu6050', { package: 'GY-521 breakout PCB with MEMS IC and regulator', supply: [3, 5.5], currentMa: 0.5, channels: inertial });
 
   function pinDots(pins) { return pins.map((q) => `<circle cx="${q.x}" cy="${q.y}" r="2.6" class="pin" data-pin="${esc(q.name)}"/>`).join(''); }
 
@@ -1618,7 +1750,7 @@
     return { x: x0 - 1, y: y0 - 1, w: x1 - x0 + 2, h: y1 - y0 + 2 };
   }
 
-  const api = { T, fmt, parseVal, parseProp, stampResistance, resistanceWarning, invalidValueWarning, WIRE_R, scopeChannel, bands, espGpio, ESP_TOP, ESP_BOT, INPUT_ONLY, STRAPPING, ADC1, ADC2, rotPt, orientPt, pinWorld, bodySpin, partTransform, canPhysicalFlip, isTwoTerminal, ALLOW_MIRROR_MULTIPIN, NO_FLIP_TIP, seating, placeNewPart, placeDroppedPart, placeOnEmptyStrips, reseat, gfxBox, gfxContains, gfxHit, G, VTH, esc, LEDCOL, bbClassic, bbSpan, bbShown, bbHoleStep, bbNearest, bbStrip, bbCover, bbViewFor, BB_BAND };
+  const api = { T, fmt, parseVal, parseProp, stampResistance, resistanceWarning, invalidValueWarning, physicalNumber, sensorValue, sensorValues, sensorStep, sensorPowered, sensorLoad, configureSensor, WIRE_R, scopeChannel, bands, espGpio, ESP_TOP, ESP_BOT, INPUT_ONLY, STRAPPING, ADC1, ADC2, rotPt, orientPt, pinWorld, bodySpin, partTransform, canPhysicalFlip, isTwoTerminal, ALLOW_MIRROR_MULTIPIN, NO_FLIP_TIP, seating, placeNewPart, placeDroppedPart, placeOnEmptyStrips, reseat, gfxBox, svgLocalBox, gfxContains, gfxHit, G, VTH, esc, LEDCOL, bbClassic, bbSpan, bbShown, bbHoleStep, bbNearest, bbStrip, bbCover, bbViewFor, BB_BAND };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Parts = api;
 })(typeof window !== 'undefined' ? window : globalThis);

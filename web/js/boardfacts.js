@@ -1,6 +1,6 @@
-/* Board facts for the lesson, quiz, and compare pages.
- * Loaded only when SIM_LESSONS, SIM_QUIZ, or SIM_COMPARE is on
- * (?lessons=1, ?quiz=1, ?compare=1). With all three off this file is not requested.
+/* Board facts for lessons and comparison.
+ * Loaded only when SIM_LESSONS or SIM_COMPARE is on
+ * (?lessons=1, ?compare=1). With both off this file is not requested.
  *
  * Sources, cited so the numbers can be checked:
  * - Espressif, ESP32 Series Datasheet (v4.3 and later): Xtensa dual-core LX6,
@@ -67,28 +67,23 @@
       ['esp-button', 'Button lights an LED'],
       ['esp-serial', 'Serial hello'],
     ],
-    viewBox: '0 0 400 300',
-    // 30-pin DevKit V1, USB on the left, matching parts.js ESP_TOP / ESP_BOT.
-    // Bottom from the USB: 3V3, GND, D15, D2 (GPIO2), ...
-    // Top from the USB: VIN, GND, D13, ... D34 is the 12th pin (index 11).
-    board: { x: 8, y: 8, w: 384, h: 284 },
-    fill: '#243044',
-    span: { x0: 32, pitch: 22, topY: 20, botY: 276 },
-    pinCount: 15,
-    decal: '<rect x="210" y="108" width="160" height="92" rx="4" fill="#11161c"/>' +
-      '<text x="290" y="152" text-anchor="middle" fill="#d5dbe3" font-size="13" font-family="sans-serif">ESP32-WROOM-32</text>' +
-      '<text x="290" y="172" text-anchor="middle" fill="#9aa6b2" font-size="11" font-family="sans-serif">USB on the left</text>',
+    // The top-view bake and its callouts use the same local coordinates as the simulator part.
+    viewBox: '-66 -39 238 165',
+    board: { x: -32, y: -12, w: 192, h: 114 },
+    span: { x0: 0, pitch: 10, topY: 0, botY: 90 },
     spots: [
-      { id: 'i2c', x: 16, y: 28, w: 64, h: 50, label: 'I2C', groups: ['i2c'], pointsAt: { header: 'bottom', index: 10, gpio: 21 } },
-      { id: 'spi', x: 88, y: 28, w: 64, h: 50, label: 'SPI', groups: ['spi'], pointsAt: { header: 'bottom', index: 14, gpio: 23 } },
-      { id: 'uart', x: 160, y: 28, w: 70, h: 50, label: 'UART', groups: ['uart'], pointsAt: { header: 'bottom', index: 12, gpio: 1 } },
-      { id: 'gpio34', x: 246, y: 28, w: 84, h: 50, label: 'GPIO34', groups: ['gpio', 'adc'], header: 'top', index: 11, gpio: 34 },
-      { id: 'en', x: 16, y: 96, w: 58, h: 50, label: 'EN', groups: [] },
-      { id: 'boot', x: 86, y: 96, w: 72, h: 50, label: 'BOOT', groups: ['gpio'], gpio: 0 },
-      { id: 'usb', x: 16, y: 156, w: 58, h: 50, label: 'USB', groups: [] },
-      { id: 'v33', x: 16, y: 214, w: 58, h: 50, label: '3V3', groups: ['power'], header: 'bottom', index: 0 },
-      { id: 'gnd', x: 82, y: 214, w: 58, h: 50, label: 'GND', groups: ['power'], header: 'bottom', index: 1 },
-      { id: 'gpio2', x: 148, y: 214, w: 76, h: 50, label: 'GPIO2', groups: ['gpio', 'adc', 'pwm'], header: 'bottom', index: 3, gpio: 2 },
+      { id: 'bridge', label: 'CP2102', x: 12, y: -36, w: 42, at: [40, 51], note: 'USB-to-serial bridge.' },
+      { id: 'module', label: 'WROOM-32', x: 59, y: -36, w: 57, at: [98, 18], note: 'The ESP32 module sits under the metal shield.' },
+      { id: 'gpio34', label: 'GPIO34', x: 122, y: -36, w: 44, groups: ['gpio', 'adc'], header: 'top', index: 11, gpio: 34, note: 'Input-only GPIO on ADC1.' },
+      { id: 'en', label: 'EN', x: -61, y: 8, w: 27, at: [2.5, 20], note: 'Reset button.' },
+      { id: 'usb', label: 'USB', x: -63, y: 36, w: 29, at: [-21, 45], note: 'Micro-USB connector for power and programming.' },
+      { id: 'boot', label: 'BOOT', x: -65, y: 67, w: 32, groups: ['gpio'], gpio: 0, at: [2.5, 70], note: 'GPIO0 button. Hold during reset to enter download mode.' },
+      { id: 'v33', label: '3V3', x: -28, y: 104, w: 26, groups: ['power'], header: 'bottom', index: 0, note: 'Regulated 3.3 V output.' },
+      { id: 'gnd', label: 'GND', x: 0, y: 104, w: 26, groups: ['power'], header: 'bottom', index: 1, note: 'Ground, next to 3V3 on this header.' },
+      { id: 'gpio2', label: 'GPIO2', x: 28, y: 104, w: 39, groups: ['gpio', 'adc', 'pwm'], header: 'bottom', index: 3, gpio: 2, note: 'D2 on the header; also drives the onboard blue LED.' },
+      { id: 'i2c', label: 'I2C', x: 73, y: 104, w: 27, groups: ['i2c'], pointsAt: { header: 'bottom', index: 10, gpio: 21 }, note: 'GPIO21 (SDA), the default I2C data pin.' },
+      { id: 'uart', label: 'UART', x: 103, y: 104, w: 32, groups: ['uart'], pointsAt: { header: 'bottom', index: 12, gpio: 1 }, note: 'TX0 (GPIO1), the USB serial transmit pin.' },
+      { id: 'spi', label: 'SPI', x: 139, y: 104, w: 28, groups: ['spi'], pointsAt: { header: 'bottom', index: 14, gpio: 23 }, note: 'GPIO23 (MOSI), the default VSPI data output.' },
     ],
     groups: [
       { id: 'power', name: 'Power', text: '3V3 is the regulated 3.3 V output. VIN is the 5 V USB input after the diode. GND is the two ground pins on the headers.' },
@@ -98,14 +93,6 @@
       { id: 'i2c', name: 'I2C', text: 'Arduino-ESP32 defaults to SDA on GPIO21 and SCL on GPIO22. This lab does not simulate I2C, but those are the labeled pins.' },
       { id: 'spi', name: 'SPI', text: 'The usual VSPI pins are MOSI GPIO23, MISO GPIO19, and SCK GPIO18. SPI is labeled here and not simulated.' },
       { id: 'uart', name: 'UART', text: 'UART0 is TX0 (GPIO1) and RX0 (GPIO3), the USB serial port. UART2 is TX2 (GPIO17) and RX2 (GPIO16).' },
-    ],
-    quiz: [
-      { prompt: 'Click the BOOT button', accept: ['boot'], hint: 'BOOT is the button on the lower edge of the module, marked BOOT. It is GPIO0.' },
-      { prompt: 'Click GPIO2', accept: ['gpio2'], hint: 'GPIO2 is D2, the fourth pin on the bottom header counting from the USB. It is also the blue onboard LED.' },
-      { prompt: 'Click a GND pin', accept: ['gnd'], hint: 'The bottom GND is the pin after 3V3, still at the USB end. The top header has another GND after VIN.' },
-      { prompt: 'Click the EN button', accept: ['en'], hint: 'The EN button resets the chip. It sits to the left of BOOT, near the USB. The EN pin is the far top-header pin.' },
-      { prompt: 'Click the 3V3 pin', accept: ['v33'], hint: '3V3 is the bottom-header pin closest to the USB.' },
-      { prompt: 'Click GPIO34', accept: ['gpio34'], hint: 'GPIO34 is D34, the 12th pin on the top header from the USB. It is input-only and ADC1 channel 6.' },
     ],
   };
 
@@ -145,28 +132,22 @@
       ['pico-button', 'Button on GP15'],
       ['pico-ldr', 'Light sensor on GP26'],
     ],
-    viewBox: '0 0 400 300',
-    // Pico datasheet Figure 2, rotated so the USB is on the left (pico.js TOP/BOT).
-    // Bottom from the USB: pin 1 GP0, pin 2 GP1, pin 3 GND.
-    // Top from the USB: pin 40 VBUS, then VSYS, GND, 3V3_EN, pin 36 3V3(OUT). Pin 31 GP26 is further along.
-    board: { x: 8, y: 8, w: 384, h: 284 },
-    fill: '#1f7a3a',
-    span: { x0: 30, pitch: 17, topY: 20, botY: 276 },
-    pinCount: 20,
-    decal: '',
+    viewBox: '-69 -40 285 151',
+    board: { x: -34, y: -12, w: 244, h: 94 },
+    span: { x0: 0, pitch: 10, topY: 0, botY: 70 },
     spots: [
-      { id: 'v33', x: 70, y: 28, w: 70, h: 50, label: '3V3', groups: ['power'], header: 'top', index: 4, pin: 36 },
-      { id: 'adc', x: 160, y: 28, w: 70, h: 50, label: 'GP26', groups: ['gpio', 'adc'], header: 'top', index: 9, pin: 31 },
-      { id: 'usb', x: 16, y: 88, w: 58, h: 50, label: 'USB', groups: [] },
-      { id: 'bootsel', x: 86, y: 88, w: 100, h: 50, label: 'BOOTSEL', groups: [] },
-      { id: 'rp2040', x: 200, y: 96, w: 110, h: 56, label: 'RP2040', groups: [] },
-      { id: 'spi', x: 318, y: 96, w: 62, h: 50, label: 'SPI', groups: ['spi'], pointsAt: { header: 'top', index: 15, pin: 25 } },
-      { id: 'uart', x: 16, y: 156, w: 62, h: 50, label: 'UART', groups: ['uart'], pointsAt: { header: 'bottom', index: 0, pin: 1 } },
-      { id: 'led', x: 86, y: 156, w: 72, h: 50, label: 'GP25', groups: ['gpio', 'pwm'], gpio: 25 },
-      { id: 'gp0', x: 16, y: 214, w: 58, h: 50, label: 'GP0', groups: ['gpio', 'pwm', 'uart'], header: 'bottom', index: 0, pin: 1 },
-      { id: 'gp1', x: 82, y: 214, w: 58, h: 50, label: 'GP1', groups: ['gpio', 'uart'], header: 'bottom', index: 1, pin: 2 },
-      { id: 'gnd', x: 148, y: 214, w: 58, h: 50, label: 'GND', groups: ['power'], header: 'bottom', index: 2, pin: 3 },
-      { id: 'i2c', x: 214, y: 214, w: 70, h: 50, label: 'I2C', groups: ['i2c'], pointsAt: { header: 'bottom', index: 5, pin: 6 } },
+      { id: 'bootsel', label: 'BOOTSEL', x: -48, y: -37, w: 58, at: [28, 48], note: 'Hold this button while connecting USB to enter the bootloader.' },
+      { id: 'v33', label: '3V3', x: 17, y: -37, w: 31, groups: ['power'], header: 'top', index: 4, pin: 36, note: 'Pin 36, the regulated 3.3 V output.' },
+      { id: 'adc', label: 'GP26', x: 61, y: -37, w: 38, groups: ['gpio', 'adc'], header: 'top', index: 9, pin: 31, note: 'Pin 31, the ADC0 analog input.' },
+      { id: 'rp2040', label: 'RP2040', x: 112, y: -37, w: 49, at: [102, 24], note: 'The dual-core microcontroller.' },
+      { id: 'spi', label: 'SPI', x: 176, y: -37, w: 31, groups: ['spi'], pointsAt: { header: 'top', index: 15, pin: 25 }, note: 'GP19 (pin 25), the default SPI data output (MOSI).' },
+      { id: 'usb', label: 'USB', x: -67, y: 24, w: 31, at: [-23, 35], note: 'Micro-USB connector for power and programming.' },
+      { id: 'led', label: 'LED', x: -65, y: 56, w: 29, groups: ['gpio', 'pwm'], gpio: 25, at: [9, 53], note: 'The onboard LED is on GP25 on the non-wireless Pico.' },
+      { id: 'gp0', label: 'GP0 / TX', x: -60, y: 85, w: 54, groups: ['gpio', 'pwm', 'uart'], header: 'bottom', index: 0, pin: 1, note: 'Pin 1, the default UART transmit pin.' },
+      { id: 'gp1', label: 'GP1 / RX', x: -3, y: 85, w: 54, groups: ['gpio', 'uart'], header: 'bottom', index: 1, pin: 2, note: 'Pin 2, the default UART receive pin.' },
+      { id: 'gnd', label: 'GND', x: 54, y: 85, w: 32, groups: ['power'], header: 'bottom', index: 2, pin: 3, note: 'Pin 3, ground.' },
+      { id: 'i2c', label: 'I2C', x: 89, y: 85, w: 31, groups: ['i2c'], pointsAt: { header: 'bottom', index: 5, pin: 6 }, note: 'GP4 (pin 6), the default I2C data pin (SDA).' },
+      { id: 'crystal', label: 'Crystal', x: 148, y: 85, w: 48, at: [122.5, 44], note: '12 MHz crystal.' },
     ],
     groups: [
       { id: 'power', name: 'Power', text: 'VBUS is 5 V from USB. VSYS is about 4.6 V after the diode. 3V3 is the regulator output, physical pin 36. Several GND pins share one ground, including AGND.' },
@@ -177,31 +158,14 @@
       { id: 'spi', name: 'SPI', text: 'arduino-pico’s default SPI pins are GP19 (MOSI), GP16 (MISO), and GP18 (SCK). SPI is not simulated.' },
       { id: 'uart', name: 'UART', text: 'arduino-pico’s default Serial1 pins are GP0 (TX, physical pin 1) and GP1 (RX, physical pin 2). UART is not simulated.' },
     ],
-    quiz: [
-      { prompt: 'Click the BOOTSEL button', accept: ['bootsel'], hint: 'BOOTSEL is the button at the USB end of the Pico. Hold it while plugging in USB to mount the drive.' },
-      { prompt: 'Click the RP2040', accept: ['rp2040'], hint: 'The RP2040 is the black chip in the middle of the green board.' },
-      { prompt: 'Click a GND pin', accept: ['gnd'], hint: 'Physical pin 3 is GND. On the bottom header it comes after GP0 (pin 1) and GP1 (pin 2).' },
-      { prompt: 'Click GP0', accept: ['gp0'], hint: 'GP0 is physical pin 1, the bottom pin closest to the USB.' },
-      { prompt: 'Click the onboard LED', accept: ['led'], hint: 'The onboard LED is GP25 on the Pico. It is not a header pin. On Pico W the LED is pin 64.' },
-      { prompt: 'Click an ADC pin', accept: ['adc'], hint: 'GP26 is ADC0, physical pin 31, on the top header. 3V3 (pin 36) is closer to the USB than GP26 is.' },
-    ],
   };
 
   function anchor(board) {
     const span = board.span;
-    const b = board.board;
-    let dots = '';
-    for (let i = 0; i < board.pinCount; i++) {
-      const x = span.x0 + i * span.pitch;
-      dots += '<circle class="learn-pin" cx="' + x + '" cy="' + span.topY + '" r="2.4"/>';
-      dots += '<circle class="learn-pin" cx="' + x + '" cy="' + span.botY + '" r="2.4"/>';
-    }
-    board.art = '<rect class="learn-board" x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" rx="12" fill="' + board.fill + '"/>' + (board.decal || '') + dots;
     for (const spot of board.spots) {
-      const at = spot.header ? spot : spot.pointsAt;
-      if (!at || at.index == null || !at.header) continue;
-      spot.pinX = span.x0 + at.index * span.pitch;
-      spot.pinY = at.header === 'top' ? span.topY : span.botY;
+      const pin = spot.pointsAt || spot;
+      spot.h = board.id === 'esp32' ? 20 : 24;
+      [spot.pinX, spot.pinY] = spot.at || [span.x0 + pin.index * span.pitch, pin.header === 'top' ? span.topY : span.botY];
     }
   }
   anchor(ESP);
@@ -215,33 +179,32 @@
     const board = get(id);
     return board ? board.spots.map((s) => s.id) : [];
   }
-  function quizOk(id) {
-    const board = get(id);
-    if (!board) return false;
-    const ids = new Set(spotIds(id));
-    return board.quiz.length >= 6 && board.quiz.every((q) => q.accept.every((a) => ids.has(a)));
-  }
   function diagram(id) {
     const board = get(id);
     if (!board) return '';
-    let s = '<svg class="learn-svg" viewBox="' + board.viewBox + '" role="img" aria-label="' + esc(board.title) + '">';
-    s += board.art;
+    const b = board.board;
+    let s = '<svg class="learn-svg learn-plate" data-map="' + board.id + '" viewBox="' + board.viewBox +
+      '" role="group" aria-label="' + esc(board.title) + ', labeled top view, USB on the left">' +
+      '<image href="assets/boards/' + board.id + '-top.webp?v=1" x="' + b.x + '" y="' + b.y +
+      '" width="' + b.w + '" height="' + b.h + '" aria-hidden="true"/>';
     for (const spot of board.spots) {
-      if (spot.pinX != null) {
-        const ax = spot.x + spot.w / 2;
-        const ay = spot.pinY < spot.y ? spot.y : spot.y + spot.h;
-        s += '<line class="learn-leader" data-leader="' + esc(spot.id) + '" x1="' + ax + '" y1="' + ay + '" x2="' + spot.pinX + '" y2="' + spot.pinY + '"/>';
-      }
+      const cx = spot.x + spot.w / 2, cy = spot.y + spot.h / 2;
+      const left = spot.x + spot.w <= b.x && spot.y < b.y + b.h && spot.y + spot.h > b.y;
+      const ax = left ? spot.x + spot.w : cx, ay = left ? cy : spot.y < b.y ? spot.y + spot.h : spot.y;
       const pinAttr = spot.pin != null ? ' data-pin="' + spot.pin + '"' : '';
-      s += '<g class="learn-spot" data-spot="' + esc(spot.id) + '"' + pinAttr + ' data-groups="' + esc((spot.groups || []).join(' ')) + '" tabindex="0" role="button" aria-label="' + esc(spot.label) + '">';
-      s += '<rect x="' + spot.x + '" y="' + spot.y + '" width="' + spot.w + '" height="' + spot.h + '" rx="8"/>';
-      s += '<text x="' + (spot.x + spot.w / 2) + '" y="' + (spot.y + spot.h / 2 + 4) + '" text-anchor="middle" font-size="12" font-family="sans-serif">' + esc(spot.label) + '</text>';
-      s += '</g>';
+      s += '<g class="learn-spot" data-spot="' + spot.id + '"' + pinAttr + ' data-groups="' + (spot.groups || []).join(' ') + '">' +
+        '<path class="learn-leader-rim" d="M' + ax + ' ' + ay + 'L' + spot.pinX + ' ' + spot.pinY + '"/>' +
+        '<line class="learn-leader" data-leader="' + spot.id + '" x1="' + ax + '" y1="' + ay + '" x2="' + spot.pinX + '" y2="' + spot.pinY + '"/>' +
+        '<circle cx="' + spot.pinX + '" cy="' + spot.pinY + '" r="1.85"/>' +
+        '<g tabindex="0" role="button" aria-pressed="false" aria-label="' + esc(spot.label + ': ' + spot.note) + '">' +
+        '<rect x="' + spot.x + '" y="' + spot.y + '" width="' + spot.w + '" height="' + spot.h + '" rx="3"/>' +
+        '<text x="' + cx + '" y="' + cy + '" text-anchor="middle" dominant-baseline="central">' + esc(spot.label) + '</text></g></g>';
     }
     s += '</svg>';
     return s;
   }
 
+  let opener = null;
   function ensurePanel() {
     const doc = root.document;
     if (!doc) return null;
@@ -254,18 +217,24 @@
     panel.setAttribute('aria-labelledby', 'learnTitle');
     panel.innerHTML = '<header><h2 id="learnTitle"></h2><button type="button" id="learnClose">Close</button></header><div id="learnBody"></div>';
     doc.body.appendChild(panel);
-    panel.querySelector('#learnClose').addEventListener('click', () => { panel.hidden = true; });
-    panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') panel.hidden = true; });
+    const dismiss = () => {
+      panel.hidden = true;
+      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+    panel.querySelector('#learnClose').addEventListener('click', dismiss);
+    panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); dismiss(); } });
     return panel;
   }
   function show(title, html) {
     const panel = ensurePanel();
     if (!panel) return null;
+    if (panel.hidden) opener = root.document.activeElement;
     panel.querySelector('#learnTitle').textContent = title;
     panel.querySelector('#learnBody').innerHTML = html;
     panel.hidden = false;
+    panel.scrollTop = 0;
     const close = panel.querySelector('#learnClose');
-    if (close) close.focus();
+    if (close) close.focus({ preventScroll: true });
     return panel;
   }
   function close() {
@@ -326,19 +295,17 @@
   if (root.document) {
     root.document.addEventListener('click', (e) => {
       const learn = e.target.closest && e.target.closest('[data-learn]');
-      const quiz = e.target.closest && e.target.closest('[data-quiz]');
       const compare = e.target.closest && e.target.closest('[data-compare]');
-      if (!learn && !quiz && !compare) return;
+      if (!learn && !compare) return;
       e.preventDefault();
       e.stopPropagation();
       if (learn && root.Lessons) root.Lessons.open(learn.getAttribute('data-learn'));
-      else if (quiz && root.Quiz) root.Quiz.open(quiz.getAttribute('data-quiz'));
       else if (compare && root.Compare) root.Compare.open();
     }, true);
   }
 
   const api = {
-    get: get, list: list, spotIds: spotIds, quizOk: quizOk, diagram: diagram, esc: esc,
+    get: get, list: list, spotIds: spotIds, diagram: diagram, esc: esc,
     show: show, close: close, pickBoard: pickBoard,
   };
   root.BoardFacts = api;

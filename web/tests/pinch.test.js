@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
-const { WEB } = require('./tools/load-parts');
+const { WEB, Parts: P } = require('./tools/load-parts');
 const Pinch = require(path.join(WEB, 'js/pinch.js'));
 
 function viewAt(anchor, mid, dist, rect) {
@@ -192,6 +192,9 @@ function ev(target, x, y) {
 
 test('a one-finger body drag moves the part, and the second finger puts it back', () => {
   const ed = editor();
+  const part = ed.proj.parts[0], pin = P.pinWorld(part, P.T[part.type].pins(part)[0]);
+  ed.proj.wires.push({ id: 'w1', a: { x: pin.x, y: pin.y }, b: { x: 400, y: 300 }, pts: [], color: 'green' });
+  const wires = JSON.parse(JSON.stringify(ed.proj.wires));
   const { body } = partTree();
   const before = Pinch.cloneSel(ed.sel);
   ed._down(ev(body, 120, 110));
@@ -199,6 +202,7 @@ test('a one-finger body drag moves the part, and the second finger puts it back'
   assert.equal(ed.sel && ed.sel.part, 'R1');
   ed._move(ev(body, 200, 180));
   assert.notEqual(ed.proj.parts[0].x, 100);
+  assert.notDeepEqual(ed.proj.wires, wires);
   assert.equal(ed.undoS.length, 1);
   const dragged = { x: ed.proj.parts[0].x, y: ed.proj.parts[0].y };
   Pinch.cancelEditorGesture(ed, before);
@@ -208,7 +212,7 @@ test('a one-finger body drag moves the part, and the second finger puts it back'
   assert.notDeepEqual(dragged, { x: 100, y: 100 });
   assert.equal(ed.undoS.length, 0);
   assert.equal(ed.sel, null);
-  assert.equal(ed.proj.wires.length, 0);
+  assert.deepEqual(ed.proj.wires, wires);
   assert.equal(ed.ovWire.innerHTML, '');
 });
 

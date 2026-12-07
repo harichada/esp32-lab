@@ -11,7 +11,7 @@
   const LANE_JOG = 3; // run length before a lane-shifted run leaves the riser top
   const WIRE_R = 0.5 * MM; // 1.0 mm OD — chunkier than AWG22 so jumpers read at framed distance (was 0.7 mm → ~2 px)
   // dedicated package models (2D print text, sub-line)
-  const TO92 = { npn: ['2N2222', 'NPN'], pnp: ['2N2907', 'PNP'], n2n3904: ['2N3904', 'NPN'], p2n3906: ['2N3906', 'PNP'] };
+  const TO92 = { npn: ['2N2222', 'NPN'], pnp: ['2N2907', 'PNP'], n2n3904: ['2N3904', 'NPN'], p2n3906: ['2N3906', 'PNP'], ds18b20: ['DS18B20', 'TEMP SENSOR'] };
   const TO220 = { tip120: ['TIP120', 'NPN DARL.'], lm7805: ['L7805CV', '5V 1.5A'], irlz44n: ['IRLZ44N', 'N-MOSFET'] };
   const DIP_RE = /^(ne555|opamp|ic74|74|cd40|cd45|lm358|lm393|lm324|mcp3008|mcp23017|l293d|pc817|uln2803)/i;
   // 2D-art blocks: body height per type (units; 1 mm = MM). Default 3 mm.
@@ -389,7 +389,7 @@
       this._makeStudio();
 
       // Lights
-      this.scene.add(new THREE.AmbientLight(0xb0b8c8, this.softGL ? 0.62 : 0.38));
+      const ambient = new THREE.AmbientLight(0xb0b8c8, this.softGL ? 0.62 : 0.38); this.scene.add(ambient);
       const hemi = new THREE.HemisphereLight(0xdde6f5, 0x1a1410, this.softGL ? 0.6 : 0.45); this.scene.add(hemi);
       const key = new THREE.DirectionalLight(0xfff4e6, this.softGL ? 1.35 : 1.9);
       key.position.set(180, 320, 140);
@@ -407,6 +407,7 @@
       const fill = new THREE.DirectionalLight(0x9eb6ff, this.softGL ? 0.7 : 0.55); fill.position.set(-200, 140, -100); this.scene.add(fill);
       const rim = new THREE.DirectionalLight(0x7ad7ff, this.softGL ? 0.55 : 0.7); rim.position.set(30, 100, -240); this.scene.add(rim);
       const kick = new THREE.PointLight(0xffe0c0, this.softGL ? 0.55 : 0.4, 900, 2); kick.position.set(0, 70, 0); this.scene.add(kick); this.kick = kick;
+      this._studioLights = { ambient, hemi, fill, rim };
 
       // PMREM only on real GPU
       if (!this.softGL) {
@@ -436,6 +437,9 @@
       this.root = new THREE.Group(); this.scene.add(this.root);
       this.pulseRoot = new THREE.Group(); this.scene.add(this.pulseRoot);
       this.ready = true;
+      this._applyStudioTheme();
+      this._themeObserver = new MutationObserver(() => this._applyStudioTheme());
+      this._themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
       this._onResize = () => {
         if (this._resizeRaf) return;
         this._resizeRaf = requestAnimationFrame(() => { this._resizeRaf = 0; this.resize(); });
@@ -484,31 +488,43 @@
 
     _makeStudio() {
       const THREE = root.THREE;
-      // Deep charcoal backdrop — no blue grid
       this.scene.background = new THREE.Color(0x0a0b0e);
       this.scene.fog = new THREE.FogExp2(0x0a0b0e, 0.00055);
-
-      // Soft radial floor (charcoal, faint vignette feel)
       const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
-      const g = c.getContext('2d');
-      const grd = g.createRadialGradient(512, 512, 30, 512, 512, 500);
-      grd.addColorStop(0, '#14161c');
-      grd.addColorStop(0.4, '#0c0d11');
-      grd.addColorStop(0.8, '#07080a');
-      grd.addColorStop(1, '#040506');
-      g.fillStyle = grd; g.fillRect(0, 0, 1024, 1024);
-      // extremely faint concentric rings (studio plate)
-      g.strokeStyle = 'rgba(255,255,255,0.025)'; g.lineWidth = 1;
-      for (let i = 1; i <= 8; i++) {
-        g.beginPath(); g.arc(512, 512, i * 55, 0, Math.PI * 2); g.stroke();
-      }
+      this._floorCanvas = c;
       const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
       const floor = new THREE.Mesh(
         new THREE.CircleGeometry(1600, 64),
-        new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.08, roughness: 0.95, envMapIntensity: 0.2 })
+        new THREE.MeshBasicMaterial({ map: tex })
       );
       floor.rotation.x = -Math.PI / 2; floor.position.y = -1.2; floor.receiveShadow = true;
       this.scene.add(floor); this.floor = floor;
+    }
+    _applyStudioTheme() {
+      const style = getComputedStyle(document.documentElement);
+      const read = (key, fallback) => style.getPropertyValue(key).trim() || fallback;
+      const background = read('--bg', '#f1eadc'), center = read('--canvas', '#e9e4d8'), edge = read('--l2', '#efe8d9');
+      const dark = document.documentElement.dataset.theme === 'dark';
+      const signature = [dark, background, center, edge].join('|');
+      if (signature === this._studioTheme) return;
+      this._studioTheme = signature;
+      this.scene.background.set(background).convertSRGBToLinear();
+      this.scene.fog.color.copy(this.scene.background);
+      const g = this._floorCanvas.getContext('2d'), gradient = g.createRadialGradient(512, 512, 30, 512, 512, 510);
+      gradient.addColorStop(0, center); gradient.addColorStop(.65, edge); gradient.addColorStop(1, background);
+      g.fillStyle = gradient; g.fillRect(0, 0, 1024, 1024);
+      g.strokeStyle = dark ? 'rgba(244,239,227,.035)' : 'rgba(81,75,64,.08)'; g.lineWidth = .55;
+      for (let i = 0; i < 1024; i += 12.8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 1024); g.moveTo(0, i); g.lineTo(1024, i); g.stroke(); }
+      this.floor.material.map.needsUpdate = true;
+      const lights = this._studioLights;
+      lights.ambient.color.setHex(dark ? 0xbfc8c0 : 0xfff9ec);
+      lights.hemi.color.setHex(dark ? 0xd7e3de : 0xffffff);
+      lights.fill.color.setHex(dark ? 0xb2c8ca : 0xe9eff0);
+      lights.rim.color.setHex(dark ? 0x9ec8c1 : 0xfff7e6);
+      lights.fill.intensity = dark ? .55 : .4;
+      lights.rim.intensity = dark ? .5 : .25;
+      for (const art of this.arts || []) art.svg = '';
+      this._artDefsCache = null;
     }
 
     resize() {
@@ -699,11 +715,20 @@
     }
     _shadowDisc(rad) {
       const THREE = root.THREE;
+      if (!this._contactShadow) {
+        this._contactShadow = this._canvasTex(64, 64, g => {
+          const gradient = g.createRadialGradient(32, 32, 3, 32, 32, 31);
+          gradient.addColorStop(0, 'rgba(0,0,0,.24)'); gradient.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gradient; g.fillRect(0, 0, 64, 64);
+        });
+        this._contactShadow.userData.keep = true;
+      }
       const m = new THREE.Mesh(
-        new THREE.CircleGeometry(rad, 24),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, blending: THREE.NormalBlending, depthWrite: false })
+        new THREE.PlaneGeometry(rad * 2, rad * 2),
+        new THREE.MeshBasicMaterial({ map: this._contactShadow, transparent: true, opacity: .7, depthWrite: false })
       );
       m.rotation.x = -Math.PI / 2; m.position.y = 0.08; m.renderOrder = -1;
+      m.userData.noSolid = true;
       return m;
     }
 
@@ -730,13 +755,16 @@
         mesh.position.set(p.x, 0, p.y);
         mesh.rotation.y = -rot;
         gParts.add(mesh); this.parts.set(p.id, { mesh, part: p });
-        if (p.type !== 'breadboard') {
-          try {
-            const sz = d.size ? d.size(p) : { w: 24, h: 20 };
-            mesh.add(this._shadowDisc(Math.max(6, Math.max(sz.w || 20, sz.h || 20) * 0.32)));
-          } catch (_) { mesh.add(this._shadowDisc(10)); }
-        }
         this._spinBody(mesh, p);
+        if (p.type !== 'breadboard') {
+          mesh.updateWorldMatrix(true, true);
+          const solid = this._solidBox(mesh);
+          if (!solid.isEmpty()) {
+            const size = solid.getSize(new THREE.Vector3()), center = mesh.worldToLocal(solid.getCenter(new THREE.Vector3()));
+            const shadow = this._shadowDisc(Math.max(6, Math.max(size.x, size.z) * .35));
+            shadow.position.x = center.x; shadow.position.z = center.z; mesh.add(shadow);
+          }
+        }
         this._addSolid(box, mesh);
       }
       this._partBoxes = []; this._pinOwners = new Map(); this._pinNames = new Map();
@@ -966,51 +994,42 @@
       return tex;
     }
 
+    _raiseBoardComponent(group, box, height, base, metal) {
+      const THREE = root.THREE, art = group.userData.art;
+      const width = box.x1 - box.x0, depth = box.y1 - box.y0;
+      const side = this._mat({ color: metal ? 0x9ea8a3 : 0x1c2520, metalness: metal ? .75 : .1, roughness: metal ? .32 : .65 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), side);
+      body.position.set((box.x0 + box.x1) / 2, base + height / 2, (box.y0 + box.y1) / 2);
+      body.castShadow = true; body.receiveShadow = true; group.add(body);
+      const face = new THREE.PlaneGeometry(width, depth), uv = face.attributes.uv;
+      const f = art.full, fw = f.x1 - f.x0, fh = f.y1 - f.y0;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, (box.x0 - f.x0 + uv.getX(i) * width) / fw,
+          1 - (box.y0 - f.y0 + (1 - uv.getY(i)) * depth) / fh);
+      }
+      const top = new THREE.Mesh(face, new THREE.MeshStandardMaterial({ map: art.tex, metalness: metal ? .5 : .05, roughness: metal ? .4 : .7 }));
+      top.rotation.x = -Math.PI / 2;
+      top.position.set(body.position.x, base + height + .08, body.position.z);
+      group.add(top);
+    }
+
     _makeEsp32(p) {
-      const THREE = root.THREE, g = new THREE.Group();
+      const THREE = root.THREE;
       const boardH = 1.6 * MM;
-      const pcbW = 28.0 * MM, pcbD = 51.5 * MM; // ~DOIT DevKit footprint in mm → SVG
-      // Use 2D layout size (150x110) as board footprint for pin alignment
-      const W = 150, D = 90;
-      const tex = this._espPcbTex();
-      const pcb = new THREE.Mesh(
-        new THREE.BoxGeometry(W - 10, boardH, D),
-        this._mat({ map: tex, color: 0xffffff, metalness: 0.15, roughness: 0.55 })
-      );
-      pcb.position.set(W / 2 - 5, boardH / 2 + 0.2, D / 2 - 5); pcb.castShadow = true; pcb.receiveShadow = true; g.add(pcb);
-
-      // ESP32 module metal can
-      const can = new THREE.Mesh(
-        new THREE.BoxGeometry(18 * MM, 2.2 * MM, 25.5 * MM),
-        this._mat({ color: 0x2a2d32, metalness: 0.85, roughness: 0.28 })
-      );
-      can.position.set(55, boardH + 1.2 * MM, 40); can.castShadow = true; g.add(can);
-      // can vents
-      for (let i = 0; i < 4; i++) {
-        const v = new THREE.Mesh(new THREE.BoxGeometry(2, 0.3, 8), this._mat({ color: 0x111214, metalness: 0.5, roughness: 0.5 }));
-        v.position.set(48 + i * 4, boardH + 2.3 * MM, 40); g.add(v);
-      }
-      // antenna meander region
-      const ant = new THREE.Mesh(new THREE.BoxGeometry(22 * MM, 0.3 * MM, 14 * MM), this._mat({ color: 0xe8e4d6, roughness: 0.7, metalness: 0.05 }));
-      ant.position.set(120, boardH + 0.25 * MM, 42); g.add(ant);
-
-      // USB micro connector
-      const usb = new THREE.Mesh(new THREE.BoxGeometry(8 * MM, 2.5 * MM, 5.5 * MM), this._mat({ color: 0xc0c4ca, metalness: 0.8, roughness: 0.25 }));
-      usb.position.set(8, boardH + 1.2 * MM, 45); g.add(usb);
-      const usbInner = new THREE.Mesh(new THREE.BoxGeometry(5 * MM, 1.2 * MM, 3 * MM), this._mat({ color: 0x111111 }));
-      usbInner.position.set(6.5, boardH + 1.2 * MM, 45); g.add(usbInner);
-
-      // Reset / Boot buttons
-      for (const [x, z, label] of [[35, 12, 'RST'], [35, 78, 'BOOT']]) {
-        const base = new THREE.Mesh(new THREE.BoxGeometry(4 * MM, 1.2 * MM, 3 * MM), this._mat({ color: 0x222428, roughness: 0.55 }));
-        base.position.set(x, boardH + 0.7 * MM, z); g.add(base);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * MM, 1.1 * MM, 0.8 * MM, 16), this._mat({ color: 0xeeeeee, roughness: 0.4 }));
-        cap.position.set(x, boardH + 1.5 * MM, z); g.add(cap);
-      }
+      const g = this._makeArt(p, root.Parts.T.esp32, { h: boardH, body: { x0: -13, y0: -8, x1: 155, y1: 98 }, side: 0x17221c, round: 4 });
+      if (!g) throw new Error('ESP32 board artwork is unavailable');
+      for (const [box, height, metal] of [
+        [{ x0: 84, y0: 12, x1: 136, y1: 78 }, 2.2 * MM, true],
+        [{ x0: -26, y0: 32, x1: -4, y1: 58 }, 2.5 * MM, true],
+        [{ x0: 24, y0: 18, x1: 42, y1: 30 }, 1.5 * MM, false],
+        [{ x0: 30, y0: 50, x1: 50, y1: 70 }, .8 * MM, false],
+        [{ x0: -4, y0: 14, x1: 9, y1: 26 }, 1.4 * MM, true],
+        [{ x0: -4, y0: 64, x1: 9, y1: 76 }, 1.4 * MM, true],
+      ]) this._raiseBoardComponent(g, box, height, boardH, metal);
 
       // Onboard LED
       const led = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), this._mat({ color: 0x40c4ff, emissive: 0x40c4ff, emissiveIntensity: 0 }));
-      led.position.set(48, boardH + 1.4 * MM, 72); g.add(led);
+      led.position.set(57.5, boardH + .6 * MM, 77.5); g.add(led);
       const glow = this._glowSprite(0x40c4ff); glow.position.copy(led.position); glow.scale.setScalar(10); glow.visible = false; g.add(glow);
       this.leds.push({ type: 'esp32', part: p, mesh: led, light: null, glow });
 
@@ -1550,7 +1569,7 @@
         if (sub) { x.globalAlpha = 0.75; x.font = `${Math.round(Hh * 0.22)}px ui-monospace,Menlo,monospace`; x.fillText(sub, W / 2, Hh * 0.72, W * 0.92); }
       });
     }
-    // TO-92 (2N2222/2N3904/…): standing D-profile epoxy body like the 2D silhouette, flat face forward with print, three legs to the pins.
+    // TO-92 transistors and temperature sensors: standing D-profile epoxy body with a printed flat face.
     _makeTo92(p, d, name, sub) {
       const THREE = root.THREE, g = new THREE.Group(), xs = [0, 10, 20];
       const legY = 7, w = 28, hR = 10, hA = 10, dep = 4 * MM, zf = -4;
@@ -1561,7 +1580,7 @@
       const face = new THREE.Mesh(new THREE.PlaneGeometry(w - 4, hR + 4), new THREE.MeshStandardMaterial({ map: this._pkgLabel(name, sub, w - 4, hR + 4, '#1c1e22', '#d8dce2'), roughness: 0.6 }));
       face.position.set(10, legY + (hR + 4) / 2 + 1, zf + 0.7); g.add(face);
       for (const x of xs) this._lead(g, [[x, 0, 0], [x, 2.5, -0.5], [10 + (x - 10) * 0.55, legY + 0.5, zf - dep / 2]], 0xc0c4ca);
-      // flat "E B C" legend on the board like 2D
+      // Use the part's actual electrical pin names, including VDD/DQ/GND on sensors.
       const lg = new THREE.Mesh(new THREE.PlaneGeometry(30, 7), new THREE.MeshBasicMaterial({ map: this._canvasTex(240, 56, (x, W, Hh) => { x.fillStyle = '#9aa6b6'; x.font = 'bold 30px ui-monospace,monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; const n = d.pins(p).map((q) => q.name); n.forEach((t, i) => x.fillText(t, (i * 10 + 5) * 8, Hh / 2)); }), transparent: true, depthWrite: false }));
       lg.rotation.x = -Math.PI / 2; lg.position.set(10, 0.25, 8); g.add(lg);
       return g;
@@ -1596,10 +1615,134 @@
       body.position.set(W / 2 - 5, 10 + 2 * MM, D / 2 - 5); body.castShadow = true; g.add(body);
       return g;
     }
+    _makePico(p, d) {
+      const THREE = root.THREE, boardH = 1.0 * MM;
+      const g = this._makeArt(p, d, { h: boardH, body: { x0: -16, y0: -8, x1: 206, y1: 78 }, side: 0x16603d, round: 4 });
+      if (!g) throw new Error('Pico board artwork is unavailable');
+      for (const [box, height, metal] of [
+        [{ x0: 74, y0: 20, x1: 106, y1: 52 }, .8 * MM, false],
+        [{ x0: -30, y0: 22, x1: -9, y1: 48 }, 2.5 * MM, true],
+        [{ x0: 48, y0: 18, x1: 59, y1: 32 }, .7 * MM, false],
+        [{ x0: 19, y0: 43, x1: 37, y1: 54 }, 1.3 * MM, true],
+        [{ x0: 116, y0: 39, x1: 129, y1: 46 }, .7 * MM, true],
+      ]) this._raiseBoardComponent(g, box, height, boardH, metal);
+      if (p.props.variant === 'picow') this._raiseBoardComponent(g, { x0: 138, y0: 19, x1: 182, y1: 55 }, 1.8 * MM, boardH, true);
+      const pinMaterial = this._mat({ color: 0xc6b271, metalness: .8, roughness: .3 });
+      for (const pin of d.pins(p)) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(1.0, 7, 1.0), pinMaterial);
+        leg.position.set(pin.x, -3, pin.y); g.add(leg);
+      }
+      g.userData.pinTop = boardH + .4;
+      return g;
+    }
+
+    _artFace(group, geometry, x, z, y, metal) {
+      const THREE = root.THREE, art = group.userData.art, f = art.full;
+      const points = geometry.attributes.position, uv = geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i,
+        (x + points.getX(i) - f.x0) / (f.x1 - f.x0),
+        1 - (z - points.getY(i) - f.y0) / (f.y1 - f.y0));
+      const face = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: art.tex, transparent: true, alphaTest: .5, metalness: metal ? .65 : .05, roughness: metal ? .35 : .65 }));
+      face.rotation.x = -Math.PI / 2; face.position.set(x, y, z); group.add(face);
+    }
+
+    _raiseCan(group, x, z, radius, height, base, metal, hole = 0) {
+      const THREE = root.THREE, side = this._mat({ color: metal ? 0xb9c0c3 : 0x202327, metalness: metal ? .85 : .05, roughness: metal ? .3 : .65 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius + .5, height, 32, 1, true), side);
+      body.position.set(x, base + height / 2, z); body.castShadow = true; body.receiveShadow = true; group.add(body);
+      this._artFace(group, hole ? new THREE.RingGeometry(hole, radius, 32) : new THREE.CircleGeometry(radius, 32), x, z, base + height + .08, metal);
+      if (hole) {
+        const inner = new THREE.Mesh(new THREE.CylinderGeometry(hole, hole, height - 1, 24, 1, true), this._mat({ color: 0x080a0c, side: THREE.DoubleSide, roughness: .8 }));
+        inner.position.set(x, base + height / 2, z); group.add(inner);
+      }
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius - .5, .45, 6, 32), side);
+      rim.rotation.x = Math.PI / 2; rim.position.set(x, base + height, z); group.add(rim);
+    }
+
+    _makeBuzzer(p, d) {
+      const g = this._makeArt(p, d, { noBody: true });
+      if (!g) throw new Error('Buzzer artwork is unavailable');
+      const height = 6 * MM;
+      this._raiseCan(g, 10, -19, 14, height, 0, false, 3);
+      for (const [x, end] of [[0, 2], [20, 18]]) this._lead(g, [[x, -3, 0], [x, 1, -6], [end, 3, -10]], 0xc0c4ca, .5);
+      return g;
+    }
+
+    _makeSensor(p, d) {
+      const THREE = root.THREE, t = p.type;
+      const bodies = {
+        dht11: [-5, -56, 35, -6], dht22: [-6, -65, 36, -7],
+        hcsr04: [-34, -58, 64, -10], pir: [-22, -60, 42, -8],
+        ldrmod: [-6, -60, 36, -8], mq2: [-6, -64, 36, -8], sound: [-8, -56, 38, -8],
+        bme280: [-7, -48, 37, -4], mpu6050: [-7, -48, 37, -4], bmp280: [-6, -44, 36, -8],
+      };
+      const bare = ['ldr', 'irrecv', 'soil', 'hx711'].includes(t), vented = t === 'dht11' || t === 'dht22';
+      const height = vented ? 5.5 * MM : 1.6 * MM, box = bodies[t];
+      const g = this._makeArt(p, d, { noBody: bare, h: height, body: box && { x0: box[0], y0: box[1], x1: box[2], y1: box[3] }, round: vented ? 2 : 1.5 });
+      if (!g) throw new Error('Sensor artwork is unavailable: ' + t);
+      if (vented) {
+        for (const pin of d.pins(p)) this._lead(g, [[pin.x, -3, 0], [pin.x, 2, -3], [pin.x, height * .35, -6]], 0xc0c4ca, .55);
+        return g;
+      }
+      if (t === 'ldr') {
+        this._raiseCan(g, 10, -9, 9, 2.2 * MM, 0, false);
+        for (const [x, end] of [[0, 4], [20, 16]]) this._lead(g, [[x, -3, 0], [x, 1, -2], [end, 2, -6]], 0xc0c4ca, .45);
+        return g;
+      }
+      if (t === 'irrecv') {
+        this._raiseBoardComponent(g, { x0: -6, y0: -34, x1: 26, y1: -12 }, 3 * MM, 0, false);
+        this._raiseCan(g, 10, -30, 9, 1.5 * MM, 3 * MM, false);
+        for (const pin of d.pins(p)) this._lead(g, [[pin.x, -3, 0], [pin.x, 1, -6], [pin.x, 4, -12]], 0xc0c4ca, .5);
+        return g;
+      }
+      if (t === 'soil') {
+        const shape = new THREE.Shape();
+        shape.moveTo(-8, 6); shape.lineTo(28, 6); shape.lineTo(28, 130); shape.lineTo(10, 116); shape.lineTo(-8, 130); shape.closePath();
+        const board = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false }), this._mat({ color: 0x1b2425, roughness: .65 }));
+        board.rotation.x = -Math.PI / 2; board.castShadow = true; g.add(board);
+        this._artFace(g, new THREE.ShapeGeometry(shape), 0, 0, height + .08, false);
+      }
+      if (t === 'hcsr04') for (const x of [-13, 43]) this._raiseCan(g, x, -34, 17, 5 * MM, height, true);
+      if (t === 'mq2') this._raiseCan(g, 15, -42, 15, 5 * MM, height, true);
+      if (t === 'sound') this._raiseCan(g, 15, -40, 10, 2.5 * MM, height, true);
+      if (t === 'ldrmod') this._raiseCan(g, 15, -46, 8, 1.5 * MM, height, false);
+      if (t === 'pir') {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(22, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), this._mat({ color: 0xe9ece5, roughness: .48, flatShading: true }));
+        dome.position.set(10, height, -36); dome.castShadow = true; g.add(dome);
+        for (const x of [-15, 35]) this._raiseBoardComponent(g, { x0: x - 5, y0: -19, x1: x + 5, y1: -9 }, 2 * MM, height, false);
+      }
+      const chips = {
+        hcsr04: [8, -44, 22, -36], ldrmod: [-1, -33, 11, -24], soil: [4, -36, 16, -26],
+        sound: [-3, -30, 7, -22], bmp280: [10, -33, 20, -24], bme280: [11, -34, 19, -26], mpu6050: [9.5, -35.5, 20.5, -24.5],
+      };
+      if (chips[t]) {
+        const [x0, y0, x1, y1] = chips[t];
+        this._raiseBoardComponent(g, { x0, y0, x1, y1 }, .9 * MM, height, t === 'bmp280' || t === 'bme280');
+      }
+      if (t === 'hx711') {
+        this._raiseBoardComponent(g, { x0: -6, y0: -48, x1: 36, y1: -8 }, height, 0, false);
+        this._raiseBoardComponent(g, { x0: 6, y0: -38, x1: 24, y1: -26 }, 1.1 * MM, height, false);
+        this._raiseBoardComponent(g, { x0: -120, y0: -80, x1: -40, y1: -66 }, 2.5 * MM, 0, true);
+        const grams = Math.max(0, +p.props.grams || 0);
+        if (grams) this._raiseBoardComponent(g, { x0: -112, y0: -80 - Math.min(26, 6 + grams / 250), x1: -90, y1: -80 }, 4 * MM, 2.5 * MM, true);
+      }
+      const pinMaterial = this._mat({ color: 0xc9b572, metalness: .8, roughness: .3 });
+      const header = this._mat({ color: 0x1b1e20, roughness: .65 });
+      for (const pin of d.pins(p)) {
+        const contact = new THREE.Mesh(new THREE.BoxGeometry(1.3, 10, 1.3), pinMaterial);
+        contact.position.set(pin.x, 1, pin.y); g.add(contact);
+        const plastic = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3.5, 7.5), header);
+        plastic.position.set(pin.x, 1.75, pin.y); g.add(plastic);
+      }
+      g.userData.pinTop = 6;
+      return g;
+    }
+
     _makePart(p, d) {
       const t = p.type;
       if (t === 'breadboard') return this._makeBreadboard(p, d);
       if (t === 'esp32') return this._makeEsp32(p);
+      if (t === 'pico') return this._makePico(p, d);
       if (t === 'resistor') return this._makeResistor(p);
       if (t === 'led') return this._makeLed(p, false);
       if (t === 'irled') return this._makeLed(p, true);
@@ -1608,6 +1751,8 @@
       if (t === 'capacitor' || t === 'ecap' || t === 'ceramic') return this._makeCap(p);
       if (t === 'multimeter') return this._makeMultimeter(p, d);
       if (TO92[t]) return this._makeTo92(p, d, TO92[t][0], TO92[t][1]);
+      if (t === 'buzzer') return this._makeBuzzer(p, d);
+      if (d.physical) return this._makeSensor(p, d);
       if (TO220[t]) return this._makeTo220(p, d, TO220[t][0], TO220[t][1]);
       if (DIP_RE.test(t) && this._dipPins(d, p)) return this._makeDip(p, d);
       if (/lcd|oled|tft|ssd1306|sh110|display/i.test(t)) return this._makeDisplay(p, d);
@@ -2057,8 +2202,7 @@
       if (this._vbbMesh) { const bb = new THREE.Box3().setFromObject(this._vbbMesh); bb.expandByScalar(4); if (bb.containsPoint(cp)) return true; }
       return cp.y < 6;   // below/inside the board plane
     }
-    // Sample the dark margins, not the cream breadboard (it reads as "near white").
-    // A blank white frame lights the margins up; a framed board leaves them dark.
+    // Sample the margins for the GPU fault's near-pure white, not valid ivory surfaces.
     // One edge row instead of the whole drawing buffer — the full readback stalled the first frames.
     _whiteFraction(gl) {
       const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
@@ -2072,7 +2216,7 @@
         const step = Math.max(1, Math.floor(W / 48));
         for (let x = 0; x < W; x += step) {
           const i = x * 4, r = buf[i], g = buf[i + 1], b = buf[i + 2];
-          n++; if (Math.min(r, g, b) > 200 && Math.max(r, g, b) - Math.min(r, g, b) < 40) white++;
+          n++; if (Math.min(r, g, b) > 248 && Math.max(r, g, b) - Math.min(r, g, b) < 6) white++;
         }
       } finally { gl.pixelStorei(gl.PACK_ALIGNMENT, prev || 4); }
       return n ? white / n : 0;
@@ -2118,6 +2262,9 @@
       cancelAnimationFrame(this._raf); cancelAnimationFrame(this._resizeRaf);
       root.removeEventListener('resize', this._onResize);
       if (this._ro) this._ro.disconnect();
+      if (this._themeObserver) this._themeObserver.disconnect();
+      if (this.floor) { this.floor.geometry.dispose(); this.floor.material.map.dispose(); this.floor.material.dispose(); }
+      if (this._contactShadow) this._contactShadow.dispose();
       this.clear();
       if (this._geoCache) for (const g of this._geoCache.values()) g.dispose();
       if (this._matCache) for (const m of this._matCache.values()) m.dispose();

@@ -70,7 +70,7 @@ test('placement probes and a repeated part id are not extra components', () => {
 
 function fakeEl() { return { innerHTML: '', querySelector() { return {}; } }; }
 function headerCount(el) {
-  const m = el.innerHTML.match(/(\d+) components \+ jumper wires/);
+  const m = el.innerHTML.match(/(\d+) components? · \d+ line items?/);
   assert.ok(m, el.innerHTML.slice(0, 180));
   return +m[1];
 }
@@ -90,4 +90,19 @@ test('an open parts list refreshes on add and on delete', () => {
   assert.equal(headerCount(el), 4);
   const app = fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
   assert.match(app, /changed: \(topo\) => \{[\s\S]*?Bom\.sync\(document\.getElementById\('bomView'\), app\.proj\)/);
+});
+
+test('configured LED colors and resistance values stay distinct in the illustrated inventory and export', () => {
+  const proj = Examples.EX.blink();
+  proj.parts.push({ id: 'LED2', type: 'led', props: { color: 'blue' } }, { id: 'R2', type: 'resistor', props: { r: 1000 } });
+  const el = fakeEl(); Bom.render(el, proj);
+  const rows = el.innerHTML.match(/<tr class="bom-row">[\s\S]*?<\/tr>/g);
+  const blue = rows.find(row => row.includes('LED 5 mm, blue'));
+  const resistor = rows.find(row => row.includes('Resistor 1kΩ'));
+  assert.ok(blue.includes(Parts.LEDCOL.blue[0]) && !blue.includes('led.webp'));
+  assert.ok(resistor.includes('<svg') && !resistor.includes('resistor.webp'));
+  assert.match(Bom.text(proj), /1 × LED 5 mm, blue.*5mm%20blue/);
+  Bom.render(el, { parts: [], wires: [] });
+  assert.match(el.innerHTML, /No physical parts yet/);
+  assert.doesNotMatch(el.innerHTML, /jumper wires|bBomCopy|amazon\.com/i);
 });

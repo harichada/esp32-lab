@@ -144,8 +144,8 @@ test.describe('desktop panels stay in the viewport', () => {
       expect(tiles.fails, JSON.stringify(tiles.fails.slice(0, 3))).toEqual([]);
 
       await page.locator('#ui2Examples').click();
-      await expect(page.locator('#ui2Ex .ui2-card')).toBeVisible();
-      await expectInside(page, '#ui2Ex .ui2-card');
+      await expect(page.locator('#examplesDialog .example-dialog-card')).toBeVisible();
+      await expectInside(page, '#examplesDialog .example-dialog-card');
       await page.keyboard.press('Escape');
 
       await page.evaluate(() => (window as unknown as { app: { cmd: { projects: () => void } } }).app.cmd.projects());

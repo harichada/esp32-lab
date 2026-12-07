@@ -20,7 +20,7 @@ test('index.html offers ui=4 beside ui=2 and ui=3, and does not set it in the ma
   assert.match(index, /metaOn\('ui4'\)/);
   assert.match(index, /css\/ui4\.css\?v=3/);
   assert.match(index, /js\/ui4\/boardart\.js\?v=2/);
-  assert.match(index, /js\/ui4\.js\?v=4/);
+  assert.match(index, /js\/ui4\.js\?v=7/);
   assert.match(index, /window\.__UI4/);
   assert.match(index, /css\/ui3\.css/);
   assert.match(index, /css\/ui2\.css/);

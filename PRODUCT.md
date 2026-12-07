@@ -8,9 +8,10 @@ web
 
 ## Users
 
-Beginners learning electronics, with direct editor access for experienced users.
-Visitors build, wire, edit, run, and save circuits on desktop or mobile without a
-physical board.
+People at every experience level: first-time circuit builders, learners advancing
+through projects, and experienced users who want direct editor access. Visitors
+build, wire, edit, run, and save circuits on desktop or mobile without a physical
+board.
 
 ## Product Purpose
 
@@ -25,7 +26,7 @@ solver, editable code, and firmware/runtime output are the primary experience.
   server firmware backend.
 - Keep placement, wiring, supported parts, inspector, schematic, 3D view,
   serial/network/scope output, warnings, and keyboard shortcuts.
-- Keep examples, missions, lessons, quizzes, comparison, authentication, guest
+- Keep examples, missions, lessons, comparison, authentication, guest
   access restrictions, local saving, explicit account snapshots, and import/export.
 - Preserve project formats, backend contracts, current framework-free stack,
   board artwork, and saved interface/theme preferences.

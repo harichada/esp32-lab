@@ -224,19 +224,21 @@ test.describe('phone sheets stay in the visual viewport', () => {
       await page.evaluate(() => { const M = (window as unknown as { Mobile?: { setSheet?: (s: string | null) => void } }).Mobile; if (M && M.setSheet) M.setSheet(null); });
 
       await page.evaluate(() => (document.getElementById('ui2Examples') as HTMLButtonElement).click());
-      await expect(page.locator('#ui2Ex .ui2-card')).toBeVisible();
-      await expectInside(page, '#ui2Ex .ui2-card');
+      await expect(page.locator('#examplesDialog .example-dialog-card')).toBeVisible();
+      await expectInside(page, '#examplesDialog .example-dialog-card');
+      await expect(page.locator('#examplesDialog .example-description p').first()).toBeVisible();
       const examples = await page.evaluate(() => {
-        const card = document.querySelector('#ui2Ex .ui2-card') as HTMLElement;
-        const title = document.getElementById('ui2ExTitle')!;
-        card.scrollTop = card.scrollHeight;
+        const card = document.querySelector('#examplesDialog .example-dialog-card') as HTMLElement;
+        const title = document.getElementById('examplesDialogTitle')!;
+        const body = document.getElementById('exampleBrowserBody')!;
+        body.scrollTop = body.scrollHeight;
         const t = title.getBoundingClientRect();
         const c = card.getBoundingClientRect();
-        const note = document.querySelector('.ui2-ex-notes') as HTMLElement | null;
+        const note = document.querySelector('#examplesDialog .example-description p') as HTMLElement | null;
         const cs = note ? getComputedStyle(note) : null;
         return {
           sticky: t.top >= c.top - 2 && t.bottom <= c.bottom + 2,
-          clamp: !!cs && (cs as CSSStyleDeclaration & { webkitLineClamp?: string }).webkitLineClamp === '2' && cs.wordBreak === 'normal',
+          clamp: !!cs && (cs as CSSStyleDeclaration & { webkitLineClamp?: string }).webkitLineClamp === '3' && cs.wordBreak === 'normal',
         };
       });
       expect(examples.sticky).toBe(true);

@@ -145,22 +145,43 @@
   function svg(p, st) {
     const on = st && st.led ? 1 : 0;
     const glow = on ? '#39ff6a' : '#14381c';
-    let s = `<rect x="-16" y="-8" width="222" height="86" rx="5" fill="#1f7a3a" stroke="#0d3d1c" stroke-width="1.2"/>`;
-    s += `<rect x="-12" y="-4" width="214" height="78" rx="3" fill="#249143" stroke="#176b30" stroke-width=".6"/>`;
-    s += `<rect x="-30" y="22" width="18" height="26" rx="2" fill="#c0c6ce" stroke="#6a727c" stroke-width=".6"/>`;
-    s += `<rect x="-30" y="28" width="8" height="14" rx="1" fill="#8d96a1"/>`;
-    s += `<rect x="78" y="22" width="42" height="26" rx="2" fill="#111814" stroke="#2a3a30" stroke-width=".5"/>`;
-    s += `<text x="99" y="38" text-anchor="middle" fill="#d5e8d8" font-size="5" font-family="sans-serif">RP2040</text>`;
-    s += `<text x="36" y="20" fill="#e9fff0" font-size="7" font-family="sans-serif" font-weight="700">Raspberry Pi Pico</text>`;
-    if (isPicow(p)) s += `<text x="168" y="18" fill="#e9fff0" font-size="6" font-family="sans-serif">W</text>`;
-    s += `<circle class="pico-led" data-led="1" data-on="${on}" cx="36" cy="40" r="3.4" fill="${glow}" stroke="#06210e" stroke-width=".5"/>`;
-    s += `<text x="36" y="52" text-anchor="middle" fill="#e9fff0" font-size="4.5" font-family="sans-serif">LED</text>`;
+    const id = 'pico-material-' + String(p.id || 'board').replace(/[^A-Za-z0-9_-]/g, '_');
+    let s = `<defs><linearGradient id="${id}-pcb" x2="0" y2="1"><stop stop-color="#278652"/><stop offset="1" stop-color="#12633d"/></linearGradient><linearGradient id="${id}-steel" x2="1" y2="1"><stop stop-color="#f0f3ed"/><stop offset=".42" stop-color="#a8b4b1"/><stop offset=".65" stop-color="#dfe4de"/><stop offset="1" stop-color="#8b9994"/></linearGradient></defs>`;
+    s += `<rect x="-16" y="-8" width="222" height="86" rx="5" fill="url(#${id}-pcb)" stroke="#164e34" stroke-width="1.2"/><rect x="-14" y="-6" width="218" height="82" rx="4" fill="none" stroke="#85bf93" stroke-width=".5"/>`;
+    for (let i = 1; i < 19; i++) {
+      s += `<path d="M${i * G} 4 V${12 + i % 3 * 2} L${68 + i % 5 * 5} 24 M${i * G} 66 V${58 - i % 4 * 2} L${72 + i % 5 * 5} 48" stroke="#89c78e" stroke-opacity=".36" stroke-width=".55" fill="none"/>`;
+    }
+    for (const [x, y] of [[-5, 12], [-5, 58], [195, 12], [195, 58]]) s += `<circle cx="${x}" cy="${y}" r="5.2" fill="#d1bc73" stroke="#f2dfa0" stroke-width=".4"/><circle cx="${x}" cy="${y}" r="3.4" fill="#ebe9d8" stroke="#859a79" stroke-width=".5"/>`;
+    s += `<g data-board-component="micro-usb"><path d="M-30 25 L-27 22 H-9 V48 H-27 L-30 45 Z" fill="url(#${id}-steel)" stroke="#6a7a74" stroke-width=".5"/><rect x="-30" y="28" width="6" height="14" rx="1" fill="#2c3b35"/><rect x="-27" y="30" width="13" height="10" rx=".8" fill="#26352e"/><rect x="-25" y="33.5" width="10" height="3" fill="#a9a785"/><path d="M-23 24 H-13 M-23 46 H-13" stroke="#71827a" stroke-width=".7"/>`;
+    for (let i = 0; i < 5; i++) s += `<rect x="-10" y="${29 + i * 2.6}" width="7" height="1" fill="#d9e0d4"/>`;
+    s += `</g><g data-board-component="rp2040"><rect x="74" y="20" width="32" height="32" rx=".8" fill="#18251e" stroke="#53715b" stroke-width=".5"/>`;
+    for (let i = 0; i < 14; i++) {
+      const q = 2 + i * 2.1;
+      s += `<path d="M${74 + q} 17 V20 M${74 + q} 52 V55 M71 ${20 + q} H74 M106 ${20 + q} H109" stroke="#c5c6a9" stroke-width=".85"/>`;
+    }
+    s += `<circle cx="77" cy="23" r=".8" fill="#a3a992"/><text x="90" y="34" text-anchor="middle" fill="#b7c5aa" font-size="4.2" font-family="ui-monospace,monospace">RP2040</text><text x="90" y="41" text-anchor="middle" fill="#7f9b83" font-size="2.8" font-family="ui-monospace,monospace">Raspberry Pi</text><text x="90" y="47" text-anchor="middle" fill="#7f9b83" font-size="2.2" font-family="ui-monospace,monospace">DUAL CORE ARM</text></g>`;
+    s += `<g data-board-component="qspi-flash"><rect x="48" y="18" width="11" height="14" rx=".6" fill="#1c2a21" stroke="#5d8265" stroke-width=".4"/>`;
+    for (let i = 0; i < 4; i++) s += `<path d="M45 ${20 + i * 3} H48 M59 ${20 + i * 3} H62" stroke="#bdc9b1" stroke-width="1.3"/>`;
+    s += `<text x="53.5" y="26" text-anchor="middle" fill="#a6b99f" font-size="2.2">FLASH</text></g>`;
+    s += `<g data-board-component="bootsel"><rect x="19" y="43" width="18" height="11" rx="1" fill="url(#${id}-steel)" stroke="#6a8071" stroke-width=".5"/><rect x="22" y="45" width="12" height="7" rx="3" fill="#f1eee0" stroke="#b1baa4" stroke-width=".5"/><text x="28" y="39" text-anchor="middle" fill="#d9ead4" font-size="2.8" font-family="ui-monospace,monospace">BOOTSEL</text></g>`;
+    s += `<g data-board-component="power-regulator"><rect x="17" y="16" width="9" height="9" rx=".6" fill="#223526" stroke="#527b55" stroke-width=".4"/><rect x="28" y="16" width="8" height="8" rx=".7" fill="#3c5440" stroke="#799277" stroke-width=".5"/><text x="32" y="21.5" text-anchor="middle" fill="#bcc5ac" font-size="2.4">L1</text></g>`;
+    const chips = [[12, 31, 1], [30, 30, 1], [41, 38, 0], [53, 40, 1], [61, 12, 0], [65, 58, 1], [111, 21, 1], [112, 43, 0], [126, 54, 1], [137, 14, 1], [150, 14, 0], [167, 48, 1]];
+    for (const [x, y, ceramic] of chips) s += `<rect x="${x}" y="${y}" width="7" height="3.8" rx=".3" fill="#bac8ab"/><rect x="${x + 1.3}" y="${y + .2}" width="4.4" height="3.4" rx=".2" fill="${ceramic ? '#b7ac76' : '#213529'}"/>`;
+    s += `<g data-board-component="crystal"><rect x="116" y="39" width="13" height="7" rx="1.1" fill="url(#${id}-steel)" stroke="#839980" stroke-width=".5"/><text x="122.5" y="43.8" text-anchor="middle" fill="#687c68" font-size="2.4" font-family="ui-monospace,monospace">12.000</text></g>`;
+    for (const [x, y] of [[12, 55], [43, 56], [63, 35], [112, 58], [135, 32], [174, 18], [184, 52]]) s += `<circle cx="${x}" cy="${y}" r="1.2" fill="#abbf91"/><circle cx="${x}" cy="${y}" r=".55" fill="#265b38"/>`;
+    if (isPicow(p)) {
+      s += `<g data-board-component="wireless-module"><rect x="138" y="19" width="44" height="36" rx="1.2" fill="url(#${id}-steel)" stroke="#84977f" stroke-width=".7"/><path d="M140 21 H180 V53 H140 Z" stroke="#e9eddf" stroke-width=".5" fill="none"/><text x="160" y="36" text-anchor="middle" fill="#6c7f6d" font-size="3.6" font-family="ui-monospace,monospace">CYW43439</text><text x="160" y="43" text-anchor="middle" fill="#6c7f6d" font-size="2.4">WIRELESS MODULE</text><text x="160" y="64" text-anchor="middle" fill="#e1edd6" font-size="4" font-family="ui-monospace,monospace">Pico W</text><path d="M187 22 H198 V29 H189 V36 H198 V43 H189 V51" stroke="#b7ba72" stroke-width="1.8" fill="none"/></g>`;
+    } else {
+      s += `<text x="155" y="32" text-anchor="middle" fill="#e5f0d7" font-size="5.3" font-family="ui-monospace,monospace" transform="rotate(-90 155 32)">Raspberry Pi</text><text x="166" y="32" text-anchor="middle" fill="#d0e6c6" font-size="4.3" font-family="ui-monospace,monospace" transform="rotate(-90 166 32)">Pico</text>`;
+    }
+    for (let i = 0; i < 3; i++) s += `<circle cx="199" cy="${29 + i * 7}" r="2.3" fill="#ccb76d"/><circle cx="199" cy="${29 + i * 7}" r="1.2" fill="#275f3c"/>`;
+    s += `<circle class="pico-led" data-led="1" data-on="${on}" cx="9" cy="53" r="2.3" fill="${glow}" stroke="#a8b98d" stroke-width=".6"/><text x="9" y="47" text-anchor="middle" fill="#e1edd6" font-size="2.6">LED</text>`;
     const row = (names, y, ty, anchor) => names.forEach((n, i) => {
-      s += `<rect x="${i * G - 3.2}" y="${y - 3.2}" width="6.4" height="6.4" rx="1" fill="#d7b15a" stroke="#7a6230" stroke-width=".4" class="pin" data-pin="${n}"/>`;
-      s += `<text x="${i * G}" y="${ty}" text-anchor="${anchor}" fill="#f4fff6" font-size="4.2" font-family="sans-serif" transform="rotate(-90 ${i * G} ${ty})">${silk(n)}</text>`;
+      s += `<rect x="${i * G - 3.5}" y="${y - 3.5}" width="7" height="7" rx=".8" fill="#d5bc71" stroke="#f1dd9b" stroke-width=".35"/><circle cx="${i * G}" cy="${y}" r="2.2" fill="#dce0c4"/><circle cx="${i * G}" cy="${y}" r="1.35" fill="#204e32"/><rect x="${i * G - 3.2}" y="${y - 3.2}" width="6.4" height="6.4" rx="1" style="fill:transparent;stroke:none" class="pin" data-pin="${n}"/>`;
+      s += `<text x="${i * G}" y="${ty}" text-anchor="${anchor}" fill="#e2eed7" font-size="2.2" font-family="ui-monospace,monospace" transform="rotate(-90 ${i * G} ${ty})">${silk(n)}</text>`;
     });
-    row(TOP, 0, 12, 'end');
-    row(BOT, 70, 58, 'start');
+    row(TOP, 0, 7, 'end');
+    row(BOT, 70, 63, 'start');
     return s;
   }
 
@@ -423,7 +444,9 @@ function loop() {
   function registerBom() {
     const B = root.Bom;
     if (!B || !B.CATALOG || B.CATALOG.pico) return;
-    B.CATALOG.pico = () => ({ key: 'pico', name: 'Raspberry Pi Pico (RP2040)', q: 'Raspberry Pi Pico RP2040', note: 'Pico W is the same footprint; its onboard LED is on the wireless chip' });
+    B.CATALOG.pico = (props) => props.variant === 'picow'
+      ? { key: 'picow', name: 'Raspberry Pi Pico W (RP2040)', q: 'Raspberry Pi Pico W RP2040', note: 'Onboard LED is on the wireless chip' }
+      : { key: 'pico', name: 'Raspberry Pi Pico (RP2040)', q: 'Raspberry Pi Pico RP2040', note: 'Pico W is the same footprint; its onboard LED is on the wireless chip' };
   }
   function install() {
     if (!enabled()) return false;

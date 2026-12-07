@@ -435,7 +435,7 @@ test('execution labels explain the language and Advanced retains compiler defini
   await expect(page.locator('#executionHint')).toContainText('JavaScript runs in this browser');
   await page.locator('#selMode').selectOption('circuit');
   await expect(page.locator('#executionHint')).toContainText('code is not executed');
-  await expect(page.getByRole('textbox', { name: 'Search parts', exact: true })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search parts', exact: true })).toBeVisible();
 });
 
 test('first-run card, Blink in 15 clicks, copy and the lock bar', async ({ page }) => {
@@ -547,13 +547,11 @@ test('desktop light and the running canvas', async ({ page }) => {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await shot(page, 'ui2-after-desk-dark.png');
   await page.locator('#ui2Examples').click();
-  const espCard = page.locator('#ui2Ex [data-board="esp32"]');
-  if (await espCard.count() && await espCard.isVisible()) await espCard.click();
-  await expect(page.locator('#ui2ExGrid button').first()).toBeVisible();
-  await expect(page.locator('#ui2Ex .ui2-ex-title').first()).toBeVisible();
+  await expect(page.locator('#examplesDialog .example-table [data-ex]').first()).toBeVisible();
+  await expect(page.locator('#examplesDialog .example-description strong').first()).toBeVisible();
   await shot(page, 'ui2-after-examples.png');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#ui2Ex')).toBeHidden();
+  await expect(page.locator('#examplesDialog')).toBeHidden();
   await page.locator('#ui2PalTools [data-set="all"]').click();
   await expect(page.locator('#ui2Chips button', { hasText: 'Semiconductors' })).toBeVisible();
   await shot(page, 'ui2-after-chips.png');
@@ -678,6 +676,14 @@ test.describe('phone', () => {
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     await axe(page);
     await shot(page, 'ui2-after-phone-light.png');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.locator('#ui2Phone [data-a="parts"]').tap();
+    await page.getByRole('radio', { name: 'All parts' }).tap();
+    const locked = page.locator('#mTrack .pitem-locked:not([hidden])').first();
+    await expect(locked.locator('.part-sample > :is(img, svg)')).toBeVisible();
+    await locked.tap({ force: true });
+    await expect(page.locator('#authDlg')).toBeVisible();
+    expect(await page.evaluate(() => (window as WorkbenchWindow).app.proj.parts.length)).toBe(before + 1);
     expect(errors.filter((e) => !/favicon/i.test(e))).toEqual([]);
   });
 });

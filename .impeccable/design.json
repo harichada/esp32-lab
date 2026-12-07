@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-02T15:10:33.140Z",
+  "generatedAt": "2026-12-07T15:34:05.039Z",
   "title": "Design System: Circuit Lab",
   "extensions": {
     "shadows": [
       {
         "name": "--bench-shadow",
         "value": "0 1px 0 #fff9 inset,0 3px 10px -6px #281c0a30,0 18px 40px -28px #281c0a70",
-        "purpose": "web\\css\\workbench.css light root; --sh1/--sh2 panel, board-card, and tool-pill elevation."
+        "purpose": "web\\css\\workbench.css light root; --sh1/--sh2 canvas tools, board-card hover, notifications, and optional-shell cards. Main Classic panels and the featured studio container stay bordered rather than lifted."
       },
       {
         "name": "--bench-dialog-shadow",
@@ -29,7 +29,7 @@
       {
         "name": "--t",
         "value": "180ms cubic-bezier(.16,1,.3,1)",
-        "purpose": "web\\css\\workbench.css shared button background, border-color, color, and box-shadow transitions."
+        "purpose": "web\\css\\workbench.css shared button background, border-color, color, and box-shadow transitions, plus product-preview fades."
       },
       {
         "name": "prefers-reduced-motion:reduce",
@@ -38,27 +38,54 @@
       }
     ],
     "breakpoints": [
-      { "name": "max-width:1180px", "value": "1180px" },
-      { "name": "max-width:720px", "value": "720px" },
-      { "name": "pointer:coarse or max-width:720px", "value": "(pointer:coarse), (max-width:720px)" }
-    ]
+      {
+        "name": "max-width:1180px",
+        "value": "1180px"
+      },
+      {
+        "name": "min-width:901px and max-width:1180px",
+        "value": "(min-width:901px) and (max-width:1180px)"
+      },
+      {
+        "name": "max-width:720px",
+        "value": "720px"
+      },
+      {
+        "name": "pointer:coarse or max-width:720px",
+        "value": "(pointer:coarse), (max-width:720px)"
+      }
+    ],
+    "typographyMeta": {
+      "bench-sans": {
+        "displayName": "Operational Inter",
+        "purpose": "Locally shipped Inter variable face, verified weight axis 100–900. Shared rem roles: 16px prose, 14px controls, 13px labels and 12px minimum captions at default browser text size; mixed-case mobile labels retain this family."
+      },
+      "bench-serif": {
+        "displayName": "Arrival and learning serif",
+        "purpose": "Regular-weight arrival and teaching headings only, with responsive balanced display type and restrained tracking. Board and operational dialog titles use Inter."
+      },
+      "bench-mono": {
+        "displayName": "Technical mono",
+        "purpose": "Actual code, pin tables, inventory quantities and numeric instrument readouts. Desktop code is 14px, touch code 16px, with shared textarea/highlight/gutter line metrics. Hardware markings are artwork exceptions."
+      }
+    }
   },
   "components": [
     {
-      "name": "Primary pill",
+      "name": "Run pill",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "web\\css\\workbench.css: shared button plus button.primary; charcoal action pill.",
-      "html": "<button type=\"button\" class=\"ds-primary\">Run</button>",
-      "css": ".ds-primary{min-height:34px;height:auto;padding:7px 13px;gap:7px;border:1px solid var(--bench-ink);border-radius:999px;background:var(--bench-ink);color:var(--bench-raised);font:500 13px/1.3 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-primary:hover{background:var(--bench-secondary);border-color:var(--bench-secondary);color:var(--bench-raised)}.ds-primary:active{transform:translateY(1px)}.ds-primary:disabled{opacity:.55;cursor:not-allowed;transform:none}.ds-primary[aria-busy=\"true\"]{opacity:1;cursor:progress;background:var(--l2);color:var(--txt2);border-color:var(--line2)}.ds-primary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-primary{min-height:44px}}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none;animation:none}}"
+      "description": "web\\css\\workbench.css: header Run action plus button.primary; the primary Run control keeps its charcoal pill while ordinary controls use 10px corners.",
+      "html": "<button type=\"button\" class=\"ds-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 5l12 7-12 7z\" fill=\"currentColor\"/></svg><span>Run</span></button>",
+      "css": ".ds-primary{display:inline-flex;align-items:center;min-height:34px;height:36px;min-width:94px;padding:0 20px;gap:7px;border:1px solid var(--bench-ink);border-radius:999px;background:var(--bench-ink);color:var(--bench-raised);font:500 14px/1.4 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;cursor:pointer;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-primary:hover{background:var(--bench-secondary);border-color:var(--bench-secondary);color:var(--bench-raised)}.ds-primary:active{transform:translateY(1px)}.ds-primary:disabled{opacity:.55;cursor:not-allowed;transform:none}.ds-primary[aria-busy=\"true\"]{opacity:1;cursor:progress;background:var(--l2);color:var(--txt2);border-color:var(--line2)}.ds-primary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-primary{min-height:44px}}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none;animation:none}}"
     },
     {
-      "name": "Secondary pill",
+      "name": "Secondary control",
       "kind": "button",
       "refersTo": "button",
-      "description": "web\\css\\workbench.css: shared button/.btn default, hover, press, disabled, busy, and focus states.",
+      "description": "web\\css\\workbench.css: shared 10px button/.btn default, hover, press, disabled, busy, and focus states.",
       "html": "<button type=\"button\" class=\"ds-secondary\">Save</button>",
-      "css": ".ds-secondary{min-height:34px;height:auto;padding:7px 13px;gap:7px;border:1px solid var(--line);border-radius:999px;background:var(--l1);color:var(--txt);font:500 13px/1.3 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-secondary:hover{background:var(--l3);border-color:var(--line2)}.ds-secondary:active{transform:translateY(1px)}.ds-secondary:disabled{opacity:.55;cursor:not-allowed;transform:none}.ds-secondary[aria-busy=\"true\"]{opacity:1;cursor:progress;background:var(--l2);color:var(--txt2);border-color:var(--line2)}.ds-secondary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-secondary{min-height:44px}}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none;animation:none}}"
+      "css": ".ds-secondary{display:inline-flex;align-items:center;min-height:34px;height:auto;padding:7px 13px;gap:7px;border:1px solid var(--line);border-radius:10px;background:var(--l1);color:var(--txt);font:500 14px/1.4 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;cursor:pointer;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-secondary:hover{background:var(--l3);border-color:var(--line2)}.ds-secondary:active{transform:translateY(1px)}.ds-secondary:disabled{opacity:.55;cursor:not-allowed;transform:none}.ds-secondary[aria-busy=\"true\"]{opacity:1;cursor:progress;background:var(--l2);color:var(--txt2);border-color:var(--line2)}.ds-secondary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-secondary{min-height:44px}}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none;animation:none}}"
     },
     {
       "name": "Search input",
@@ -66,36 +93,84 @@
       "refersTo": "pal-search-input",
       "description": "web\\css\\workbench.css: .pal-search input and shared input rules; existing shells retain field layout.",
       "html": "<div class=\"ds-pal-search\"><input type=\"search\" class=\"ds-search\" aria-label=\"Search parts\" placeholder=\"Search parts\"></div>",
-      "css": ".ds-pal-search{padding:12px}.ds-search{font-family:var(--font);font-size:13px;color:var(--txt);background-color:var(--bg);border-color:var(--line);height:34px;min-height:34px;border-radius:10px}.ds-search::placeholder{color:var(--mut);opacity:1}.ds-search:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-search{min-height:44px;height:44px;font-size:16px}}"
+      "css": ".ds-pal-search{padding:12px}.ds-search{font-family:var(--font);font-size:14px;color:var(--txt);background-color:var(--bg);border:1px solid var(--line);height:36px;min-height:36px;border-radius:10px}.ds-search::placeholder{color:var(--mut);opacity:1}.ds-search:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-search{min-height:44px;height:44px;font-size:16px}}"
     },
     {
-      "name": "Board-card frame",
+      "name": "Arrival board-card frame",
       "kind": "card",
       "refersTo": "board-choice",
-      "description": "web\\css\\workbench.css: .board-choice and .board-copy; frame only. Production keeps existing SVG/3D board artwork.",
+      "description": "web\\css\\workbench.css: larger arrival-picker .board-choice and .board-copy, not the compact Home shelf. Frame only; production keeps existing SVG/3D board artwork.",
       "html": "<button type=\"button\" class=\"ds-board-choice\"><span class=\"ds-board-copy\"><strong>ESP32</strong><span class=\"ds-board-line\">Arduino C++</span></span></button>",
-      "css": ".ds-board-choice{position:relative;display:flex;flex-direction:column;align-items:stretch;height:auto;min-height:360px;padding:24px;gap:20px;text-align:left;white-space:normal;background:var(--l1);color:var(--txt);border:1px solid var(--line);border-radius:26px;box-shadow:var(--sh1);font:500 13px/1.3 var(--font);letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-board-choice:hover{background:var(--l1);border-color:var(--acc);box-shadow:var(--sh2)}.ds-board-choice:active{transform:translateY(1px)}.ds-board-choice:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}.ds-board-copy{display:flex;flex-direction:column;gap:10px}.ds-board-copy strong{font:500 28px/1.2 var(--bench-serif);color:var(--txt)}.ds-board-line{font:14px/1.5 var(--font);color:var(--txt2)}@media(max-width:720px){.ds-board-choice{min-height:280px;padding:20px;gap:14px}.ds-board-copy strong{font-size:26px}}@media(prefers-reduced-motion:reduce){.ds-board-choice{transition:none;animation:none}}"
+      "css": ".ds-board-choice{position:relative;display:flex;flex-direction:column;align-items:stretch;height:auto;min-height:360px;padding:24px;gap:20px;text-align:left;white-space:normal;background:var(--l1);color:var(--txt);border:1px solid var(--line);border-radius:26px;box-shadow:var(--sh1);font:500 14px/1.4 var(--font);letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-board-choice:hover{background:var(--l1);border-color:var(--acc);box-shadow:var(--sh2)}.ds-board-choice:active{transform:translateY(1px)}.ds-board-choice:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}.ds-board-copy{display:flex;flex-direction:column;gap:10px}.ds-board-copy strong{font:600 22px/1.3 var(--font);color:var(--txt)}.ds-board-line{font:400 16px/1.6 var(--font);color:var(--txt2)}@media(max-width:720px){.ds-board-choice{min-height:280px;padding:20px;gap:14px}.ds-board-copy strong{font-size:22px}}@media(prefers-reduced-motion:reduce){.ds-board-choice{transition:none;animation:none}}"
     },
     {
       "name": "Output tab",
       "kind": "nav",
       "refersTo": "tabs-button-on",
-      "description": "web\\css\\workbench.css: .tabs, .tabs button, and .tabs button.on; selected fill without an underline.",
+      "description": "web\\css\\workbench.css: desktop .tabs and .tabs button.on; quiet transparent tabs with an active underline. Phone output controls and optional shells retain their own selected fills.",
       "html": "<div class=\"ds-tabs\" role=\"tablist\" aria-label=\"Output\"><button type=\"button\" class=\"ds-tab ds-on\" role=\"tab\" aria-selected=\"true\">Code</button><button type=\"button\" class=\"ds-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\">Serial</button></div>",
-      "css": ".ds-tabs{height:42px;border-color:var(--line)}.ds-tab{height:36px;min-height:36px;padding:7px 13px;gap:7px;border:1px solid var(--line);border-radius:999px;background:var(--l1);color:var(--txt);font:500 13px/1.3 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-tab:hover{background:var(--l3);border-color:var(--line2)}.ds-tab.ds-on{background:var(--acc-bg);color:var(--acc)}.ds-tab.ds-on::after{display:none}.ds-tab:active{transform:translateY(1px)}.ds-tab:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(pointer:coarse),(max-width:720px){.ds-tab{min-height:44px}}@media(prefers-reduced-motion:reduce){.ds-tab{transition:none;animation:none}}"
+      "css": ".ds-tabs{display:flex;align-items:center;gap:4px;height:44px;padding:0 10px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--l1)}.ds-tab{position:relative;display:inline-flex;align-items:center;height:44px;min-height:44px;padding:0 12px;gap:7px;border:0;border-radius:0;background:transparent;color:var(--mut);font:500 13px/1.4 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;cursor:pointer;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-tab:hover{background:transparent;color:var(--txt)}.ds-tab.ds-on{background:transparent;color:var(--txt)}.ds-tab.ds-on::after{content:'';position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:var(--acc)}.ds-tab:active{transform:translateY(1px)}.ds-tab:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(prefers-reduced-motion:reduce){.ds-tab{transition:none;animation:none}}"
+    },
+    {
+      "name": "Studio primary action",
+      "kind": "button",
+      "refersTo": "studio-action-primary",
+      "description": "web\\css\\workbench.css: .studio-start-actions .primary; featured current/starter circuit action, with 10px corners rather than Run's pill.",
+      "html": "<button type=\"button\" class=\"ds-studio-primary\">Continue building <span aria-hidden=\"true\">&#8599;</span></button>",
+      "css": ".ds-studio-primary{display:inline-flex;align-items:center;gap:7px;min-height:44px;height:auto;padding:11px 16px;border:1px solid var(--bench-ink);border-radius:10px;background:var(--bench-ink);color:var(--bench-raised);font:500 14px/1.4 var(--font);box-shadow:none;letter-spacing:0;text-transform:none;cursor:pointer;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-studio-primary:hover{background:var(--bench-secondary);border-color:var(--bench-secondary);color:var(--bench-raised)}.ds-studio-primary:active{transform:translateY(1px)}.ds-studio-primary:disabled{opacity:.55;cursor:not-allowed;transform:none}.ds-studio-primary[aria-busy=\"true\"]{opacity:1;cursor:progress;background:var(--l2);color:var(--txt2);border-color:var(--line2)}.ds-studio-primary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}@media(max-width:720px){.ds-studio-primary{padding:10px 12px;font-size:14px}}@media(prefers-reduced-motion:reduce){.ds-studio-primary{transition:none;animation:none}}"
+    },
+    {
+      "name": "Home board-shelf frame",
+      "kind": "card",
+      "refersTo": "board-shelf-choice",
+      "description": "web\\css\\workbench.css: compact Home shelf with 12px corners, operational sans labels, and selected teal boundary/fill. Frame only; the empty artwork slot is filled by existing first-party board artwork in production.",
+      "html": "<button type=\"button\" class=\"ds-shelf-choice\" aria-pressed=\"true\"><span class=\"ds-shelf-art\" aria-hidden=\"true\"></span><span class=\"ds-shelf-copy\"><strong>ESP32 DevKit</strong><span class=\"ds-shelf-mode\">Arduino C++</span><span class=\"ds-shelf-enter\">Explore this board <span aria-hidden=\"true\">&#8594;</span></span></span></button>",
+      "css": ".ds-shelf-choice{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:12px;width:100%;min-height:126px;height:auto;padding:12px;text-align:left;white-space:normal;border:1px solid var(--line);border-radius:12px;background:var(--l1);color:var(--txt);font:500 14px/1.4 var(--font);box-shadow:none;cursor:pointer;transition:background var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}.ds-shelf-choice:hover{border-color:var(--acc);box-shadow:var(--sh1)}.ds-shelf-choice[aria-pressed=\"true\"]{border-color:var(--acc);background:var(--acc-bg)}.ds-shelf-choice:active{transform:translateY(1px)}.ds-shelf-choice:focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:none}.ds-shelf-art{display:block;width:100%;height:86px}.ds-shelf-copy{display:flex;flex-direction:column;gap:5px;min-width:0}.ds-shelf-copy strong{font:600 16px/1.35 var(--font);letter-spacing:-.01em;color:var(--txt)}.ds-shelf-mode{color:var(--acc);font:400 12px/1.5 var(--font);white-space:normal}.ds-shelf-enter{display:flex;align-items:center;justify-content:space-between;padding-top:3px;color:var(--acc);font:500 13px/1.4 var(--font)}@media(max-width:1180px){.ds-shelf-choice{grid-template-columns:76px minmax(0,1fr);gap:8px}}@media(max-width:720px){.ds-shelf-choice{grid-template-columns:92px minmax(0,1fr);min-height:100px;padding:10px 12px}.ds-shelf-art{height:76px}}@media(prefers-reduced-motion:reduce){.ds-shelf-choice{transition:none;animation:none}}"
+    },
+    {
+      "name": "Example level tag",
+      "kind": "chip",
+      "refersTo": "example-level-tag",
+      "description": "web\\css\\workbench.css: .example-level-tag; quiet noninteractive metadata, not an action or selected output tab.",
+      "html": "<span class=\"ds-level-tag\">Beginner</span>",
+      "css": ".ds-level-tag{display:inline-flex;padding:6px 10px;border-radius:999px;background:var(--l2);color:var(--txt2);font:500 12px/1.3 var(--font)}"
     }
   ],
   "narrative": {
     "northStar": "Board and circuit are the experience, not a dashboard.",
+    "overview": "The pinned reference is https://robotics-lab-app.vercel.app: ivory paper, charcoal controls, restrained teal, and tactile Circuit Lab board assets. This records the built system, not a new concept or a copy of the reference's branding.\n\nThe approved studio-first structure makes this a working electronics studio, not a catalogue with a simulator attached. Home leads with one current or starter circuit and an adjacent action, followed by a compact, complete board shelf and real saved-project shortcuts. First-time builders can open a starter in one action; returning learners retain examples by experience level; experienced users retain direct editor access. The operational editor gives the circuit room, with a disciplined toolbar and quieter organized panels.",
+    "keyCharacteristics": [
+      "Warm ivory, charcoal actions, and restrained teal orientation.",
+      "A real circuit leads; surrounding chrome supports the work.",
+      "Workhorse operational type, serif arrivals and learning, purposeful technical metadata.",
+      "Quiet bordered panels and compact rows, with hardware artwork kept authentic."
+    ],
+    "rules": [
+      {
+        "name": "The Accent Discipline Rule",
+        "body": "Charcoal carries primary action; teal orients selection, links, and useful technical metadata. Runtime and result colors keep their own semantic meanings.",
+        "section": "colors"
+      },
+      {
+        "name": "The Workhorse Type Rule",
+        "body": "Use Inter for operating the simulator, serif for arrival and learning, and mono where technical information benefits from it. Do not spread display typography into controls.",
+        "section": "typography"
+      },
+      {
+        "name": "The True Preview Rule",
+        "body": "Starter artwork depicts its real starter circuit; current/saved artwork comes from the actual project SVG and stays inside its artwork well. Board guides use straight-on renders of the same hardware meshes, with labels outside the artwork and leaders ending on the physical part or pin. The Parts library and bill of materials share hardware specimen wells: use the part's mesh render or its own catalog SVG. A preview failure is an honest unavailable state, never permission to show a different circuit.",
+        "section": "components"
+      }
+    ],
     "dos": [
-      "Keep the board/circuit central, advanced tools reachable, and direct editor access available.",
-      "Preserve simulator, wiring, inspector, schematic, 3D, output, learning, authentication, guest restrictions, local saves, explicit account snapshots, import/export, and saved interface/theme settings.",
-      "Distinguish ESP32 server-compiled Arduino C++, browser JavaScript, circuit-only mode, and Pico browser simulation."
+      "Do keep the board/circuit central, advanced tools reachable, and direct editor access available.",
+      "Do preserve simulator, wiring, inspector, schematic, 3D, output, board lessons/comparison, guided circuit building, authentication, guest restrictions, local saves, explicit account snapshots, import/export, and saved interface/theme settings. Quiz and assembly games are intentionally excluded.",
+      "Do distinguish ESP32 server-compiled Arduino C++, browser JavaScript, circuit-only mode, and Pico browser simulation."
     ],
     "donts": [
-      "Replace Circuit Lab's own SVG/3D assets, identity, content, or legal attribution with reference-site assets.",
-      "Change backend contracts, project formats, supported boards, or the framework-free stack for visual consistency.",
-      "Add invented hardware, performance, pricing, or capacity claims, or turn the bench into a dashboard."
+      "Don't replace Circuit Lab's own SVG/3D assets, identity, content, or legal attribution with reference-site assets.",
+      "Don't change backend contracts, project formats, supported boards, or the framework-free stack for visual consistency.",
+      "Don't add invented hardware, performance, pricing, or capacity claims, or turn the bench into a dashboard."
     ]
   }
 }
