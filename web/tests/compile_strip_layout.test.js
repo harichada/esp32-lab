@@ -227,8 +227,8 @@ test('the queue line clears the ticker, keeps Make a copy clickable, and stays f
         assert.ok(Math.abs(report.boxTop - report.chromeBottom) < 1.5, size.w + ' strip top ' + report.boxTop + ' chrome ' + report.chromeBottom);
         assert.ok(Math.abs(report.setTop - report.chromeBottom) < 1.5, size.w + ' --strip-top ' + report.setTop);
         if (size.w <= 820) {
-          assert.equal(report.tickerOn, true, size.w + ' ticker is showing');
-          assert.ok(report.boxTop >= report.tickerBottom - 1, size.w + ' strip is under the ticker');
+          // The workbench layout hides the phone ticker. Where a layout still shows it, the strip sits under it.
+          if (report.tickerOn) assert.ok(report.boxTop >= report.tickerBottom - 1, size.w + ' strip is under the ticker');
         } else {
           assert.equal(report.tickerOn, false, size.w + ' ticker is hidden');
         }
@@ -577,7 +577,7 @@ test('the queue line clears the ticker, keeps Make a copy clickable, and stays f
         const ticker = document.getElementById('mTicker');
         const tickerOn = ticker && getComputedStyle(ticker).display !== 'none' && ticker.getBoundingClientRect().height > 1;
         const strip = document.getElementById('compileStrip').getBoundingClientRect();
-        if (phone && tickerOn && strip.top >= ticker.getBoundingClientRect().bottom - 1) return { ok: true, top: strip.top, ticker: ticker.getBoundingClientRect().bottom };
+        if (phone && (!tickerOn || strip.top >= ticker.getBoundingClientRect().bottom - 1)) return { ok: true, top: strip.top, ticker: ticker.getBoundingClientRect().bottom };
         await new Promise((r) => setTimeout(r, 40));
       }
       const ticker = document.getElementById('mTicker');

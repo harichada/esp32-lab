@@ -14,7 +14,8 @@ mkdir -p "$PREFIX/bin"
 export PATH="$PREFIX/bin:$PATH"
 # keep the esp32 core isolated from any existing Arduino install
 export ARDUINO_DIRECTORIES_DATA="$PREFIX/arduino15" ARDUINO_DIRECTORIES_USER="$PREFIX/Arduino" ARDUINO_DIRECTORIES_DOWNLOADS="$PREFIX/arduino15/staging"
-export ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS="https://espressif.github.io/arduino-esp32/package_esp32_index.json"
+# Two board indexes, separated by a space (arduino-cli reads a comma as part of one URL): the esp32 core, and the Raspberry Pi Pico core (Pico sketches are compiled here and run on the RP2040 emulator in the browser).
+export ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS="https://espressif.github.io/arduino-esp32/package_esp32_index.json https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json"
 log() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 
 start() {
@@ -48,6 +49,7 @@ if ! [ -x "$PREFIX/bin/arduino-cli" ]; then
 fi
 arduino-cli core update-index
 arduino-cli core install "esp32:esp32@$CORE_VER"
+arduino-cli core install "rp2040:rp2040@${PICO_CORE_VER:-6.4.0}"
 arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "Adafruit BME280 Library" "Adafruit MPU6050" "Adafruit Unified Sensor" "Adafruit BusIO" "Adafruit ILI9341" "Adafruit MCP3008" "LiquidCrystal_PCF8574"
 
 log "Patched Espressif QEMU (GPIO/IO_MUX/RTCIO/RMT/SENS-ADC/LEDC bridge)"

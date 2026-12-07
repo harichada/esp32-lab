@@ -97,6 +97,8 @@ html:root:root:root .brand-t {letter-spacing:-.02em}
 html:root:root:root header#top {height:58px;background:var(--l1);border-bottom:1px solid var(--line);gap:10px;box-shadow:none;padding:0 16px}
 html:root:root:root header#top .runctl {background:transparent;border:0;padding:0;gap:3px}
 html:root:root:root header#top .runctl .run {height:36px;padding:0 20px;min-width:94px}
+/* Wide enough for Run, Queued and Building, so the bar does not shift when the label changes. Narrower windows need the room for the status text. */
+@media (min-width:1101px){html:root:root:root header#top .runctl .run {min-width:124px;padding:0 18px}}
 html:root:root:root body:not(.m) .tb-fold {display:inline-flex;position:relative;align-items:center;gap:6px}
 html:root:root:root body:not(.m) #bMore {display:inline-flex;flex:none}
 html:root:root:root body:not(.m) #tbMore {
@@ -152,6 +154,11 @@ html:root:root:root .canvas-tools select {height:30px;min-height:30px}
 html:root:root:root body:not(.m) .zoom-tools {top:60px;bottom:auto;right:12px}
 html:root:root:root body:not(.m) #minimap {bottom:82px}
 html:root:root:root .hint {background:var(--l1);border-color:var(--line);color:var(--txt2);box-shadow:var(--sh1)}
+/* The canvas hint sits above the canvas toolbar, not tucked behind it. Below 1280px the toolbar can wrap onto two rows. */
+html:not([data-ui]):root:root:root body:not(.m):not(.viewsch) .hint {bottom:68px}
+@media (max-width:1279px) {
+  html:not([data-ui]):root:root:root body:not(.m):not(.viewsch) .hint {bottom:106px}
+}
 html:root:root:root .projbanner .pb-ex,html:root:root:root .projbanner .pb-my {background:var(--l1);border-color:var(--line);color:var(--txt);border-radius:999px;backdrop-filter:none}
 html:root:root:root #warnBox {background:var(--l1);border-color:var(--warn);color:var(--warn);border-radius:12px}
 html:root:root:root .tip,html:root:root:root .ctxmenu,html:root:root:root .ex-list,html:root:root:root .auth-menu,html:root:root:root .ui2-pop,html:root:root:root .ui2-panel-menu {
@@ -191,6 +198,8 @@ html:root:root:root .term .ln.boot,html:root:root:root .term .ln.sys,html:root:r
 html:root:root:root .execution-hint {font:13px/1.45 var(--font);color:var(--txt2)}
 html:root:root:root .filetabs button {font-family:var(--mono);border-radius:8px}
 html:root:root:root .insp-body {padding:16px;gap:10px}
+/* The side panel moves down with the queued-compile strip; this keeps its last rows reachable by scrolling. */
+html.strip-on:root:root:root body:not(.m) .insp-body {padding-bottom:calc(16px + var(--strip-h,0px))}
 html:root:root:root #insp h2 {font-family:var(--font);font-size:16px}
 html:root:root:root #ro,html:root:root:root table.pins {font-family:var(--mono);font-size:12px}
 html:root:root:root .modal {background:#1d1b1666;backdrop-filter:blur(4px)}
@@ -347,6 +356,12 @@ html:root:root:root body.m.bench-nav #benchOutputTabs button {min-height:44px;pa
 html:root:root:root body.m.bench-nav #benchOutputTabs button[aria-pressed="true"] {color:var(--acc);background:var(--acc-bg)}
 html:root:root:root body.m.bench-nav .canvas-tools,html:root:root:root body.m.bench-nav .zoom-tools {bottom:100px;border-radius:999px;gap:2px}
 html:root:root:root body.m.bench-nav .zoom-tools {top:12px;bottom:auto;right:12px;left:auto;flex-direction:row;height:54px;width:auto;max-width:none;transform:none}
+/* The wiring bar spans the canvas, so it sits below the zoom controls and its Cancel button stays clear of them. */
+html:root:root:root body.m.bench-nav #mWireBar {top:74px}
+/* The queued-compile strip sits under the top bar; the zoom controls move down by its height instead of sitting under it. */
+html.strip-on:root:root:root body.m.bench-nav .zoom-tools {top:calc(12px + var(--strip-h,0px))}
+/* On a desktop the project banner moves down with the strip, so the zoom controls beside it move too and do not cover Make a copy. */
+html.strip-on:not([data-ui="6"]):root:root:root body:not(.m) .zoom-tools {translate:0 var(--strip-h,0px)}
 html:root:root:root body.m.bench-nav .zoom-tools #zoomPct,
 html:root:root:root body.m.bench-nav .zoom-tools #bFit,
 html:root:root:root body.m.bench-nav .zoom-tools #bMap {display:none!important}
@@ -367,6 +382,9 @@ html:root:root:root body.m.bench-nav:has(#boardHome:not([hidden])) #benchPhone {
   html:root:root:root header#top {padding:0 10px;gap:6px}
   html:root:root:root header#top .brand-t {display:none}
   html:root:root:root header#top .status {max-width:13ch}
+  /* The narrow pill has room for the state word only: the elapsed time is left out whole instead of being cut off at the edge. */
+  html:root:root:root header#top .status #stTime {display:none}
+  html:root:root:root header#top .status #stText {min-width:0}
   html:root:root:root #ui2top {grid-template-columns:minmax(130px,1fr) auto auto}
   html:root:root:root #ui2New {display:none}
   html:root:root:root #ui2Save {display:none}

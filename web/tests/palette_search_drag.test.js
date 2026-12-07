@@ -89,6 +89,7 @@ function makeEl(tag) {
     style: {},
     attrs: {},
     childNodes: [],
+    insertAdjacentHTML() {},   // the page adds example thumbnails with it; this test has no use for them
     parentNode: null,
     parentElement: null,
     nextElementSibling: null,

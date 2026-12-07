@@ -133,6 +133,27 @@ def _http_app(record):
     return handle
 
 
+class StagingMarkerTests(unittest.TestCase):
+    """The staging marker goes on the page's <html> tag, whatever attributes that tag has."""
+
+    def mark(self, page):
+        return staging._HTML_TAG.sub(staging._mark_html_tag, page, count=1)
+
+    def test_marker_is_added_once_inside_the_html_tag(self):
+        want = ' data-cl-env="staging">'
+        for tag in ('<html>', '<html lang="en">', '<html lang="en" data-theme="light">', '<HTML LANG=en>'):
+            out = self.mark('<!doctype html>\n' + tag + '<head></head>')
+            self.assertEqual(out, '<!doctype html>\n' + tag[:-1] + want + '<head></head>')
+            self.assertEqual(self.mark(out), out, 'a second pass changes nothing')
+
+    def test_other_tags_and_a_tag_already_marked_are_left_alone(self):
+        for page in ('<html-x><p>', '<htmlfoo>', '<p>no tag</p>', '<html data-cl-env="other">'):
+            self.assertEqual(self.mark(page), page)
+        # Text elsewhere in the page that names the marker does not stop the tag from getting it.
+        page = '<html lang="en"><script>var a = \'data-cl-env="staging"\';</script>'
+        self.assertTrue(self.mark(page).startswith('<html lang="en" data-cl-env="staging">'))
+
+
 class StagingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

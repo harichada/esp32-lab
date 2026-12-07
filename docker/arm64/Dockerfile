@@ -6,7 +6,9 @@ RUN curl -fsSL https://downloads.arduino.cc/arduino-cli/arduino-cli_1.5.1_Linux_
 USER sim
 ENV HOME=/home/sim
 RUN arduino-cli config init && arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json \
+ && arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json \
  && arduino-cli core update-index && arduino-cli core install esp32:esp32@3.3.12 \
+ && arduino-cli core install rp2040:rp2040@6.4.0 \
  && cd /home/sim/.arduino15/packages/esp32/tools && rm -rf esp-rv32 esp32c* esp32h2-libs esp32p4* esp32s* openocd-esp32 *gdb \
  && rm -rf /home/sim/.arduino15/staging
 COPY --chown=sim:sim home/ /home/sim/

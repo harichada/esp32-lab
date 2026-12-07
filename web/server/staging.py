@@ -637,15 +637,23 @@ async def decorate(request, resp):
     return resp
 
 
+_HTML_TAG = re.compile(r'<html(?=[\s>])[^>]*>', re.IGNORECASE)
+_STAGING_ATTR = 'data-cl-env="staging"'
+
+
+def _mark_html_tag(match):
+    tag = match.group(0)
+    return tag if 'data-cl-env=' in tag.lower() else tag[:-1] + ' ' + _STAGING_ATTR + '>'
+
+
 async def _inject(resp):
     from starlette.responses import HTMLResponse
     chunks = []
     async for chunk in resp.body_iterator:
         chunks.append(chunk)
     html = b''.join(chunks).decode('utf-8')
-    needle = '<html lang="en" data-theme="dark">'
-    if 'data-cl-env="staging"' not in html and needle in html:
-        html = html.replace(needle, '<html lang="en" data-theme="dark" data-cl-env="staging">', 1)
+    # Whatever attributes the page's <html> tag carries (the default theme has changed before), the marker is added to it.
+    html = _HTML_TAG.sub(_mark_html_tag, html, count=1)
     if 'name="cl-env"' not in html and '<head>' in html:
         html = html.replace('<head>', '<head>\n<meta name="cl-env" content="staging">', 1)
     headers = {k: v for k, v in resp.headers.items() if k.lower() != 'content-length'}
