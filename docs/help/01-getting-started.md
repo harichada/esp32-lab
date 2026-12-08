@@ -104,3 +104,5 @@ Below the bar are the five mode tabs: Boards, Workbench, Learn, Quiz & Assemble,
 | Save to an account, open on another device | No | Yes |
 
 Locked parts and examples show the note "Sign in free to use this part". See [Sign-in](07-saving-and-sharing.md#sign-in).
+
+[screenshot: fig-01.jpg | Boards page overview | The lab in Boards mode: top bar, mode tabs, pin list and 3D board.]

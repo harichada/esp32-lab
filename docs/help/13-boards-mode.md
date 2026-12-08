@@ -54,6 +54,10 @@ Click a pin, for example **D2**, to open its card. The card shows:
 
 Each part card also carries an emulation label, such as "Visual only", so you know whether the lab models the part's behaviour.
 
+[screenshot: fig-02.jpg | Pin D2 detail card | Pin D2 selected: capability tags, notes and the solved-voltage readout.]
+
+[screenshot: fig-03.jpg | Top view with X-ray | Top view with X-ray on, showing the illustrated copper.]
+
 ## Dimension sources
 
 Open **Where the dimensions come from** at the bottom of the left panel for the sources: Espressif datasheets, the Arduino-ESP32 core, and typical measured outlines for the carrier board.

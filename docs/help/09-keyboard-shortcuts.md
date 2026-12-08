@@ -90,6 +90,8 @@ Commands you can find there:
 
 In Boards, Learn and Quiz modes the 3D board has its own keys: arrow keys orbit, + and − zoom, Home resets.
 
+[screenshot: fig-28.jpg | Keyboard shortcuts overlay | The keyboard shortcuts overlay.]
+
 ## Commands in the palette
 
 | Group | Commands |
@@ -102,3 +104,5 @@ In Boards, Learn and Quiz modes the 3D board has its own keys: arrow keys orbit,
 | Edit | Toggle right-angle wires, Undo, Redo |
 | Help | Keyboard shortcuts, Open help |
 | Example | Open example: one entry for every example |
+
+[screenshot: fig-29.jpg | Command palette | The command palette.]

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutorial 1 (basic): blink an external LED · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutorial 1 (basic): blink an external LED · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=3"></head>
 <body>
 <a class="skip" href="#content">Skip to the page</a>
 <header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
@@ -77,6 +77,7 @@
 <li>Click the LED cathode, then the DevKit <strong>GND</strong> pin next to 3V3.</li>
 <li>Click <strong>Run</strong>, or press Ctrl+Enter.</li>
 </ol>
+<figure><img src="img/fig-21.jpg" alt="Tutorial 1: parts placed" loading="lazy"><figcaption>Breadboard, DevKit, resistor and LED placed, before wiring.</figcaption></figure>
 <h2 id="the-sketch">The sketch</h2>
 <p>The mission supplies this JavaScript sketch. It runs in the browser, so it starts at once.</p>
 <pre><code class="language-javascript">// External LED on GPIO2 (DevKit pin D2, hole i5).
@@ -108,6 +109,7 @@ void loop() {
 <li>The external LED and the blue on-board LED blink together, because both sit on GPIO2.</li>
 <li>Wires carrying current animate when the current-flow toggle is on.</li>
 </ul>
+<figure><img src="img/fig-22.jpg" alt="Tutorial 1: running" loading="lazy"><figcaption>The finished circuit running, LED lit.</figcaption></figure>
 <h2 id="go-further">Go further</h2>
 <ul>
 <li>Select the LED and click <strong>Probe on scope</strong>, then open the Scope tab to see the 300 ms square wave.</li>

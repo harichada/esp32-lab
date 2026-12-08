@@ -32,6 +32,8 @@ This tutorial builds the simplest useful circuit: GPIO2 drives an LED through a 
 8. Click the LED cathode, then the DevKit **GND** pin next to 3V3.
 9. Click **Run**, or press Ctrl+Enter.
 
+[screenshot: fig-21.jpg | Tutorial 1: parts placed | Breadboard, DevKit, resistor and LED placed, before wiring.]
+
 ## The sketch
 
 The mission supplies this JavaScript sketch. It runs in the browser, so it starts at once.
@@ -69,6 +71,8 @@ void loop() {
 - The status badge reads Running · JS (or Running · QEMU for C++).
 - The external LED and the blue on-board LED blink together, because both sit on GPIO2.
 - Wires carrying current animate when the current-flow toggle is on.
+
+[screenshot: fig-22.jpg | Tutorial 1: running | The finished circuit running, LED lit.]
 
 ## Go further
 

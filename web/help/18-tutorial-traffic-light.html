@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutorial 3 (complex): traffic light with pedestrian crossing · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutorial 3 (complex): traffic light with pedestrian crossing · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=3"></head>
 <body>
 <a class="skip" href="#content">Skip to the page</a>
 <header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
@@ -124,6 +124,7 @@
 <li>Open the <strong>Code</strong> tab, set <strong>Run as</strong> to Arduino C++ (ESP32), and paste the sketch below.</li>
 <li>Click <strong>Run</strong>.</li>
 </ol>
+<figure><img src="img/fig-24.jpg" alt="Traffic light circuit" loading="lazy"><figcaption>The traffic-light circuit in 2D view.</figcaption></figure>
 <h2 id="the-sketch">The sketch</h2>
 <pre><code class="language-cpp">// Traffic light with pedestrian crossing.
 // Car lights: red D27, yellow D26, green D25.  Pedestrian: WALK (green) D33, DON'T WALK (red) D32.
@@ -270,6 +271,7 @@ Traffic light ready - press the WALK button (key w)
 [ 34272 ms] WALK
 </code></pre>
 <p>A quick tap may be missed. Hold the button or the key briefly.</p>
+<figure><img src="img/fig-25.jpg" alt="Traffic light WALK phase" loading="lazy"><figcaption>WALK phase: car light red, pedestrian light green, state changes logged in the Serial tab.</figcaption></figure>
 <h2 id="go-further">Go further</h2>
 <ul>
 <li>Open the <strong>Logic</strong> tab and map D0–D4 to GPIO 25, 26, 27, 32 and 33 to see the whole sequence as a timing diagram.</li>

@@ -3,7 +3,8 @@
 
 Run from anywhere:  python3 docs/help/build.py
 Needs the `markdown` package (pip install markdown). The pages use no scripts and no inline styles.
-A line `[screenshot: description]` becomes a picture when SHOTS names a file that exists in web/help/img;
+A line `[screenshot: description]` becomes a picture when SHOTS names a file that exists in web/help/img,
+as does `[screenshot: file.jpg | alt text | caption]`;
 otherwise the line is left out of the page.
 """
 import html
@@ -16,11 +17,11 @@ SRC = Path(__file__).resolve().parent
 OUT = SRC.parent.parent / 'web' / 'help'
 SHOTS = {
     'landing page with the Glass HUD bar and the Boards 3D explorer': 'landing.png',
-    'Start a circuit with the ESP32 DevKit and Raspberry Pi Pico cards': 'board-cards.png',
+    'Start a circuit with the ESP32 DevKit and Raspberry Pi Pico cards': 'fig-11.jpg',
     'Start a circuit after ESP32 is picked, showing Open Blink': 'board-picked.png',
     'the editor with the Blink example open': 'editor-blink.png',
     'Blink running, with the status badge and the lit LED': 'running.png',
-    'the Code panel with a sketch and the Run as menu': 'code-panel.png',
+    'the Code panel with a sketch and the Run as menu': 'fig-16.jpg',
     'the top bar while running, showing Stop and the status badge': 'topbar-running.png',
     'the Serial panel while Blink is running': 'serial.png',
     'the New blank project chooser with its three options': 'new-blank.png',
@@ -29,7 +30,7 @@ SHOTS = {
     'phone Workbench with the bottom bar': 'phone-bottom-bar.png',
     'the phone More sheet': 'phone-more.png',
 }
-PHONE = {'phone-bottom-bar.png', 'phone-more.png'}
+PHONE = {'fig-30.jpg', 'phone-bottom-bar.png', 'phone-more.png'}
 
 
 def page_name(md_name):
@@ -38,12 +39,17 @@ def page_name(md_name):
 
 def figure(match):
     text = match.group(1).strip()
-    name = SHOTS.get(text)
+    caption = ''
+    if '|' in text:  # [screenshot: file.jpg | alt text | caption]
+        name, text, caption = [p.strip() for p in (text.split('|') + ['', ''])[:3]]
+    else:
+        name = SHOTS.get(text)
     if not name or not (OUT / 'img' / name).exists():
         return ''
     cls = ' class="phone"' if name in PHONE else ''
     alt = html.escape(text[0].upper() + text[1:], quote=True)
-    return '<figure%s><img src="img/%s" alt="%s" loading="lazy"></figure>' % (cls, name, alt)
+    cap = '<figcaption>%s</figcaption>' % html.escape(caption) if caption else ''
+    return '<figure%s><img src="img/%s" alt="%s" loading="lazy">%s</figure>' % (cls, name, alt, cap)
 
 
 def build():
@@ -61,7 +67,7 @@ def build():
         nav = ''.join('<li><a href="%s"%s>%s</a></li>' % (page_name(n), ' aria-current="page"' if n == f.name else '', html.escape(t)) for n, t in titles.items())
         title = html.escape(titles[f.name])
         page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                '<title>%s</title><link rel="stylesheet" href="help.css?v=2"></head>\n<body>\n'
+                '<title>%s</title><link rel="stylesheet" href="help.css?v=3"></head>\n<body>\n'
                 '<a class="skip" href="#content">Skip to the page</a>\n'
                 '<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>\n'
                 '<div class="wrap"><nav aria-label="Help pages"><ul>%s</ul></nav>\n<main id="content">\n%s\n</main></div>\n'

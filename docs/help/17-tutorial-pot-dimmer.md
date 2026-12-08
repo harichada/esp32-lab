@@ -66,6 +66,8 @@ void loop() {
 
 Which end of the slider is "bright" depends on which pot pin you tied to 3V3. Swap the two outer wires to reverse it.
 
+[screenshot: fig-23.jpg | Pot dimmer running | The pot dimmer running: wiper slider in the Inspector and readings in the Serial tab.]
+
 ## Go further
 
 - Probe D25 on the scope. PWM is applied as an average drive, so the trace shows the average level and not individual pulses.

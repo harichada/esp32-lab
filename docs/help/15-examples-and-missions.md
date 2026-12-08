@@ -98,6 +98,8 @@ The mission panel lists numbered steps. Each step says which part goes in which 
 
 **What the code does** explains the sketch line by line. Closing the panel keeps your step and your edits.
 
+[screenshot: fig-20.jpg | Missions panel | The Missions panel with the Blink an external LED mission open.]
+
 ## Two examples to try after you sign in
 
 ### Signed-in example: OLED weather station
@@ -110,6 +112,10 @@ Open **Examples** and choose **OLED weather station (BME280)**. The circuit has 
 4. Drag a slider and watch the OLED, the serial line and the forecast follow.
 5. Press the PAGE button, or the **n** key, to switch between the overview and the history graphs.
 
+[screenshot: fig-32.jpg | Weather station running | The weather station running on the emulator, with live readings on the OLED and in the Serial tab.]
+
+[screenshot: fig-33.jpg | BME280 environment sliders | The BME280 selected: the Environment card and the Inspector both set what the sensor reports.]
+
 ### Signed-in example: keypad door lock
 
 Choose **Keypad door lock (4×4 keypad + LCD + servo)**. A real Keypad.h sketch scans the membrane keypad on eight GPIOs, shows prompts on a 16×2 I2C LCD and moves a servo bolt. A red LED means locked and a green LED means open.
@@ -119,3 +125,5 @@ Choose **Keypad door lock (4×4 keypad + LCD + servo)**. A real Keypad.h sketch 
 3. The servo swings the bolt open and the green LED lights. **\*** clears the entry and **A** locks again.
 
 Press each key firmly for a moment. A very short press can be missed.
+
+[screenshot: fig-34.jpg | Keypad door lock running | The keypad door lock running, with typed digits shown as stars on the LCD.]

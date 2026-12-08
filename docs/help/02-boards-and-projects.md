@@ -112,7 +112,7 @@ There are two ways, and they behave differently.
 1. Click **Projects** in the classic toolbar. (Its tooltip reads "My Projects: open, rename, duplicate, delete, export/import".)
 2. The window titled **My Projects** opens.
 
-[screenshot: the My Projects window with a few projects]
+[screenshot: fig-26.jpg | My Projects | My Projects after the three tutorials.]
 
 At the top are **＋ New blank** and **Import JSON / diagram.json**. Each project has:
 

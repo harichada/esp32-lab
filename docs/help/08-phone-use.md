@@ -21,7 +21,7 @@ In **Workbench** a bar along the bottom has five buttons:
 - **Code**: the code editor.
 - **More**: everything else.
 
-[screenshot: phone Workbench with the bottom bar]
+[screenshot: fig-30.jpg | Workbench on a phone | The Workbench on a phone-sized screen.]
 
 Some phone layouts also offer **Serial**, **Inspect** and **Scope** buttons.
 
@@ -90,3 +90,5 @@ Tapping **Examples** in the top bar is a shortcut for steps 1 and 2: it opens th
 - Wiring small pins is easier after zooming in with the + button.
 - A desktop browser is the better choice for larger circuits and for the oscilloscope.
 - The sun icon in the top bar switches between the dark and light themes on any screen size.
+
+[screenshot: fig-31.jpg | Light theme | The Workbench in the light theme.]

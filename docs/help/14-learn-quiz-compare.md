@@ -22,6 +22,8 @@ The Pinout tab lists every header pin with its GPIO number and functions. Filter
 
 Click a pin row to see its detail below the list. The detail shows what the lab does with each of the pin's functions.
 
+[screenshot: fig-04.jpg | Learn: pinout lesson | Learn mode, Pinout tab, with pin D2 selected.]
+
 ### ESP32 DevKit V1 pin reference
 
 | Header label | GPIO | Functions |
@@ -69,6 +71,8 @@ The Power tab shows how 5 V from USB becomes the 3.3 V the chip runs on. Click a
 
 The EN pin is listed separately as the control pin. The regulator is visual only: its dropout and heating are not modelled.
 
+[screenshot: fig-05.jpg | Learn: power lesson | Learn mode, Power tab.]
+
 ### What is emulated tab
 
 This tab is the lab's own record of how faithfully each feature is simulated. Filter by status, and click **Show** to highlight the feature on the board.
@@ -89,6 +93,8 @@ This tab is the lab's own record of how faithfully each feature is simulated. Fi
 | Bluetooth | Not supported | Not modelled |
 | Touch, DAC, hall sensor | Not supported | Also deep-sleep currents |
 
+[screenshot: fig-06.jpg | What is emulated | Learn mode, What is emulated tab.]
+
 ### Lesson notes
 
 Click **Lesson notes** at the bottom of the panel for a one-page lesson on the board. It contains a short summary, a specification table, labelled board highlights, a pin guide, common pitfalls, a first sketch and **Try it** links that open matching examples and missions.
@@ -101,6 +107,8 @@ The pitfalls for the ESP32 DevKit are worth knowing before you wire anything:
 - BOOT is GPIO0. Holding it while pressing EN starts serial download mode.
 
 Two more buttons sit beside Lesson notes: **Take the quiz** opens Quiz mode and **Compare boards** opens Compare mode.
+
+[screenshot: fig-07.jpg | Lesson notes | Lesson notes for the ESP32 DevKit V1.]
 
 ## Quiz & Assemble mode
 
@@ -120,6 +128,8 @@ Answer by clicking the part or pin on the 3D board, or by choosing it from the P
 | Start over | Resets the round, score and streak |
 
 After each answer the panel explains the part, so a wrong answer still teaches something.
+
+[screenshot: fig-08.jpg | Quiz answer feedback | Find the part: the answer highlighted on the board with its explanation.]
 
 ### Assemble & solder
 
@@ -157,6 +167,8 @@ The panel shows parts placed, joints soldered (50 in total) and a timer. A card 
 
 The small capacitors and resistors come pre-soldered.
 
+[screenshot: fig-09.jpg | Assemble and solder | Assemble & solder: the bare board, the kit tray and the step list.]
+
 ## Compare mode
 
 Compare mode is a side-by-side table of the two boards. In each cell the first line describes the real hardware and the "In the lab" line says what the simulator does with it.
@@ -180,3 +192,5 @@ Four capability chips sit above the table: **Wi-Fi Built-in**, **Dual-Core**, **
 | Examples in the lab | 42 | 3 |
 
 The last row of the on-screen table gives three shortcuts per board: **Inspect in 3D**, **Start Guided Mission** and **Take Hardware Quiz**.
+
+[screenshot: fig-10.jpg | Compare boards | Compare mode.]

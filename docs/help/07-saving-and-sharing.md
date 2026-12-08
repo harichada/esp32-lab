@@ -65,7 +65,7 @@ To sign in with email:
 
 Use the same sign-in method to return to an existing account. Accounts using different methods are not automatically linked.
 
-[screenshot: the sign-in window with Continue with Google, Continue with GitHub and the Email address box]
+[screenshot: fig-27.jpg | Sign-in window | The sign-in window.]
 
 If the code does not arrive, click **Resend code** (it may show a countdown first). To start again with a different address, click **Use another email**.
 
@@ -120,3 +120,5 @@ A project address containing `?p=` points at a project stored in your own browse
 - **My Projects.** A new **In your account** block appears above the local list. It shows the sign-in method and a **Save current project to account** button. The lab's own note reads: changes are saved on this device, and saving to the account creates a version you can open on another device, with earlier versions kept. Local projects made as a guest stay in the list.
 
 Saving to the account is a deliberate step. Nothing is uploaded until you press the button.
+
+[screenshot: fig-35.jpg | All parts unlocked | The Parts panel after sign-in, with no locked parts.]

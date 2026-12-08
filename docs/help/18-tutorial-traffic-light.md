@@ -49,6 +49,8 @@ Each LED has its own 220 Ω resistor between the GPIO and the anode. Each cathod
 6. Open the **Code** tab, set **Run as** to Arduino C++ (ESP32), and paste the sketch below.
 7. Click **Run**.
 
+[screenshot: fig-24.jpg | Traffic light circuit | The traffic-light circuit in 2D view.]
+
 ## The sketch
 
 ```cpp
@@ -151,6 +153,8 @@ Traffic light ready - press the WALK button (key w)
 ```
 
 A quick tap may be missed. Hold the button or the key briefly.
+
+[screenshot: fig-25.jpg | Traffic light WALK phase | WALK phase: car light red, pedestrian light green, state changes logged in the Serial tab.]
 
 ## Go further
 

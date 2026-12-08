@@ -18,6 +18,8 @@ With no project open, the Workbench shows **Start a circuit**.
 | Compare / Learn this board / Quiz | Jump to the other modes |
 | Example list | Every example, grouped as Start, Beginner, Intermediate and Advanced |
 
+[screenshot: fig-11.jpg | Workbench start page | The Workbench start page.]
+
 ## Project bar
 
 The project bar shows the project name on the left and these controls on the right.
@@ -57,6 +59,8 @@ A line under the toolbar shows the project's state: "My project" with the last s
 | Fit | Fits the circuit to the view (Shift+F) |
 | Minimap | Shows or hides the minimap |
 
+[screenshot: fig-12.jpg | Blank editor | The editor with a new blank ESP32 project.]
+
 ## Views
 
 | View | What it shows | Editable |
@@ -65,6 +69,10 @@ A line under the toolbar shows the project's state: "My project" with the last s
 | Sch | An automatic schematic with standard symbols. **Tidy** re-lays it out. F mirrors a symbol in the drawing only. | View only |
 | 3D | A 3D bench with the breadboard, board, parts and jumper wires. Camera buttons: 3/4, Top, Front, Fit all. **Probe** attaches a scope probe. | View only |
 | Breadboard | A second schematic layout that follows the breadboard placement | View only |
+
+[screenshot: fig-13.jpg | Schematic view | Schematic view of the Blink circuit.]
+
+[screenshot: fig-14.jpg | 3D view | 3D view of the same circuit.]
 
 ## Parts panel
 
@@ -107,6 +115,8 @@ Select a part to see it in the Inspector. The panel shows:
 
 For the DevKit the Inspector also sets the power source, USB by default.
 
+[screenshot: fig-15.jpg | Parts search and inspector | Parts panel search on the left and the Inspector on the right.]
+
 ## Bottom dock
 
 The dock holds the working tabs. The arrow at its right edge collapses or expands it. Ctrl+1, Ctrl+2 and Ctrl+3 toggle the Parts panel, the Inspector and the dock.
@@ -135,6 +145,8 @@ The Code tab edits `sketch.ino` (Arduino C++) or `sketch.js` (JavaScript). The *
 
 **Advanced** holds a Compiler definitions box for comma-separated flags, such as `SIM`. It affects Arduino C++ builds only.
 
+[screenshot: fig-16.jpg | Code tab | The Code tab with a JavaScript sketch.]
+
 ## Oscilloscope
 
 The Scope tab is a 4-channel mixed-signal instrument.
@@ -158,10 +170,16 @@ The Scope tab is a 4-channel mixed-signal instrument.
 | Channel strips | Volts per division (10 mV to 5 V), position, and a live reading |
 | Measure | Vpp, Vrms, frequency and duty for the probed signal |
 
+[screenshot: fig-17.jpg | Oscilloscope | Oscilloscope showing the square wave on the LED anode of the Blink circuit.]
+
 ## Logic analyser
 
 The Logic tab shows eight digital channels, D0 to D7, each mapped to a GPIO with the lists above the traces. **Decode** can interpret the channels as UART or I²C.
 
+[screenshot: fig-18.jpg | Logic analyser | Logic analyser with GPIO2 toggling.]
+
 ## Parts list
 
 The Parts list tab counts the physical parts in the circuit, including an estimate of jumper wires. **Copy list** copies it as text. Each line has a **Buy on Amazon** link that opens a search for a matching part. Supplies, ground symbols, meters and probes are virtual and are not listed. Check pinout and voltage before buying.
+
+[screenshot: fig-19.jpg | Parts list | Parts list for the Blink circuit.]

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Examples and missions · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Examples and missions · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=3"></head>
 <body>
 <a class="skip" href="#content">Skip to the page</a>
 <header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
@@ -381,6 +381,7 @@
 </tbody>
 </table>
 <p><strong>What the code does</strong> explains the sketch line by line. Closing the panel keeps your step and your edits.</p>
+<figure><img src="img/fig-20.jpg" alt="Missions panel" loading="lazy"><figcaption>The Missions panel with the Blink an external LED mission open.</figcaption></figure>
 <h2 id="two-examples-to-try-after-you-sign-in">Two examples to try after you sign in</h2>
 <h3 id="signed-in-example-oled-weather-station">Signed-in example: OLED weather station</h3>
 <p>Open <strong>Examples</strong> and choose <strong>OLED weather station (BME280)</strong>. The circuit has the DevKit, an SSD1306 OLED and a BME280 sensor on the same I2C bus, plus a PAGE pushbutton.</p>
@@ -391,6 +392,8 @@
 <li>Drag a slider and watch the OLED, the serial line and the forecast follow.</li>
 <li>Press the PAGE button, or the <strong>n</strong> key, to switch between the overview and the history graphs.</li>
 </ol>
+<figure><img src="img/fig-32.jpg" alt="Weather station running" loading="lazy"><figcaption>The weather station running on the emulator, with live readings on the OLED and in the Serial tab.</figcaption></figure>
+<figure><img src="img/fig-33.jpg" alt="BME280 environment sliders" loading="lazy"><figcaption>The BME280 selected: the Environment card and the Inspector both set what the sensor reports.</figcaption></figure>
 <h3 id="signed-in-example-keypad-door-lock">Signed-in example: keypad door lock</h3>
 <p>Choose <strong>Keypad door lock (4×4 keypad + LCD + servo)</strong>. A real Keypad.h sketch scans the membrane keypad on eight GPIOs, shows prompts on a 16×2 I2C LCD and moves a servo bolt. A red LED means locked and a green LED means open.</p>
 <ol>
@@ -399,6 +402,7 @@
 <li>The servo swings the bolt open and the green LED lights. <strong>*</strong> clears the entry and <strong>A</strong> locks again.</li>
 </ol>
 <p>Press each key firmly for a moment. A very short press can be missed.</p>
+<figure><img src="img/fig-34.jpg" alt="Keypad door lock running" loading="lazy"><figcaption>The keypad door lock running, with typed digits shown as stars on the LCD.</figcaption></figure>
 </main></div>
 <footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
 </body></html>

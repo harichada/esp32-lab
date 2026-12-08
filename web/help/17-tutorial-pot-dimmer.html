@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutorial 2 (intermediate): potentiometer dimmer · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutorial 2 (intermediate): potentiometer dimmer · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=3"></head>
 <body>
 <a class="skip" href="#content">Skip to the page</a>
 <header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
@@ -120,6 +120,7 @@ void loop() {
 <li>The LED brightness follows the reading.</li>
 </ul>
 <p>Which end of the slider is "bright" depends on which pot pin you tied to 3V3. Swap the two outer wires to reverse it.</p>
+<figure><img src="img/fig-23.jpg" alt="Pot dimmer running" loading="lazy"><figcaption>The pot dimmer running: wiper slider in the Inspector and readings in the Serial tab.</figcaption></figure>
 <h2 id="go-further">Go further</h2>
 <ul>
 <li>Probe D25 on the scope. PWM is applied as an average drive, so the trace shows the average level and not individual pulses.</li>

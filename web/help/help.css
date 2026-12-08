@@ -39,3 +39,4 @@ footer{border-top:1px solid var(--line);padding:16px 20px;color:var(--mut);font-
   h1{font-size:1.6rem}
 }
 pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;line-height:1.45}pre code{background:none;padding:0}
+figcaption{margin-top:6px;font-size:.88em;color:var(--mut)}
