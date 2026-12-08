@@ -81,4 +81,4 @@ The lab is for learning and trying ideas. Test on a physical board before relyin
 - Power sensors from the 3V3 pin unless their datasheet says otherwise.
 - Use ADC1 pins for analog sensors in projects that also use Wi-Fi.
 
-The full ESP32 pin table is in [Learn, Quiz & Assemble and Compare in detail](14-learn-quiz-compare.md#esp32-devkit-v1-pin-reference).
+The full ESP32 pin table is in [Learn, Quiz and Compare in detail](14-learn-quiz-compare.md#esp32-devkit-v1-pin-reference).

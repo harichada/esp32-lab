@@ -29,7 +29,6 @@
     probe: (p) => isStr(p.channel) && strOrNull(p.target),
     mission: (p) => strOrNull(p.id) && strOrNull(p.step),
     quiz: (p) => !!BOARDS[/** @type {Lab.BoardId} */ (p.board)] && isNum(p.round) && isNum(p.total) && isNum(p.score) && isNum(p.streak) && typeof p.done === 'boolean',
-    assembly: (p) => !!BOARDS[/** @type {Lab.BoardId} */ (p.board)] && isNum(p.placed) && isNum(p.soldered) && isNum(p.parts) && isNum(p.pads) && (p.qc === 'locked' || p.qc === 'ready' || p.qc === 'passed'),
     stimulus: (p) => isStr(p.partId) && isStr(p.key) && (isNum(p.value) || typeof p.value === 'boolean'),
   };
 

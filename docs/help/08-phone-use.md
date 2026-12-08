@@ -6,8 +6,8 @@ The lab works on a phone, with the controls rearranged for a small screen. This 
 
 On a phone the Glass HUD bar wraps onto more than one row, so it is tall.
 
-- Held upright, it takes three rows, and the **Quiz & Assemble** tab is shortened to **Quiz**.
-- Held sideways, it takes two rows, and the tab reads **Quiz & Assemble**.
+- Held upright, it takes three rows.
+- Held sideways, it takes two rows.
 
 If a mode tab is off the edge of the screen, swipe the row of tabs sideways to reach it.
 

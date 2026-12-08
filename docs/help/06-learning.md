@@ -1,6 +1,6 @@
 # Learning
 
-The lab has guided ways to learn as well as free building. This page covers **Missions**, **Learn**, the quizzes, **Quiz & Assemble** and **Compare**.
+The lab has guided ways to learn as well as free building. This page covers **Missions**, **Learn**, the quizzes and **Compare**.
 
 ## Missions
 
@@ -54,11 +54,9 @@ The **Quiz** link on a board card asks questions one at a time, shown as "Questi
 
 If you pick a wrong answer you see: "Not that one. You can still find it, and this question will not count as a first try." Keep going until you find the right one.
 
-## Quiz & Assemble
+## Quiz in the top bar
 
-**Quiz & Assemble** in the top bar has two modes.
-
-### Find the part
+**Quiz** in the top bar opens **Find the part**.
 
 You are asked to find a part on the 3D board.
 
@@ -69,17 +67,6 @@ You are asked to find a part on the 3D board.
 
 The screen shows your progress and result, such as "Round n of m" and "You scored …".
 
-### Assemble & solder
-
-You build the board in 3D from a tray of parts.
-
-1. The lab says "The kit is in the tray. Pick the ringed part to begin." Pick the part that has a ring around it.
-2. Place it on the outlined footprint on the board.
-3. Heat the pad with the soldering iron for about a second.
-4. Follow the on-screen messages for the next part.
-
-There is an optional **Challenge**. When you clear the board you see "Board cleared. Every part is back in the tray."
-
 ## Compare
 
 **Compare** in the top bar puts the ESP32 and the Pico side by side so you can see how they differ. From there you can inspect a board in 3D or click **Start Guided Mission**.
@@ -88,7 +75,7 @@ If the board information is missing you see "The board data could not be loaded.
 
 ## More detail
 
-- Every control in Learn, Quiz & Assemble and Compare: [Learn, Quiz & Assemble and Compare in detail](14-learn-quiz-compare.md).
+- Every control in Learn, Quiz and Compare: [Learn, Quiz and Compare in detail](14-learn-quiz-compare.md).
 - The 3D board explorer: [Boards mode](13-boards-mode.md).
 - Step-by-step builds: [Tutorial 1](16-tutorial-blink.md), [Tutorial 2](17-tutorial-pot-dimmer.md) and [Tutorial 3](18-tutorial-traffic-light.md).
 - The mission panel buttons: [Examples and missions](15-examples-and-missions.md#missions).

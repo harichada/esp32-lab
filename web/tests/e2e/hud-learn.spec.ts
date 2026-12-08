@@ -227,7 +227,7 @@ test('leaving Learn gives the explorer back, and without WebGL2 the documents st
   await expect(page.locator('[data-lpin="VIN"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#hudLearnDetail')).toContainText('5 V input from USB');
   // Through the quiz and back: the quiz clears the board, and the documents agree.
-  await page.locator('#hudModes a', { hasText: 'Quiz & Assemble' }).click();
+  await page.locator('#hudModes a', { hasText: 'Quiz' }).click();
   await page.locator('#hudModes a', { hasText: 'Learn' }).click();
   expect((await learn(page)).selected).toBeNull();
   expect((await explorer(page)).selected).toBeNull();

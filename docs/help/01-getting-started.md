@@ -12,7 +12,7 @@ The bar holds, from left to right:
 
 - The name **ESP32 Circuit Lab**.
 - A board menu with **ESP32-WROOM-32 DevKit** and **RP2040 Raspberry Pi Pico**.
-- Mode tabs: **Boards**, **Workbench**, **Learn**, **Quiz & Assemble**, **Compare**.
+- Mode tabs: **Boards**, **Workbench**, **Learn**, **Quiz**, **Compare**.
 - **Run**, and a status badge that starts as **Idle**.
 - **Examples** (on ESP32 it often reads **Examples (42)**, because it shows how many there are).
 - **Commands**, with **Ctrl K** beside it.
@@ -81,14 +81,14 @@ The top bar stays visible in every mode.
 | Theme (sun icon) | Switches between dark and light themes. |
 | Sign in | Opens the free sign-in window (Google, GitHub or email code). |
 
-Below the bar are the five mode tabs: Boards, Workbench, Learn, Quiz & Assemble, Compare. Each mode has its own address, so you can bookmark or share it.
+Below the bar are the five mode tabs: Boards, Workbench, Learn, Quiz, Compare. Each mode has its own address, so you can bookmark or share it.
 
 | Address ending | Opens |
 | --- | --- |
 | `#boards` | Boards mode |
 | `#workbench` | Workbench mode |
 | `#learn` | Learn mode |
-| `#quiz` | Quiz & Assemble mode |
+| `#quiz` | Quiz mode |
 | `#compare` | Compare mode |
 | `?ex=blink#workbench` | The Blink example in the Workbench. Replace `blink` with another example's id. |
 

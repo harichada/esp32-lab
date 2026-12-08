@@ -151,8 +151,8 @@ test('the bar controls work: tabs route, the board selector switches boards, pal
   await expect(page.locator('#hudBoards')).toBeVisible();
   expect(await page.evaluate(() => (document.getElementById('main') as any).inert)).toBe(true);
 
-  // Quiz & Assemble is the HUD's own panel now; the legacy lesson panel stays shut for it.
-  await page.locator('#hudModes a', { hasText: 'Quiz & Assemble' }).click();
+  // Quiz is the HUD's own panel now; the legacy lesson panel stays shut for it.
+  await page.locator('#hudModes a', { hasText: 'Quiz' }).click();
   await expect(page.locator('#hudQuiz')).toBeVisible();
   await expect(page.locator('#learnPanel')).toBeHidden();
   // Learn and Compare are the HUD's own pages too. The lesson dialog opens only from Lesson notes, and closing it stays on Learn.

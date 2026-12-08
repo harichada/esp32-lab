@@ -14,7 +14,6 @@ type W = {
   LabDiag: { dump: () => { level: string; msg: string }[] };
   HudExplorer: { state: () => any; sample: () => { filled: number; total: number } };
   HudBench3D: { state: () => any };
-  HudAssemble: { state: () => any; sample: () => { filled: number; total: number } };
   HudCompare: { act: (a: string, b: string) => boolean; state: () => any };
   HudShell: { board: () => string; router: { go: (m: string) => void } };
 };
@@ -246,7 +245,7 @@ for (const state of ['idle', 'running with Sign in shown']) {
   });
 }
 
-test('a lost graphics context in the workbench 3D view and in the assembly view pauses, keeps the page usable, and comes back', async ({ page }) => {
+test('a lost graphics context in the workbench 3D view pauses, keeps the page usable, and comes back', async ({ page }) => {
   const errors = await install(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?ui=6&ex=potjs&resume=0#workbench');
@@ -268,29 +267,6 @@ test('a lost graphics context in the workbench 3D view and in the assembly view 
   await expect.poll(async () => (await b3()).stats.frames).toBeGreaterThan(4);
   expect((await b3()).fallback).toBe('');
 
-  // The assembly view: progress survives the loss.
-  await page.evaluate(() => { location.hash = '#quiz'; });
-  await page.locator('#hudQuiz [data-qmode="build"]').click();
-  const asm = () => page.evaluate(() => (window as unknown as W).HudAssemble.state());
-  await expect.poll(async () => (await asm()).ready, { timeout: 30_000 }).toBe(true);
-  await page.locator('#hudAsmKit [data-item="usb"]').click();
-  for (let i = 0; i < 4 && !(await asm()).placedIds.includes('usb'); i++) { await page.locator('#hudAsmPlace').click(); if (!(await asm()).placedIds.includes('usb')) await page.locator('#hudAsmRotate').click(); }
-  await page.locator('#hudAsmAuto').click();                 // one whole step done for the learner: the first part in the kit
-  const kept = (await asm()).progress;
-  expect(kept.placed).toBe(2);
-  await lose('hudAsmCanvas');
-  await expect.poll(async () => (await asm()).stats.lost).toBe(true);
-  await expect(page.locator('#hudAsmSay')).toContainText('Your progress is kept');
-  await page.locator('#hudAsmKit [data-item="en"]').focus();   // the buttons still work with no picture
-  await page.keyboard.press('Enter');
-  expect((await asm()).picked).toBe('en');
-  await page.keyboard.press('Escape');
-  await page.evaluate(() => (window as any).__lose.restoreContext());
-  await expect.poll(async () => (await asm()).stats.lost, { timeout: 15_000 }).toBe(false);
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as W).HudAssemble.sample())).filled).toBeGreaterThan(50);
-  expect((await asm()).progress).toMatchObject({ placed: kept.placed, soldered: kept.soldered });
-  expect((await asm()).placedIds).toContain('usb');
-  expect((await asm()).where.usb).toBe('board');
   expect(errors.filter((e) => !/context lost|CONTEXT_LOST/i.test(e))).toEqual([]);
 });
 
@@ -326,9 +302,7 @@ test('a full tour of the HUD, repeated, releases what it made: contexts, GPU res
     await go('learn'); await page.locator('[data-lfilter="adc"]').click(); await page.locator('[data-lpin="D34"]').click();
     await page.locator('#hudLearnTab-power').click(); await page.locator('#hudLearnTab-emulated').click(); await page.locator('#hudLearnTab-pinout').click(); await page.locator('[data-lfilter="all"]').click();
     await go('compare'); await page.locator('[data-cchip="pio"]').click(); await page.locator('#hudCompareClear').click();
-    await go('quiz'); await page.locator('#hudQuiz [data-qmode="build"]').click();
-    await expect.poll(() => page.evaluate(() => (window as unknown as W).HudAssemble.state().ready), { timeout: 30_000 }).toBe(true);
-    await page.locator('#hudQuiz [data-qmode="find"]').click();
+    await go('quiz'); await expect(page.locator('#hudQuiz')).toBeVisible(); await page.locator('#hudQuizHintBtn').click();
     await go('workbench'); await page.locator('#hudViewSwitch [data-hview="3d"]').click();
     await expect.poll(() => page.evaluate(() => (window as unknown as W).HudBench3D.state().ready), { timeout: 30_000 }).toBe(true);
     await page.waitForTimeout(250);
@@ -349,7 +323,7 @@ test('a full tour of the HUD, repeated, releases what it made: contexts, GPU res
   fs.writeFileSync(path.join(SHOTS, 'resources-tour.json'), JSON.stringify(report, null, 2));
   await info.attach('resources', { body: JSON.stringify(report), contentType: 'application/json' });
   console.log('HUD resource tour: ' + JSON.stringify(report));
-  // The explorer keeps one context for the session; the workbench 3D view and the assembly view release theirs on leaving.
+  // The explorer keeps one context for the session; the workbench 3D view releases its own on leaving.
   expect(end.gpu.live).toBeLessThanOrEqual(base.gpu.live);
   expect(end.gpu.live).toBeLessThanOrEqual(2);
   expect(end.gpu.explorer).toEqual(base.gpu.explorer);
@@ -423,10 +397,9 @@ test('phone: all five tabs are on screen, the legacy header keeps its own height
     expect(m.top[1] - m.top[0]).toBeLessThanOrEqual(60);
     if (m.title !== null) expect(m.title).toBeGreaterThanOrEqual(m.top[1]);
   }
-  // The full name is still what assistive technology and wider screens get.
+  // The tab has the same name at every width.
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator('#hudModes a[data-mode="quiz"]')).toHaveText('Quiz & Assemble');
-  expect(await page.locator('#hudModes a[data-mode="quiz"]').evaluate((a) => (a as HTMLElement).innerText.trim())).toBe('Quiz & Assemble');
+  await expect(page.locator('#hudModes a[data-mode="quiz"]')).toHaveText('Quiz');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?ui=6&resume=0#boards');
@@ -474,7 +447,6 @@ const PAGES: [string, string, (page: Page) => Promise<void>][] = [
   ['workbench', '/?ui=6&ex=potjs&resume=0#workbench', async (page) => { await expect(page.locator('#hudViewSwitch')).toBeVisible(); }],
   ['learn', '/?ui=6&resume=0#learn', async (page) => { await page.locator('[data-lfilter="adc"]').click(); await page.locator('[data-lpin="D34"]').click(); }],
   ['quiz', '/?ui=6&resume=0#quiz', async (page) => { await expect(page.locator('#hudQuiz')).toBeVisible(); await page.locator('#hudQuizHintBtn').click(); }],
-  ['assemble', '/?ui=6&resume=0#quiz', async (page) => { await page.locator('#hudQuiz [data-qmode="build"]').click(); await expect.poll(() => page.evaluate(() => (window as unknown as W).HudAssemble.state().ready), { timeout: 30_000 }).toBe(true); await page.locator('#hudAsmAuto').click(); await page.locator('#hudAsmKit [data-item="usb"]').click(); }],
   ['compare', '/?ui=6&resume=0#compare', async (page) => { await page.locator('[data-cchip="wifi"]').click(); }],
 ];
 for (const [name, url, prepare] of PAGES) {

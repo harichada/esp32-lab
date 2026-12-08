@@ -19,7 +19,6 @@ declare namespace Lab {
     gpioMode: { gpio: number; mode: 'in' | 'out' | 'pwm' | 'adc' };
     net: { kind: string; line: string };
     quiz: { board: BoardId; round: number; total: number; score: number; streak: number; done: boolean };
-    assembly: { board: BoardId; placed: number; soldered: number; parts: number; pads: number; qc: 'locked' | 'ready' | 'passed' };
     /** A person changed a sensor's surroundings. The value is already applied to the part. */
     stimulus: { partId: string; key: string; value: number | boolean };
   }

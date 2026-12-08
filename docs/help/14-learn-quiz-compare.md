@@ -1,4 +1,4 @@
-# Learn, Quiz & Assemble and Compare in detail
+# Learn, Quiz and Compare in detail
 
 This page describes the three learning modes control by control, with the full ESP32 pin table. For a shorter introduction and the missions, see [Learning](06-learning.md).
 
@@ -110,9 +110,9 @@ Two more buttons sit beside Lesson notes: **Take the quiz** opens Quiz mode and 
 
 [screenshot: fig-07.jpg | Lesson notes | Lesson notes for the ESP32 DevKit V1.]
 
-## Quiz & Assemble mode
+## Quiz mode
 
-This mode has two exercises, chosen with the buttons at the top of the right-hand panel: **Find the part** and **Assemble & solder**.
+This mode has one exercise: **Find the part**.
 
 ### Find the part
 
@@ -130,44 +130,6 @@ Answer by clicking the part or pin on the 3D board, or by choosing it from the P
 After each answer the panel explains the part, so a wrong answer still teaches something.
 
 [screenshot: fig-08.jpg | Quiz answer feedback | Find the part: the answer highlighted on the board with its explanation.]
-
-### Assemble & solder
-
-This exercise gives you a bare circuit board and a tray holding an 11-part kit. You place and solder each part in order, low parts first, as on a real kit.
-
-| Step | Part |
-| --- | --- |
-| 1 | Power LED |
-| 2 | On-board LED (GPIO2) |
-| 3 | CP2102 USB-to-UART bridge |
-| 4 | ESP32-WROOM-32 module |
-| 5 | EN button |
-| 6 | BOOT button |
-| 7 | AMS1117 3.3 V regulator |
-| 8 | Micro-USB |
-| 9 | RF shield |
-| 10 | Pin header, top row (15 pins) |
-| 11 | Pin header, bottom row (15 pins) |
-
-For each step:
-
-1. Click the ringed part in the tray to pick it up.
-2. Click **Rotate** if the part needs turning.
-3. Click **Place on footprint**, then solder its joints.
-
-The panel shows parts placed, joints soldered (50 in total) and a timer. A card explains what the current part does.
-
-| Button | Effect |
-| --- | --- |
-| Hint | Points to the next part or footprint |
-| Auto-place next | Places and solders the next part for you |
-| Challenge | Starts a timed run |
-| Power On QC | Runs a scripted check of your finished board. It does not run firmware. |
-| Start over | Returns every part to the tray |
-
-The small capacitors and resistors come pre-soldered.
-
-[screenshot: fig-09.jpg | Assemble and solder | Assemble & solder: the bare board, the kit tray and the step list.]
 
 ## Compare mode
 

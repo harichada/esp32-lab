@@ -30,7 +30,7 @@ This help uses the labels of the live site's default look, called Glass HUD. Pre
 11. [Oscilloscope (Scope)](11-oscilloscope.md)
 12. [Workbench tour](12-workbench-tour.md)
 13. [Boards mode: the 3D board explorer](13-boards-mode.md)
-14. [Learn, Quiz & Assemble and Compare in detail](14-learn-quiz-compare.md)
+14. [Learn, Quiz and Compare in detail](14-learn-quiz-compare.md)
 15. [Examples and missions](15-examples-and-missions.md)
 16. [Tutorial 1 (basic): blink an external LED](16-tutorial-blink.md)
 17. [Tutorial 2 (intermediate): potentiometer dimmer](17-tutorial-pot-dimmer.md)

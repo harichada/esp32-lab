@@ -185,7 +185,6 @@ html[data-ui="6"] #hudBoards.is-fallback .hud-dock{display:none}
   html[data-ui="6"] #hudModes ul{gap:0}
   html[data-ui="6"] #hudModes li{flex:1 1 auto;min-width:0}
   html[data-ui="6"] #hudBar #hudModes a{padding:9px 4px;text-align:center;overflow:hidden;text-overflow:ellipsis}
-  html[data-ui="6"] #hudModes .hud-tab-more{display:none}
   html[data-ui="6"] #hudBar .hud-btn,html[data-ui="6"] #hudBar .hud-primary,html[data-ui="6"] #hudBar .hud-board select{height:40px}
   html[data-ui="6"] #hudBar .hud-icon{width:40px}
   html[data-ui="6"] #hudBar #hudModes a{padding:9px 11px}
