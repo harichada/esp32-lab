@@ -319,10 +319,20 @@
   }
   function onHash() {
     const hash = String(root.location.hash || '').replace(/^#/, '');
-    if (hash === 'home' || (!hash && landing())) { const was = open; show(); if (!was && open) { const h = doc.getElementById('homeTitle'); if (h) h.focus(); } }
+    if (hash === 'home') { const was = open; show(); if (!was && open) { const h = doc.getElementById('homeTitle'); if (h) h.focus(); } }
     else if (MODES.indexOf(hash) >= 0 || !hash) hide();   // Back to an address with no hash is the editor again
   }
-  const landing = () => S.isLanding({ on: true, ui: ui, search: root.location.search, hash: root.location.hash });
+  /** True for the first page load in this browser tab; later loads in the tab are reloads or returns. */
+  function freshVisit() {
+    try {
+      const box = root.clStorage.session;
+      if (box.getItem('esp32lab.homeSeen')) return false;
+      box.setItem('esp32lab.homeSeen', '1');
+      return true;
+    } catch (e) { return false; }
+  }
+  const fresh = freshVisit();
+  const landing = () => S.isLanding({ on: true, ui: ui, search: root.location.search, hash: root.location.hash, fresh: fresh });
 
   /** The editor's own logo becomes the way back to the home. */
   function linkBrand() {
@@ -362,7 +372,7 @@
   if (root.MutationObserver) new root.MutationObserver(() => { linkBrand(); cover(); }).observe(doc.body, { childList: true });
   if (landing()) {
     // Name this history entry, so Back from the editor returns here whatever the editor does to the address.
-    try { if (!root.location.hash) root.history.replaceState(root.history.state, '', root.location.pathname + root.location.search + '#home'); } catch (e) { /* the home still shows */ }
+    try { if (String(root.location.hash) !== '#home') root.history.replaceState(root.history.state, '', root.location.pathname + root.location.search + '#home'); } catch (e) { /* the home still shows */ }
     show();
   }
   whenReady();

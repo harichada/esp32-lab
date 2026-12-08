@@ -3,8 +3,10 @@
 (function (globalRoot) {
   'use strict';
   const root = /** @type {any} */ (globalRoot);
-  /** Query keys that mean "open this circuit", so the visit goes straight to the editor. */
-  const WORK_KEYS = ['ex', 'p', 'missions'];
+  /** Query keys that mean "open this circuit", so the visit goes straight to the editor.
+   * ?p= is not one of them: the editor writes it into the address for the visitor's own project,
+   * so nearly every returning visitor has it, and the home offers that project as "Continue building". */
+  const WORK_KEYS = ['ex', 'missions'];
   const LOOKS = ['', '6'];                       // classic and the Glass HUD; the preview looks keep their own start
   const NOT_PARTS = ['breadboard', 'label', 'ground', 'vcc33', 'vcc5'];
   const INSPIRATION = ['blink', 'weather', 'simon'];
@@ -21,12 +23,16 @@
   };
   const CONTINUE_TEXT = 'Your circuit, just as you left it. Keep building, or try a fresh idea.';
 
-  /** Is the home the first thing this visit shows?
-   * @param {{ on: boolean, ui: string, search: string, hash: string }} o */
+  /** Is the home the first thing this page load shows?
+   * `fresh` is true for the first page load of a browser tab. The editor leaves "#workbench" in the address,
+   * so a bookmark or a reopened tab usually carries it: a fresh visit still lands on the home, while a reload
+   * in the middle of work stays in the editor. Links to another mode (#learn, #boards, ...) are always honoured.
+   * @param {{ on: boolean, ui: string, search: string, hash: string, fresh?: boolean }} o */
   function isLanding(o) {
     if (!o || !o.on || LOOKS.indexOf(String(o.ui || '')) < 0) return false;
     const hash = String(o.hash || '').replace(/^#/, '');
-    if (hash) return hash === 'home';
+    if (hash === 'home') return true;
+    if (hash && !(hash === 'workbench' && o.fresh)) return false;
     let q;
     try { q = new URLSearchParams(String(o.search || '')); } catch (e) { return true; }
     for (const key of WORK_KEYS) if (q.get(key)) return false;

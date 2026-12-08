@@ -250,3 +250,39 @@ test('on a phone the editor\'s floating Run button and dial are not on the home'
   }
   expect(errors).toEqual([]);
 });
+
+test('a returning visitor whose address carries the editor\'s own ?p= and #workbench still lands on the home; a reload mid-work stays in the editor', async ({ page }) => {
+  const errors = await open(page, '/?ui=6');
+  await page.evaluate(async () => { const w = window as any; await w.app.importProject(Object.assign(w.Examples.newBlank('esp32'), { name: 'Bookmarked' })); w.app.cmd.save(); });
+  const id = await page.evaluate(() => String((window as unknown as W).app.proj.id));
+  // A new tab (new session storage) opened on the address the editor leaves behind.
+  const tab = await page.context().newPage();
+  await tab.route(/127\.0\.0\.1:\d+\/(index\.html)?(\?[^#]*)?$/, async (route: Route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: (await res.text()).replace('<head>', '<head>\n<meta name="features" content="home=1">') });
+  });
+  await tab.route('**/auth/session', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ signed_in: false, providers: {}, csrf: '', display_name: '' }) }));
+  await tab.route('**/api/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+  await tab.goto('/?ui=6&p=' + id + '#workbench');
+  await expect.poll(() => tab.evaluate(() => !!(window as unknown as W).app?.cmd)).toBe(true);
+  await expect(tab.locator('#home')).toBeVisible();
+  await expect(tab.locator('#homeStudioTitle')).toHaveText('Bookmarked');
+  await tab.locator('#home .home-primary').click();
+  await expect(tab.locator('#home')).toBeHidden();
+  // Reloading while working keeps the editor.
+  await tab.reload();
+  await expect.poll(() => tab.evaluate(() => !!(window as unknown as W).app?.cmd)).toBe(true);
+  await tab.waitForTimeout(500);
+  await expect(tab.locator('#home')).toBeHidden();
+  // A link to another mode is honoured even in a new tab.
+  const other = await page.context().newPage();
+  await other.route(/127\.0\.0\.1:\d+\/(index\.html)?(\?[^#]*)?$/, async (route: Route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: (await res.text()).replace('<head>', '<head>\n<meta name="features" content="home=1">') });
+  });
+  await other.route('**/api/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+  await other.goto('/?ui=6#boards');
+  await expect.poll(() => other.evaluate(() => !!(window as unknown as W).app?.cmd)).toBe(true);
+  await expect(other.locator('#home')).toBeHidden();
+  expect(errors).toEqual([]);
+});

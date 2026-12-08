@@ -9,8 +9,15 @@ test('the home is the landing view only when its switch is on, in the two looks,
   assert.equal(H.isLanding({ ...base, ui: '' }), true);
   assert.equal(H.isLanding({ ...base, on: false }), false);
   for (const ui of ['2', '3', '4']) assert.equal(H.isLanding({ ...base, ui }), false, ui);
-  for (const search of ['?ex=blink', '?p=abc', '?missions=1', '?ui=6&ex=fade']) assert.equal(H.isLanding({ ...base, search }), false, search);
+  for (const search of ['?ex=blink', '?missions=1', '?ui=6&ex=fade']) assert.equal(H.isLanding({ ...base, search }), false, search);
   assert.equal(H.isLanding({ ...base, search: '?ui=6&resume=0' }), true);
+  // The editor writes ?p= for the visitor's own project, so it must not keep them off the home.
+  assert.equal(H.isLanding({ ...base, search: '?p=abc' }), true);
+  // A fresh tab lands on the home even with the editor's own hash; a reload in the middle of work does not.
+  assert.equal(H.isLanding({ ...base, hash: '#workbench', search: '?p=abc', fresh: true }), true);
+  assert.equal(H.isLanding({ ...base, hash: '#workbench', fresh: false }), false);
+  assert.equal(H.isLanding({ ...base, hash: '#learn', fresh: true }), false);
+  assert.equal(H.isLanding({ ...base, hash: '#workbench', search: '?ex=fade', fresh: true }), false);
   assert.equal(H.isLanding({ ...base, hash: '#home' }), true);
   for (const hash of ['#workbench', '#boards', '#learn', '#main']) assert.equal(H.isLanding({ ...base, hash }), false, hash);
   assert.equal(H.isLanding({ ...base, hash: '#home', search: '?ex=blink' }), true);
