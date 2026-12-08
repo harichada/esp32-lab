@@ -835,6 +835,7 @@
     items = [['Try new UI (Studio Dark)', 'uiSwitch'], ...items];
     if (document.getElementById('missionsPanel')) items.splice(1, 0, ['Missions', 'bMissionsFloat']);
     pop.innerHTML = items.map(([label, id]) => `<button type="button" role="menuitem" data-go="${id}">${label}</button>`).join('');
+    pop.querySelector('[data-go="view:2d"]').insertAdjacentHTML('afterend', app().wireFollowOption('ui2WireFollow', true));
     if (auth && auth.signed_in) {
       const summary = document.createElement('div'); summary.className = 'ui2-account-summary'; summary.setAttribute('role', 'none');
       const name = document.createElement('strong'); name.textContent = auth.display_name || 'Your account';

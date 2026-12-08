@@ -24,6 +24,7 @@
     constructor(svg, hooks) {
       this.svg = svg; this.hooks = hooks; this.lParts = svg.querySelector('#lParts'); this.lWires = svg.querySelector('#lWires'); this.lOver = svg.querySelector('#lOver');
       this.view = { x: -40, y: -40, s: 1 }; this.sel = null; this.multi = new Set(); this._clip = null; this.undoS = []; this.redoS = []; this.mode = null; this.wireColor = 'auto'; this.partEls = new Map(); this.svgCache = new Map(); this.ortho = true; this._shift = false; this._pinIdx = null; this.hoverPin = null; this.warnings = [];
+      this.followConnections = true;
       this.lOver.innerHTML = '<g class="ov-hl"></g><g class="ov-wire"></g>'; this.ovHl = this.lOver.firstChild; this.ovWire = this.lOver.lastChild;
       this.hintEl = svg.parentElement && svg.parentElement.querySelector('.hint'); this.menu = null;
       this._bind();
@@ -318,6 +319,7 @@
     // joint: leave it and say so, instead of quietly leaving the pin open.
     _wireFollowers(before, translating = false) {
       const warnings = [], ends = [], whole = [];
+      if (!this.followConnections) return { ends, whole, warnings };
       const oldAt = new Map();
       for (const [id, pins] of before) {
         for (const pin of pins) {

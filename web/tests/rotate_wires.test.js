@@ -253,6 +253,33 @@ test('a drag does not pick up an unrelated wire as the component passes its endp
   assert.deepEqual(proj.wires[1].b, copy(pinAt(ed.part('LED1'), 'A')));
 });
 
+test('turning follow off leaves the wiring in place; turning it on only moves ends still attached', () => {
+  const { ed } = editorHarness();
+  const proj = blink();
+  proj.wires[1].pts = [{ x: 190, y: 120 }];
+  ed.setProject(proj);
+  const wires = structuredClone(proj.wires), nets = groups(proj);
+  ed.followConnections = false;
+  const gesture = drag(ed, 'LED1');
+  gesture.move(50, 80);
+  assert.deepEqual(proj.wires, wires);
+  gesture.end(50, 80);
+  assert.equal(attached(proj, ed.part('LED1')).length, 0);
+  assert.notDeepEqual(groups(proj), nets);
+  ed.select({ part: 'R1' }); ed.rotateSel(); ed.flipSel('x');
+  assert.deepEqual(proj.wires, wires, 'rotation and physical flip also leave the wire geometry alone');
+  ed.undo(); ed.undo();
+
+  ed.followConnections = true;
+  ed.select({ part: 'LED1' }); ed.nudge(0, 20);
+  assert.deepEqual(proj.wires, wires, 'a detached end does not snap back to the LED');
+  ed.select({ part: 'R1' }); ed.nudge(30, 0);
+  assert.deepEqual(proj.wires[1].a, copy(pinAt(ed.part('R1'), '2')));
+  assert.notDeepEqual(proj.wires[1].a, wires[1].a);
+  assert.deepEqual(proj.wires[1].b, wires[1].b);
+  assert.deepEqual(proj.wires[1].pts, wires[1].pts);
+});
+
 test('moving a component preserves shared stationary joints and reports the ambiguous connection', () => {
   const { ed, box } = editorHarness();
   const proj = blink(), cathode = copy(pinAt(proj.parts[2], 'C'));
@@ -305,4 +332,22 @@ test('moving the breadboard carries its attached wires and bends without moving 
   assert.deepEqual(proj, before);
   ed.redo(); ed.redo();
   assert.deepEqual(proj, after);
+});
+
+test('with follow off, nudging and dragging a breadboard leave both wire ends and all bends fixed', () => {
+  const { ed } = editorHarness();
+  const proj = Examples.EX.blink(), board = proj.parts.find(p => p.type === 'breadboard');
+  ed.setProject(proj); ed.select({ part: board.id });
+  const before = structuredClone(proj);
+  ed.followConnections = false;
+  ed.nudge(-20, -20);
+  const gesture = drag(ed, board.id, { x: 500, y: 105 });
+  gesture.move(-30, -20);
+  assert.deepEqual(proj.wires, before.wires);
+  gesture.end(-30, -20);
+  assert.equal(board.x, before.parts.find(p => p.id === board.id).x - 50);
+  assert.deepEqual(proj.wires, before.wires);
+  ed.undo(); ed.undo();
+  assert.deepEqual(proj, before);
+  assert.equal(ed.followConnections, false);
 });

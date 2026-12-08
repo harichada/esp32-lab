@@ -33,7 +33,7 @@ No new board, backend, project format, or publishing behavior. -->
    ?ui=2 and ?ui=4 win over a saved Studio Dark choice. With Night Bench off, this writes nothing. */
 (function(){try{var q=new URLSearchParams(location.search).get('ui');var forceOff=q==='0'||q==='1'||q==='off';var stored='';try{stored=clStorage.local.getItem('esp32lab.ui')||'';}catch(e){}function metaOn(name){var meta=document.querySelector('meta[name="'+name+'"]');var raw=meta?String(meta.getAttribute('content')||'').trim().toLowerCase():'';return raw==='1'||raw==='true'||raw==='yes'||raw==='on';}var fonts='<link rel="preload" href="fonts/Inter-var.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin>';var ui3=q==='3'||(!forceOff&&q!=='2'&&q!=='4'&&stored==='3');if(ui3){document.documentElement.setAttribute('data-ui','3');window.__UI3=true;document.write(fonts+'<link rel="stylesheet" href="css/ui3.css?v=11">');return;}if(q==='4'||(!forceOff&&q!=='2'&&metaOn('ui4'))){document.documentElement.setAttribute('data-ui','4');window.__UI4=true;document.write(fonts+'<link rel="stylesheet" href="css/ui4.css?v=3">');return;}var meta=document.querySelector('meta[name="ui2"]');var raw=meta?String(meta.getAttribute('content')||'').trim().toLowerCase():'';var server=raw==='1'||raw==='true'||raw==='yes'||raw==='on';var on=q==='2'?true:forceOff?false:server;if(!on)return;document.documentElement.setAttribute('data-ui','2');window.__UI2=true;document.write(fonts+'<link rel="stylesheet" href="css/ui2.css?v=18">');}catch(e){}})();
 </script>
-<link rel="stylesheet" href="css/workbench.css?v=12">
+<link rel="stylesheet" href="css/workbench.css?v=13">
 </head>
 <body>
 <div id="stageBanner" class="stage-banner"><span class="stage-copy">Test version: projects here may be deleted. <a href="/">Use the main site</a> for real work.</span></div>
@@ -184,7 +184,9 @@ No new board, backend, project format, or publishing behavior. -->
   <div id="sideResizer" class="resizer-v" title="Drag to resize"></div>
   <aside id="side" class="panel" aria-label="Inspector">
     <div class="panel-h"><span>Inspector</span><button class="iconbtn sm" data-collapse="side" title="Collapse inspector"><svg class="ic"><use href="#i-panelR"/></svg></button></div>
-    <div class="insp-body on" id="tab-insp"><div id="insp"><div class="empty"><svg class="ic xl"><use href="#i-chip"/></svg><p>Select a part or wire</p><small>Properties, live voltages and pin states appear here.</small></div></div><h2 class="insp-h">Warnings</h2><div id="warnList" class="muted">none</div></div>
+    <div class="insp-body on" id="tab-insp"><div id="insp"><div class="empty"><svg class="ic xl"><use href="#i-chip"/></svg><p>Select a part or wire</p><small>Properties, live voltages and pin states appear here.</small></div></div>
+      <h2 class="insp-h">Wiring</h2><div id="wireFollowSetting"></div>
+      <h2 class="insp-h">Warnings</h2><div id="warnList" class="muted">none</div></div>
   </aside>
   <div class="reopen">
     <button class="iconbtn" data-reopen="palette" title="Show parts"><svg class="ic"><use href="#i-panelL"/></svg></button><button class="iconbtn" data-reopen="dock" title="Show bottom panel"><svg class="ic"><use href="#i-panelB"/></svg></button><button class="iconbtn" data-reopen="side" title="Show inspector"><svg class="ic"><use href="#i-panelR"/></svg></button>
@@ -246,7 +248,7 @@ No new board, backend, project format, or publishing behavior. -->
 <script src="js/bom.js?v=44"></script>
 <script src="js/projects.js?v=54"></script>
 <script src="js/pinch.js?v=65"></script>
-<script src="js/editor.js?v=82"></script>
+<script src="js/editor.js?v=83"></script>
 <script src="js/codeview.js?v=40"></script>
 <script src="js/ui.js?v=67"></script>
 <script src="js/netlist.js?v=51"></script>
@@ -260,10 +262,10 @@ No new board, backend, project format, or publishing behavior. -->
 </script>
 <script src="js/viewchrome.js?v=2"></script>
 <script src="js/boards.js?v=11"></script>
-<script src="js/app.js?v=127"></script>
-<script src="js/mobile.js?v=74"></script>
+<script src="js/app.js?v=128"></script>
+<script src="js/mobile.js?v=75"></script>
 <script src="js/uitoggle.js?v=2"></script>
-<script>if(window.__UI2)document.write('<script src="js/ui2.js?v=28"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=18"><\/script>');if(window.__UI4)document.write('<script src="js/ui4/boardart.js?v=2"><\/script><script src="js/ui4.js?v=7"><\/script>');</script>
+<script>if(window.__UI2)document.write('<script src="js/ui2.js?v=29"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=19"><\/script>');if(window.__UI4)document.write('<script src="js/ui4/boardart.js?v=2"><\/script><script src="js/ui4.js?v=7"><\/script>');</script>
 <script src="js/auth.js?v=10"></script>
 <script>
 /* Missions. Default off. SIM_MISSIONS=1 injects meta name=missions. ?missions=1 forces this visit.

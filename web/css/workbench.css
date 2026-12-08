@@ -329,6 +329,11 @@ html:root:root:root #insp .empty > .ic {width:44px;height:44px;padding:10px;bord
 html:root:root:root #insp .empty p {font:600 var(--type-body)/1.4 var(--font);margin:0;color:var(--txt)}
 html:root:root:root #insp .empty small {font:400 var(--type-control)/1.6 var(--font);max-width:26ch}
 html:root:root:root .insp-h {padding-top:16px;border-top:1px solid var(--line);margin-top:20px}
+html:root:root:root .wire-follow-option {display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:8px;border-radius:8px;cursor:pointer}
+html:root:root:root .wire-follow-option:hover {background:var(--l2)}
+html:root:root:root .wire-follow-option input {flex:none;margin:3px 0 0}
+html:root:root:root .wire-follow-option strong {display:block;font:600 var(--type-control)/1.45 var(--font);color:var(--txt)}
+html:root:root:root .wire-follow-option small {display:block;margin-top:2px;font:400 var(--type-label)/1.5 var(--font);color:var(--txt2)}
 html:root:root:root .warning-clear {display:inline-flex;align-items:center;gap:7px;font:400 var(--type-label)/1.5 var(--font);color:var(--txt2)}
 html:root:root:root .warning-clear::before {content:'';width:5px;height:5px;border-radius:50%;background:var(--ok);flex:none}
 html:root:root:root #ro,html:root:root:root table.pins {font-family:var(--mono);font-size:var(--type-label)}

@@ -387,14 +387,63 @@ test('parts search, pin-to-pin wiring, undo, and export use the actual editor', 
     await page.mouse.up();
     await page.locator('#bUndo').click();
     expect(await wireState()).toEqual(beforeMove);
+    const follow = page.getByRole('checkbox', { name: 'Follow connections' });
+    await expect(follow).toBeChecked();
+    await follow.uncheck();
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + 60, y + 40, { steps: 6 }); await page.mouse.up();
+    const detached = await wireState();
+    expect(detached.part).not.toEqual(beforeMove.part);
+    expect(detached.pin).not.toEqual(detached.wire.b);
+    expect(detached.wire).toEqual(beforeMove.wire);
+    await follow.check();
+    expect(await wireState()).toEqual(detached);
+    await page.locator('#bUndo').click();
+    expect(await wireState()).toEqual(beforeMove);
     await page.locator('#bRedo').click();
-    expect(await wireState()).toEqual(moving);
+    expect(await wireState()).toEqual(detached);
     await page.locator('#bSave').click();
     const download = page.waitForEvent('download');
     await page.locator('#bDownload').click();
     expect((await download).suggestedFilename()).toMatch(/\.json$/);
     expect(errors).toEqual([]);
 });
+
+for (const ui of [0, 2, 3, 4]) {
+  test(`wire follow is one persistent desktop and phone preference in UI ${ui}`, async ({ page }) => {
+    const errors = await install(page);
+    const phone = { width: 390, height: 844 }, desktop = { width: 1440, height: 1000 };
+    const more = page.locator(ui === 2 ? '#ui2Phone [data-a="more"]' : ui === 3 ? '#ui3tabs [data-phone="more"]' : '#benchPhone [data-bench="more"]');
+    const sheet = page.locator(ui === 2 ? '#ui2Pop' : ui === 3 ? '#ui3more' : '#mMore');
+    const mobileSetting = sheet.getByRole(ui === 2 ? 'menuitemcheckbox' : 'checkbox', { name: 'Follow connections' });
+    const inspectorSetting = page.locator('#side').getByRole('checkbox', { name: 'Follow connections' });
+    await page.setViewportSize(phone);
+    await page.goto(`/?ui=${ui}&ex=blink&resume=0`);
+    await ready(page);
+    await expect.poll(() => page.evaluate(() => (window as LabWindow).app.proj?.parts.length || 0)).toBeGreaterThan(0);
+    const circuit = () => page.evaluate(() => JSON.stringify((window as LabWindow).app.proj));
+    const original = await circuit();
+    await more.click();
+    await expect(mobileSetting).toBeChecked();
+    await mobileSetting.uncheck();
+    expect(await circuit()).toBe(original);
+    await page.reload();
+    await ready(page);
+    await more.click();
+    await expect(mobileSetting).not.toBeChecked();
+    if (ui === 3) await sheet.locator('[data-go="close"]').click();
+    await page.setViewportSize(desktop);
+    if (ui === 2) await page.locator('#ui2SideTabs [data-side="props"]').click();
+    await expect(inspectorSetting).not.toBeChecked();
+    await inspectorSetting.focus();
+    await page.keyboard.press('Space');
+    await expect(inspectorSetting).toBeChecked();
+    await page.setViewportSize(phone);
+    await more.click();
+    await expect(mobileSetting).toBeChecked();
+    expect(errors).toEqual([]);
+  });
+}
 
 test('theme preferences survive reload and learning views share the warm system', async ({ page }) => {
   await install(page);

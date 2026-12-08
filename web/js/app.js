@@ -19,6 +19,10 @@ async function fetchRetry(u, o, n = 4) {
   const STORE = 'esp32lab.project.v1';
   const store = new Projects.ProjectStore();
   const app = window.app = { store, readOnly: false, saveState: 'saved', netlog: new NetLogMod.NetLog(), proj: null, sim: null, world: new Devices.MockWorld(), run: null, serialText: '', file: 'sketch', irFrames: [], lastBits: null };
+  app.wireFollowOption = (id, menuItem = false) => `<label class="wire-follow-option">
+    <input type="checkbox" id="${id}" data-wire-follow${menuItem ? ' role="menuitemcheckbox"' : ''} aria-labelledby="${id}Label" aria-describedby="${id}Hint"${app.editor.followConnections ? ' checked' : ''}>
+    <span><strong id="${id}Label">Follow connections</strong><small id="${id}Hint">Turn off to leave wires in place when you move a part or breadboard.</small></span>
+  </label>`;
   const buzzerAudio = app.buzzerAudio = new window.BuzzerAudio();
   function enableBuzzerAudio() {
     if (app.proj && app.proj.parts.some(p => p.type === 'buzzer' && p.props.audible === true)) {
@@ -2395,6 +2399,15 @@ async function fetchRetry(u, o, n = 4) {
     setupViewToggle();
     app.cmd = { run: startRun, stop: stopRun, restart: () => { stopRun(); startRun(); }, save, projects: projectsDialog, loadExample, makeCopy: () => makeCopy(false), toast, download, view3d: () => setViewMode('3d'), view2d: () => setViewMode('2d'), viewSch: () => setViewMode('schematic') };
     $('#cbOrtho').checked = clStorage.local.getItem('esp32lab.ortho') !== '0'; app.editor.ortho = $('#cbOrtho').checked; $('#cbOrtho').onchange = (e) => { app.editor.ortho = e.target.checked; clStorage.local.setItem('esp32lab.ortho', e.target.checked ? '1' : '0'); };
+    app.editor.followConnections = clStorage.local.getItem('esp32lab.wireFollow') !== '0';
+    $('#wireFollowSetting').innerHTML = app.wireFollowOption('cbWireFollow');
+    document.addEventListener('change', (e) => {
+      if (!e.target.matches('input[data-wire-follow]')) return;
+      const on = e.target.checked;
+      app.editor.followConnections = on;
+      document.querySelectorAll('input[data-wire-follow]').forEach(input => { input.checked = on; });
+      clStorage.local.setItem('esp32lab.wireFollow', on ? '1' : '0');
+    });
     app.editor.setHint();
     $('#code').addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); if (!beforeEdit()) return; const t = e.target, s = t.selectionStart; t.setRangeText('  ', s, t.selectionEnd, 'end'); syncCode(); autosave(); } });
     $('#serialIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { sendRun({ t: 'uart', d: e.target.value + '\n' }); serialAppend('» ' + e.target.value + '\n'); e.target.value = ''; } });

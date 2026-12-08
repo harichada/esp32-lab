@@ -2,6 +2,7 @@
 import asyncio, io, json, os, shutil, sys, tempfile, unittest
 from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
+from unittest.mock import AsyncMock, call, patch
 
 os.environ.setdefault('SIM_PREWARM', '0')
 os.environ.setdefault('SIM_NETSTACK_WARM', '0')
@@ -201,6 +202,56 @@ class CompileQueueTests(unittest.TestCase):
                 return
             await asyncio.sleep(0.01)
         self.fail('condition was not met')
+
+
+class StartupPrewarmTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='starter-prewarm-')
+        self.site = Path(self.tmp.name)
+        (self.site / 'examples').mkdir()
+        self.blink = 'void setup(){pinMode(2,OUTPUT);}\nvoid loop(){digitalWrite(2,HIGH);}\n'
+        (self.site / 'examples' / 'Blink.ino').write_text(self.blink, encoding='utf-8')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    async def test_startup_preserves_core_warm_and_seeds_the_exact_starter_firmware(self):
+        buf = io.StringIO()
+        with patch.dict(os.environ, {'SIM_PREWARM': '1'}), \
+                patch.object(server, 'SITE', self.site), \
+                patch.object(server, '_compile_request', new=AsyncMock(return_value={'ok': True})) as compile_, \
+                patch.object(server, '_warm_netstack', new=AsyncMock()) as network, \
+                redirect_stdout(buf):
+            await server._startup_compiles()
+        compile_.assert_has_awaits([
+            call({'sketch': 'void setup(){}\nvoid loop(){}'}),
+            call({'sketch': self.blink}),
+        ])
+        self.assertEqual(compile_.await_count, 2)
+        network.assert_awaited_once()
+        self.assertEqual(buf.getvalue().count('prewarm compile done'), 2)
+
+    async def test_failed_warmup_is_not_reported_as_done_or_followed_by_another_compile(self):
+        failure = server.JSONResponse({'ok': False, 'log': 'compile timed out'}, 504)
+        buf = io.StringIO()
+        with patch.dict(os.environ, {'SIM_PREWARM': '1'}), \
+                patch.object(server, 'SITE', self.site), \
+                patch.object(server, '_compile_request', new=AsyncMock(return_value=failure)) as compile_, \
+                patch.object(server, '_warm_netstack', new=AsyncMock()) as network, \
+                redirect_stdout(buf):
+            await server._startup_compiles()
+        compile_.assert_awaited_once()
+        network.assert_awaited_once()
+        self.assertIn('prewarm failed:', buf.getvalue())
+        self.assertNotIn('prewarm compile done', buf.getvalue())
+
+    async def test_flag_off_skips_both_core_and_starter_warmups(self):
+        with patch.dict(os.environ, {'SIM_PREWARM': '0'}), \
+                patch.object(server, '_compile_request', new=AsyncMock()) as compile_, \
+                patch.object(server, '_warm_netstack', new=AsyncMock()) as network:
+            await server._startup_compiles()
+        compile_.assert_not_awaited()
+        network.assert_awaited_once()
 
 
 if __name__ == '__main__':

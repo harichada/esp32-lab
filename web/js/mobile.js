@@ -202,6 +202,7 @@
     ex.onchange = () => { const v = ex.value; ex.value = ''; if (!v) return; const s = $('#selExample'); s.value = v; s.dispatchEvent(new Event('change')); setSheet(null); };
     $('#mWire').append($('#selWireColor').cloneNode(true)); const wc = $('#mWire select'); wc.id = 'mWireColor'; wc.value = $('#selWireColor').value; wc.onchange = () => { const s = $('#selWireColor'); s.value = wc.value; s.dispatchEvent(new Event('change')); };
     for (const id of ['cbOrtho', 'cbFlow']) { const src = $('#' + id), l = document.createElement('label'); l.className = 'm-sw'; l.innerHTML = `<input type="checkbox"><span>${id === 'cbOrtho' ? 'Right-angle wires' : 'Animate current flow'}</span>`; const c = l.firstChild; c.checked = src.checked; c.onchange = () => { if (src.checked !== c.checked) src.click(); }; $('#mWire').append(l); }
+    $('#mWire').insertAdjacentHTML('beforeend', app.wireFollowOption('mWireFollow'));
     $('#mHap').checked = clStorage.local.getItem('esp32lab.haptics') !== '0'; $('#mHap').onchange = (e) => clStorage.local.setItem('esp32lab.haptics', e.target.checked ? '1' : '0');
     $('#mSnd').checked = clStorage.local.getItem('esp32lab.sound') === '1'; $('#mSnd').onchange = (e) => { clStorage.local.setItem('esp32lab.sound', e.target.checked ? '1' : '0'); sound(660); };
     new MutationObserver(() => { $('#mConn').className = $('#connDot').className; $('#mConn').title = $('#connDot').title; }).observe($('#connDot'), { attributes: true });

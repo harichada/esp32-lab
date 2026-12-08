@@ -588,11 +588,16 @@ async def _prewarm():
         asyncio.get_event_loop().create_task(_startup_compiles())
 
 async def _startup_compiles():
-    """Blink core warm, then the browser's network archive. Neither blocks startup."""
+    """Warm the core and exact starter firmware, then the browser's network archive."""
     if os.environ.get('SIM_PREWARM', '1') == '1':
         try:
-            await _compile_request({'sketch': 'void setup(){}\nvoid loop(){}'})
-            print('prewarm compile done', flush=True)
+            for sample in (None, SITE / 'examples' / 'Blink.ino'):
+                sketch = sample.read_text(encoding='utf-8') if sample is not None else 'void setup(){}\nvoid loop(){}'
+                result = await _compile_request({'sketch': sketch})
+                if not isinstance(result, dict) or result.get('ok') is not True:
+                    print('prewarm failed:', getattr(result, 'body', result), flush=True)
+                    break
+                print('prewarm compile done', flush=True)
         except Exception as e:
             print('prewarm failed:', repr(e), flush=True)
     try:
