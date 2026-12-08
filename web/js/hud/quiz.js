@@ -1,4 +1,6 @@
-/* Quiz (?ui=6#quiz). Find the part: fault-finding scenarios answered on the live 3D board in the explorer.
+/* Quiz & Assemble (?ui=6#quiz). Two exercises on the procedural boards:
+ *   Find the part: fault-finding scenarios answered on the live 3D board in the explorer.
+ *   Assemble and solder: the bare board, built up by hand (js/hud/assemble.js).
  * Rounds, hints, and explanations come from Lab3D.quizbank, which reads only the board schema. */
 (function (globalRoot) {
   'use strict';
@@ -8,7 +10,8 @@
 
   /** @type {HTMLElement | null} */ let stage = null;     // #hudBoards
   /** @type {HTMLElement | null} */ let panel = null;
-  let active = false, board = /** @type {Lab.BoardId} */ ('esp32'), seed = 0;
+  /** @type {HTMLElement | null} */ let asmView = null;
+  let active = false, mode = 'find', board = /** @type {Lab.BoardId} */ ('esp32'), seed = 0;
   /** @type {any[]} */ let rounds = [];
   let index = 0, score = 0, streak = 0, best = 0, wrong = 0, hintsUsed = 0, answered = false, firstTries = 0;
   /** @type {(() => void)[]} */ const offs = [];
@@ -24,8 +27,19 @@
     if (b) b.emit('quiz', { board: board, round: Math.min(index + 1, rounds.length), total: rounds.length, score: score, streak: streak, done: index >= rounds.length });
   }
 
+  /** The Assemble & solder exercise is offered only when its feature switch is on and its scripts loaded. */
+  const asmOn = () => !!(root.Features && root.Features.on('assemble') && root.HudAssemble);
+
   function markup() {
-    return '<h3 id="hudQuizTitle">Quiz: find the part</h3>' +
+    if (!asmOn()) return '<h3 id="hudQuizTitle">Quiz: find the part</h3>' + findMarkup();
+    return '<h3 id="hudQuizTitle">Quiz &amp; Assemble</h3>' +
+      '<div class="hud-seg" role="group" aria-label="Exercise">' +
+        '<button type="button" data-qmode="find" aria-pressed="true">Find the part</button>' +
+        '<button type="button" data-qmode="build" aria-pressed="false">Assemble &amp; solder</button>' +
+      '</div>' + findMarkup();
+  }
+  function findMarkup() {
+    return '' +
       '<div id="hudFind">' +
         '<p class="hud-quiz-meta"><span id="hudQuizRound"></span> · Score <output id="hudQuizScore">0</output> · Streak <output id="hudQuizStreak">0</output></p>' +
         '<p id="hudQuizPrompt" class="hud-quiz-prompt" tabindex="-1"></p>' +
@@ -38,7 +52,8 @@
           '<button type="button" class="hud-chip" id="hudQuizRestart">Start over</button>' +
         '</div>' +
         '<p class="hud-quiz-note">Answer by clicking the part or pin on the board, or by choosing it from the Parts and Pins lists beside it.</p>' +
-      '</div>';
+      '</div>' +
+      (asmOn() ? '<div id="hudBuild" hidden></div>' : '');
   }
 
   // ---------------- find the part ----------------
@@ -74,7 +89,7 @@
   /** @param {{ kind: 'pin' | 'component', id: string }} t */
   function answer(t) {
     const s = schema(), r = rounds[index];
-    if (!active || !s || !r || answered || !panel) return;
+    if (!active || mode !== 'find' || !s || !r || answered || !panel) return;
     const fb = $('#hudQuizFeedback'), bank = L().quizbank;
     if (bank.isRight(r, t)) {
       const pts = bank.points(wrong, hintsUsed), first = wrong === 0 && hintsUsed === 0;
@@ -123,16 +138,32 @@
     $('#hudQuizPrompt').focus();
   }
 
-  /** Hand the explorer's board to the quiz and start a game. */
-  function begin() {
-    const E = X();
-    if (E) { E.setBoard(board); E.setChallenge(answer); E.show(); }
-    startFind(seed || 1);
+  // ---------------- mode switch ----------------
+  /** @param {string} next find or build */
+  function setMode(next) {
+    if (!panel || !stage || (next !== 'find' && next !== 'build')) return;
+    mode = asmOn() ? next : 'find';
+    panel.querySelectorAll('[data-qmode]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-qmode') === mode)));
+    $('#hudFind').hidden = mode !== 'find';
+    const build = $('#hudBuild');
+    if (build) build.hidden = mode !== 'build';
+    stage.classList.toggle('is-build', mode === 'build');
+    const A = root.HudAssemble, E = X();
+    if (mode === 'build') {
+      if (E) { E.setChallenge(null); E.hide(); }
+      if (A && asmView) A.enter(asmView, $('#hudBuild'), board);
+    } else {
+      if (A) A.leave();                 // releases the assembly view's meshes, buffers, context, and listeners
+      if (E) { E.setBoard(board); E.setChallenge(answer); E.show(); }
+      startFind(seed || 1);
+    }
   }
 
   function onClick(/** @type {MouseEvent} */ e) {
     const t = /** @type {HTMLElement} */ (e.target);
     if (!t.closest) return;
+    const m = t.closest('[data-qmode]');
+    if (m) { setMode(String(m.getAttribute('data-qmode'))); return; }
     if (t.closest('#hudQuizHintBtn')) hint();
     else if (t.closest('#hudQuizSkip')) reveal();
     else if (t.closest('#hudQuizNext')) next();
@@ -144,6 +175,11 @@
     mount(el) {
       if (panel) return;
       stage = el;
+      if (asmOn()) {
+        asmView = doc.createElement('div');
+        asmView.id = 'hudAssemble';
+        asmView.hidden = true;
+      }
       panel = doc.createElement('div');
       panel.id = 'hudQuiz';
       panel.className = 'hud-panel hud-quiz';
@@ -151,11 +187,12 @@
       panel.setAttribute('aria-labelledby', 'hudQuizTitle');
       panel.hidden = true;
       panel.innerHTML = markup();
+      if (asmView) el.appendChild(asmView);
       el.appendChild(panel);
       panel.addEventListener('click', onClick);
       offs.push(() => { if (panel) panel.removeEventListener('click', onClick); });
     },
-    /** Open the quiz for a board. @param {Lab.BoardId} id @param {{ seed?: number }} [o] */
+    /** Open the quiz for a board. @param {Lab.BoardId} id @param {{ seed?: number, mode?: string }} [o] */
     enter(id, o) {
       if (!panel || !stage) return;
       board = id === 'pico' ? 'pico' : 'esp32';
@@ -163,27 +200,29 @@
       seed = (o && o.seed) || seed || (Date.now() % 100000) + 1;
       panel.hidden = false;
       stage.classList.add('is-quizmode');
-      begin();
+      setMode((o && o.mode) || mode);
     },
-    /** Close it and end the challenge. */
+    /** Close it. Ends the challenge and releases everything the assembly view made. */
     leave() {
       if (!active) return;
       active = false;
+      if (root.HudAssemble) root.HudAssemble.leave();
       if (X()) X().setChallenge(null);
       if (panel) panel.hidden = true;
-      if (stage) stage.classList.remove('is-quizmode');
+      if (stage) stage.classList.remove('is-quizmode', 'is-build');
     },
     /** @param {Lab.BoardId} id */
-    setBoard(id) { if (active && id !== board) { board = id === 'pico' ? 'pico' : 'esp32'; begin(); } },
+    setBoard(id) { if (active && id !== board) { board = id === 'pico' ? 'pico' : 'esp32'; setMode(mode); } },
     /** Restart Find the Part with a known order. @param {number} withSeed */
-    restart(withSeed) { if (active) startFind(withSeed); },
+    restart(withSeed) { if (active && mode === 'find') startFind(withSeed); },
+    setMode: setMode,
     answer: answer,
     state: () => ({
-      active: active, board: board, seed: seed, round: index, total: rounds.length, score: score, streak: streak, best: best,
+      active: active, mode: mode, board: board, seed: seed, round: index, total: rounds.length, score: score, streak: streak, best: best,
       wrong: wrong, hints: hintsUsed, answered: answered, done: index >= rounds.length && rounds.length > 0,
       current: rounds[index] ? { id: rounds[index].id, prompt: rounds[index].prompt, accept: rounds[index].accept } : null,
     }),
-    dispose() { api.leave(); for (const off of offs.splice(0)) off(); if (panel) panel.remove(); panel = null; stage = null; },
+    dispose() { api.leave(); for (const off of offs.splice(0)) off(); if (panel) panel.remove(); if (asmView) asmView.remove(); panel = null; asmView = null; stage = null; },
   };
   root.HudQuiz = api;
 })(typeof window !== 'undefined' ? window : globalThis);

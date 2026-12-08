@@ -74,6 +74,9 @@ async function fetchRetry(u, o, n = 4) {
     else root.removeAttribute('data-example-ready');
   }
   async function loadExample(k, opts) {
+    if (window.Features && Features.examplesLimited()) { try { await ensureExamples(); } catch (e) { console.warn(e); } }
+    if (window.Boards && Boards.tagAll) Boards.tagAll();
+    if (window.Features && Features.exampleBlocked(k)) { toast('That example is not available right now.', true); return false; }
     // A click on a locked example opens sign-in and leaves the current circuit
     // alone. A shared link (?ex=) still draws the circuit; Run stays blocked.
     if (!(opts && opts.keepLocked) && window.GuestParts && GuestParts.exampleLocked(k)) {
@@ -2269,6 +2272,7 @@ async function fetchRetry(u, o, n = 4) {
   function fillExamples() {
     const sel = document.getElementById('selExample');
     if (!sel || !window.Examples) return;
+    if (window.Boards && Boards.tagAll) Boards.tagAll();   // also drops examples an admin has switched off
     const grp = {};
     for (const [k, n, c] of Examples.LIST) {
       const locked = window.GuestParts && GuestParts.exampleLocked(k);
@@ -2681,10 +2685,11 @@ async function fetchRetry(u, o, n = 4) {
     const reg = window.PartsReg, E = window.Examples;
     if (!reg || !reg.EXS || !E || !E.EX || !E.LIST) return;
     for (const [key, name, factory, group] of reg.EXS) {
-      if (E.EX[key]) continue;
+      if (E.EX[key] || (window.Features && Features.exampleBlocked(key))) continue;
       E.EX[key] = factory;
       if (!E.LIST.some((row) => row[0] === key)) E.LIST.push(group ? [key, name, group] : [key, name]);
     }
+    if (window.Boards && Boards.tagAll) Boards.tagAll();
   }
   let examplesReady = null, partsReady = null;
   function ensureExamples() {

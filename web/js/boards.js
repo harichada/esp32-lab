@@ -38,6 +38,7 @@
     return (root.Examples && root.Examples.LIST) || [];
   }
   function tagAll() {
+    if (root.Features && root.Examples) root.Features.pruneExamples(root.Examples, levelOf);
     for (const row of list()) {
       if (!row || row[3]) continue;
       row[3] = String(row[0] || '').indexOf('pico-') === 0 ? 'pico' : 'esp32';
@@ -232,8 +233,10 @@
       const starter = choice.board === 'pico'
         ? '<button type="button" class="board-choice board-primary" data-ex="pico-blink"><strong>Open Pico Blink</strong><span class="board-line">The starter sketch. It blinks an LED on GP15 and the onboard LED on GP25.</span></button>'
         : '<button type="button" class="board-choice board-primary" data-ex="blink"><strong>Open Blink</strong><span class="board-line">The starter sketch. It blinks the LED on GPIO 2.</span></button>';
+      tagAll();
+      const starterOff = !!(root.Features && root.Features.exampleBlocked(info.starter));
       const change = choice.single ? '' : '<button type="button" data-change="1">Change board</button>';
-      body.innerHTML = presentation(choice.board) + '<div class="board-actions">' + starter +
+      body.innerHTML = presentation(choice.board) + '<div class="board-actions">' + (starterOff ? '' : starter) +
         '<button type="button" data-blank="' + choice.board + '">New blank project</button>' + change +
         '</div><div class="board-groups" id="boardGallery">' + galleryHtml(choice.board, 'board-ex') + '</div>';
     }

@@ -1,0 +1,13 @@
+/* Controls of features an admin has switched off. js/features.js puts "nof-<key>" on <html> for each one. */
+html.nof-help #bHelp,html.nof-help #hudHelp,html.nof-help #legalFoot a[href^="help/"],html.nof-help .m-legal a[href^="help/"]{display:none!important}
+html.nof-scope #tabs [data-tab="scope"],html.nof-scope #hudTabLogic,html.nof-scope #telStrip,html.nof-scope [data-probe],html.nof-scope [data-watch],
+html.nof-scope #mMore [data-d="scope"],html.nof-scope [data-m="scope"],html.nof-scope [data-bench="scope"]{display:none!important}
+html.nof-net #tabs [data-tab="net"],html.nof-net #tabs [data-tab="dev"],html.nof-net #mMore [data-d="net"],html.nof-net #mMore [data-d="dev"]{display:none!important}
+html.nof-bom #tabs [data-tab="bom"],html.nof-bom #mMore [data-d="bom"]{display:none!important}
+html.nof-amazon .bom-a{display:none!important}
+html.nof-view3d #bView3d,html.nof-view3d #hudViewSwitch [data-hview="3d"]{display:none!important}
+html.nof-schematic #bViewSch,html.nof-schematic #hudViewSwitch [data-hview="sch"],html.nof-schematic #hudViewSwitch [data-hview="bb"]{display:none!important}
+html.nof-uitoggle .ui-switch,html.nof-uitoggle #mMore .m-grp:has(#mTryUi){display:none!important}
+html.nof-scope #ui2DockBar [data-tab="scope"],html.nof-scope .ui2-phone-tabs [data-tab="scope"]{display:none!important}
+html.nof-net #ui2DockBar [data-tab="net"],html.nof-net #ui2DockBar [data-tab="dev"],html.nof-net .ui2-phone-tabs [data-tab="net"],html.nof-net .ui2-phone-tabs [data-tab="dev"]{display:none!important}
+html.nof-bom #ui2DockBar [data-tab="bom"],html.nof-bom .ui2-phone-tabs [data-tab="bom"]{display:none!important}

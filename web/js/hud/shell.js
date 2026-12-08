@@ -7,7 +7,7 @@
   const doc = /** @type {Document} */ (root.document);
   if (!doc || doc.documentElement.getAttribute('data-ui') !== '6') return;
 
-  const TABS = [['boards', 'Boards'], ['workbench', 'Workbench'], ['learn', 'Learn'], ['quiz', 'Quiz'], ['compare', 'Compare']];
+  const TABS = [['boards', 'Boards'], ['workbench', 'Workbench'], ['learn', 'Learn'], ['quiz', root.Features && root.Features.on('assemble') ? 'Quiz & Assemble' : 'Quiz'], ['compare', 'Compare']].filter((t) => !(root.Features && root.Features.modeOff(t[0])));
   const BOARD_TITLES = { esp32: 'ESP32-WROOM-32 DevKit', pico: 'RP2040 Raspberry Pi Pico' };
   /** Legacy regions that sit under the explorer and must not take focus while it covers them. */
   const COVERED = ['#top', '#main', '#legalFoot', '#benchPhone'];
@@ -41,7 +41,7 @@
       '<span class="hud-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>ESP32 Circuit Lab</span></span>' +
       '<label class="hud-board"><span class="sr-only">Active board</span><select id="hudBoard"></select></label>' +
       '<nav id="hudModes" aria-label="Lab modes"><ul>' + TABS.map((t) =>
-        '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + t[1] + '</a></li>').join('') + '</ul></nav>' +
+        '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + t[1].replace(/ (&.*)$/, '<span class="hud-tab-more"> $1</span>').replace('&', '&amp;') + '</a></li>').join('') + '</ul></nav>' +
       '<span class="hud-spring"></span>' +
       '<button type="button" id="hudRun" class="hud-primary"><span class="hud-run-ic" aria-hidden="true">▶</span><span id="hudRunText">Run</span></button>' +
       '<span id="hudBadge" class="hud-badge" data-state="idle">Idle</span>' +

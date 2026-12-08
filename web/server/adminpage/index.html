@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Feature switches · ESP32 Circuit Lab admin</title>
+<link rel="stylesheet" href="admin-assets/admin.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the switches</a>
+<header>
+  <div>
+    <h1>Feature switches</h1>
+    <p id="who" class="muted"></p>
+  </div>
+  <a class="btn" href="./">Open the lab</a>
+</header>
+<main id="main">
+  <p class="lead">Turn a feature on or off for every visitor. A change applies the next time a page is loaded; nothing needs to be redeployed.</p>
+  <p class="muted">Workbench and Examples switches apply to the Glass HUD and the classic look. Sign-in methods can be switched off here; switching one on needs its credentials on the server.</p>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <div id="groups" aria-busy="true"><p class="muted">Loading the switches…</p></div>
+  <section aria-labelledby="logTitle">
+    <h2 id="logTitle">Recent changes</h2>
+    <div id="log"><p class="muted">No changes yet.</p></div>
+  </section>
+</main>
+<script src="admin-assets/admin.js"></script>
+</body>
+</html>

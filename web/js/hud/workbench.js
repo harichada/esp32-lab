@@ -88,6 +88,7 @@
   }
   /** Open the drawer on a tab. @param {string} name a legacy tab name, or "logic" @param {'open' | 'peek'} [how] */
   function openTab(name, how) {
+    if (root.Features && root.Features.tabOff(name)) return;   // an admin switched this panel off
     if (name === 'logic') {
       openTab('scope', how);
       const I = root.Instruments;

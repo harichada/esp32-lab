@@ -3,7 +3,7 @@
 (function (globalRoot) {
   'use strict';
   const root = /** @type {any} */ (globalRoot);
-  const MODES = ['boards', 'workbench', 'learn', 'quiz', 'compare'];
+  const MODES = ['boards', 'workbench', 'learn', 'quiz', 'compare'].filter((m) => !(root.Features && root.Features.modeOff(m)));
   /** Query keys that mean "open my circuit", so the visit starts in the workbench. */
   const WORK_KEYS = ['ex', 'p', 'missions'];
 

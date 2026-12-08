@@ -233,7 +233,7 @@ test('every sensor with stimulus controls also has a 3D model, and both new styl
   const sensors = read('js/lab3d/sensors3d.js');
   for (const type of stimuli.TYPES) assert.match(sensors, new RegExp("reg\\('" + type + "'"), type + ' has a model');
   const index = read('index.html');
-  assert.match(index, /css\/hud-workbench\.css\?v=4/);
+  assert.match(index, /css\/hud-workbench\.css\?v=5/);
   for (const f of ['js/lab3d/wires.js', 'js/lab3d/parts3d.js', 'js/lab3d/sensors3d.js', 'js/lab3d/bench.js', 'js/hud/bench3d.js', 'js/hud/stimulus.js', 'js/hud/workbench.js', 'js/lab/stimuli.js']) {
     const line = index.split('\n').find((l) => l.includes(f));
     assert.ok(line, f);

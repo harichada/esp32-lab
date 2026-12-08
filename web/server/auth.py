@@ -330,7 +330,23 @@ def load_env_file(path):
     return loaded >= 0
 
 
+_provider_gate = None
+
+
+def set_provider_gate(fn):
+    """``fn(name)`` returning False switches a sign-in method off at run time (the admin's feature switches)."""
+    global _provider_gate
+    _provider_gate = fn
+
+
 def provider_on(name):
+    if _provider_gate is not None and not _provider_gate(name):
+        return False
+    return provider_configured(name)
+
+
+def provider_configured(name):
+    """True when this server's settings make the sign-in method usable, whatever the admin switches say."""
     if not ENABLED or not BASE:
         return False
     if name == 'google':
@@ -881,6 +897,28 @@ def session_view(sid):
             'message': 'The account service is unavailable. Try again.',
         }
     return found
+
+
+def session_identity(sid):
+    """The signed-in account behind a session: its verified email, provider and CSRF token. None when signed out."""
+    def run(conn):
+        row = _session_row(conn, sid)
+        if row is None or not row['user_id']:
+            return None
+        user = conn.execute('SELECT provider, email FROM users WHERE id = ?', (row['user_id'],)).fetchone()
+        if user is None:
+            return None
+        return {'email': _clean_email(user['email']), 'provider': user['provider'], 'csrf': row['csrf']}
+    return _db_call(run)
+
+
+def session_cookie(scope):
+    """The session id a request carries, or ''."""
+    return _cookies(scope).get(COOKIE, '')
+
+
+def token_matches(expected, given):
+    return bool(expected) and _ct_eq(expected, given or '')
 
 
 def begin_login(provider, nxt, sid):

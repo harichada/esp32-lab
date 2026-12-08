@@ -61,6 +61,7 @@
         const n = Math.max(1, part.count || 1), span = (n - 1) * (part.gap || 0), az = part.axis === 'z';
         const w = part.w + (az ? 0 : span), d = part.d + (az ? span : 0), cx = part.x + (az ? 0 : span / 2), cz = part.z + (az ? span / 2 : 0);
         g.strokeRect(X(cx - w / 2), Z(cz - d / 2), w * k, d * k);
+        if (Lab3D.assembly && Lab3D.assembly.POLAR[part.kind]) { g.fillStyle = SILK; g.beginPath(); g.arc(X(cx - w / 2) + 0.7 * k, Z(cz + d / 2) - 0.7 * k, 0.3 * k, 0, Math.PI * 2); g.fill(); }   // pin-1 / polarity dot
       }
       g.fillStyle = DULL;
       for (const pad of (o && o.pads) || []) g.fillRect(X(pad.x) - 0.55 * k, Z(pad.z) - 0.55 * k, 1.1 * k, 1.1 * k);

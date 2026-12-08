@@ -142,6 +142,8 @@ html[data-ui="6"] #stageWrap .hud-stim :focus-visible{outline:2px solid var(--hu
 html[data-ui="6"] #missionsPanel{z-index:40;top:auto;right:auto;left:12px;bottom:calc(22px + var(--hud-dock-now,40px) + 12px);width:min(380px,calc(100vw - 24px));
   max-height:max(180px,min(62vh,calc(100vh - var(--hud-h) - 150px - var(--hud-dock-now,40px))));
   background:var(--hud-panel-solid);color:var(--hud-text);border:1px solid var(--hud-border-strong);border-radius:var(--hud-radius);box-shadow:var(--hud-shadow)}
+/* The parts panel opens in the same corner: the stepper moves beside it, so parts stay reachable during a mission. */
+html[data-ui="6"] body[data-hud-mode="workbench"][data-hud-pal="open"]:not(.m) #missionsPanel{left:286px;width:min(380px,calc(100vw - 298px))}
 html[data-ui="6"] #bMissionsFloat{display:none!important}
 
 @media (prefers-reduced-motion:reduce){

@@ -17,7 +17,7 @@ test('the page writes nothing unless a learn flag is on', () => {
   assert.match(html, /if \(lessons\) document\.write\('<script src="js\/lessons\.js\?v=1"/);
   assert.match(html, /if \(quiz\) document\.write\('<script src="js\/quiz\.js\?v=1"/);
   assert.match(html, /if \(compare\) document\.write\('<script src="js\/compare\.js\?v=1"/);
-  assert.match(html, /js\/boards\.js\?v=7/);
+  assert.match(html, /js\/boards\.js\?v=8/);
 });
 
 test('every quiz answer is a spot on that board, and the facts cover both boards', () => {

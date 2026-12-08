@@ -300,6 +300,19 @@ Install `web/tests/requirements.txt` in the test Python environment. Set `PLAYWR
 
 The backend tests use an in-process auth ASGI app, fake mail delivery, and loopback Google/GitHub provider stand-ins. None of these tests prove production SMTP delivery or complete a real provider consent flow.
 
+## Feature switches (admin page)
+
+Every feature that can be turned on or off is listed once, in `server/features.py`. An admin flips them at `/admin`; a change applies on the next page load, with no redeploy.
+
+- **Who is an admin:** signed-in accounts whose verified email is in `SIM_ADMIN_EMAILS` (comma separated). Sign-in must be on. With the list empty there are no admins. Everyone else gets the same 404 as any unknown page.
+- **Defaults:** the older variables (`SIM_UI6`, `SIM_MISSIONS`, `SIM_LESSONS`, `SIM_QUIZ`, `SIM_COMPARE`, `SIM_PICO`, `SIM_PUBLIC_PROJECTS`, `STATUS_STRIP_ENABLED`, `COMPILE_HINTS_ENABLED`, `AUTH_GOOGLE`, `AUTH_GITHUB`, `AUTH_EMAIL`) are still the defaults. An admin's choice overrides one until it is reset on the page.
+- **Where choices are kept:** `<SIM_PROJECT_DIR>/admin/features.json` (0600), on the data volume, so they survive a deploy. Staging and live keep separate choices as long as they have separate project directories. Deleting the file returns everything to its default.
+- **What "off" means:** the older flags and the sign-in methods are refused by the server. The newer ones (Help links, Scope and Logic, Network and Devices, Parts list, Amazon links, 3D and Schematic views, example levels, bench circuits, Assemble & solder) hide the feature in the Glass HUD and the classic look; they are not a security boundary.
+- **Sign-in methods** can be switched off here but not on: a method needs its credentials in the environment first. The last working method cannot be switched off.
+- **Adding a switch:** add a `Feature(...)` row in `server/features.py`; for a browser-side one also add its key to `KEYS` in `js/features.js` (a test compares the two) and hide its controls in `css/features.css` or ask `Features.on('key')`.
+
+Tests: `cd web/tests && python3 -m unittest features_test`, `node --test tests/features.test.js`, and `web/tests/e2e/features.spec.ts`.
+
 ## Tests
 - `node --test tests/*.test.js`: solver, JS-sketch runner, remote logic and the network log.
 - From the repository root, `npm run test:core` runs the initially gated core regressions and `npm run test:smoke` runs static, mocked browser persistence checks. See `tests/README` for scope, dependencies and known wider-suite failures.

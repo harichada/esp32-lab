@@ -78,10 +78,12 @@ import auth
 import https
 import compileguard
 import guestparts
+import features
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Request, Response
 import secrets
 from fastapi.responses import PlainTextResponse
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
@@ -2927,7 +2929,7 @@ PROJ_DIR = Path(os.environ.get('SIM_PROJECT_DIR', HOME / '.esp32lab/projects'));
 def _pid(i): return i if re.fullmatch(r'[A-Za-z0-9_-]{1,40}', i or '') else None
 def _projects_off():
     """The 404 the shared server copy answers with unless SIM_PUBLIC_PROJECTS is on."""
-    if accesslimits.public_projects_enabled():
+    if accesslimits.public_projects_enabled(features.overlay_env()):
         return None
     return JSONResponse({'error': 'server copy is off', 'reason': 'public_projects_off'}, 404)
 @app.get('/api/projects')
@@ -3039,25 +3041,25 @@ def schematic_match_enabled(env=None):
     env = os.environ if env is None else env
     return str(env.get('SCHEMATIC_MATCH_LAYOUT', '1')).strip() != '0'
 def compile_hints_enabled(env=None):
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('COMPILE_HINTS_ENABLED', '0')).strip().lower() in _COMPILE_HINTS_ON
 def status_strip_enabled(env=None):
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('STATUS_STRIP_ENABLED', '0')).strip().lower() in _COMPILE_HINTS_ON
 def ui2_enabled(env=None):
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('UI2', '0')).strip().lower() in _COMPILE_HINTS_ON
 def ui4_enabled(env=None):
     """True only when SIM_UI4 is an explicit on value. Default off."""
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('SIM_UI4', '0')).strip().lower() in _COMPILE_HINTS_ON
 def ui6_enabled(env=None):
     """True only when SIM_UI6 is an explicit on value. Default off."""
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
 def pico_enabled(env=None):
     """True unless SIM_PICO is an explicit kill switch (0, false, no, off)."""
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     if 'SIM_PICO' not in env:
         return True
     raw = str(env.get('SIM_PICO') or '').strip().lower()
@@ -3066,19 +3068,19 @@ def pico_enabled(env=None):
     return raw not in _PICO_OFF
 def missions_enabled(env=None):
     """True only when SIM_MISSIONS is an explicit on value. Default off."""
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('SIM_MISSIONS', '0')).strip().lower() in _COMPILE_HINTS_ON
 def lessons_enabled(env=None):
     """True only when SIM_LESSONS is an explicit on value. Default off."""
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('SIM_LESSONS', '0')).strip().lower() in _COMPILE_HINTS_ON
 def quiz_enabled(env=None):
     """True only when SIM_QUIZ is an explicit on value. Default off."""
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('SIM_QUIZ', '0')).strip().lower() in _COMPILE_HINTS_ON
 def compare_enabled(env=None):
     """True only when SIM_COMPARE is an explicit on value. Default off."""
-    env = os.environ if env is None else env
+    env = features.overlay_env() if env is None else env
     return str(env.get('SIM_COMPARE', '0')).strip().lower() in _COMPILE_HINTS_ON
 def lab_page(env=None):
     """Lab HTML and whether it is the file unchanged.
@@ -3120,7 +3122,7 @@ def lab_page(env=None):
         head.append(UI4_META)
     if ui6_enabled(env) and UI6_META not in body:
         head.append(UI6_META)
-    if accesslimits.public_projects_enabled(env) and accesslimits.PUBLIC_PROJECTS_META not in body:
+    if accesslimits.public_projects_enabled(features.overlay_env() if env is None else env) and accesslimits.PUBLIC_PROJECTS_META not in body:
         head.append(accesslimits.PUBLIC_PROJECTS_META)
     if not pico_enabled(env) and b'<meta name="pico"' not in body:
         head.append(PICO_OFF_META)
@@ -3132,6 +3134,11 @@ def lab_page(env=None):
         head.append(QUIZ_META)
     if compare_enabled(env) and b'<meta name="compare"' not in body:
         head.append(COMPARE_META)
+    # Client-side switches ride in one meta tag, and only when an admin has moved one off its default,
+    # so a server with no saved choices still sends the file unchanged.
+    switches = features.client_meta_if_changed(env)
+    if switches and b'<meta name="features"' not in body:
+        head.append(b'<meta name="features" content="' + switches + b'">')
     if head:
         body = body.replace(b'<head>', b'<head>\n' + b'\n'.join(head), 1)
     scripts = []
@@ -3147,6 +3154,81 @@ def lab_page(env=None):
     if body == raw:
         return raw, True
     return body, False
+# ---- admin: feature switches (features.py). Everything here is a 404 to anyone who is not an admin. ----
+ADMIN_PAGE_DIR = HERE / 'adminpage'
+ADMIN_ASSETS = {'admin.js': 'text/javascript; charset=utf-8', 'admin.css': 'text/css; charset=utf-8'}
+ADMIN_HEADERS = {'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow'}
+ADMIN_BODY_MAX = 2048
+def _admin_identity(request: Request):
+    """The signed-in admin behind this request, or None."""
+    if not auth.enabled():
+        return None
+    ident = auth.session_identity(auth.session_cookie(request.scope))
+    if not ident or not features.is_admin(ident.get('email')):
+        return None
+    return ident
+def _admin_not_found():
+    # Raised, not returned: the answer is then byte-for-byte the one any unknown path gets.
+    raise HTTPException(404)
+def _admin_json(ok, data=None, error=None, status=200):
+    return JSONResponse({'ok': ok, 'data': data, 'error': error}, status_code=status, headers=ADMIN_HEADERS)
+def _admin_view(ident):
+    data = features.describe()
+    data['csrf'] = ident['csrf']
+    data['admin'] = ident['email']
+    data['staging'] = bool(getattr(staging, 'STAGING', False))
+    # A sign-in method that this server has no credentials for cannot be switched on from the page.
+    for row in data['features']:
+        for name, key in features.PROVIDER_KEYS.items():
+            if row['key'] == key and not auth.provider_configured(name):
+                row['note'] = 'Not set up on this server.'
+    return data
+@app.get('/admin')
+def admin_page(request: Request):
+    if _admin_identity(request) is None:
+        return _admin_not_found()
+    return HTMLResponse((ADMIN_PAGE_DIR / 'index.html').read_bytes(), headers=ADMIN_HEADERS)
+@app.get('/admin-assets/{name}')
+def admin_asset(name: str, request: Request):
+    if name not in ADMIN_ASSETS or _admin_identity(request) is None:
+        return _admin_not_found()
+    return Response((ADMIN_PAGE_DIR / name).read_bytes(), media_type=ADMIN_ASSETS[name], headers=ADMIN_HEADERS)
+@app.get('/api/admin/features')
+def admin_features(request: Request):
+    ident = _admin_identity(request)
+    if ident is None:
+        return _admin_not_found()
+    return _admin_json(True, _admin_view(ident))
+@app.post('/api/admin/features')
+async def admin_set_feature(request: Request):
+    try:
+        declared = int(request.headers.get('content-length') or 0)
+    except ValueError:
+        declared = ADMIN_BODY_MAX + 1
+    raw = b'' if declared > ADMIN_BODY_MAX else await request.body()
+    return await run_in_threadpool(_admin_apply, request, raw, declared > ADMIN_BODY_MAX)
+def _admin_apply(request: Request, raw: bytes, too_large: bool):
+    ident = _admin_identity(request)
+    if ident is None:
+        raise HTTPException(405)   # what an unknown /api path answers to a POST
+    if auth.cross_site(request.scope) or not auth.token_matches(ident['csrf'], request.headers.get('x-csrf-token')):
+        return _admin_json(False, error='This page is out of date. Reload it and try again.', status=403)
+    if too_large or len(raw) > ADMIN_BODY_MAX:
+        return _admin_json(False, error='That request is too large.', status=413)
+    try:
+        payload = json.loads(raw.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError):
+        payload = None
+    if not isinstance(payload, dict):
+        return _admin_json(False, error='That request could not be read.', status=400)
+    try:
+        ok, why = features.set_feature(payload.get('key'), payload.get('value'), ident['email'], providers_ready=auth.provider_configured)
+    except OSError as err:
+        print('features save failed: %s' % type(err).__name__, flush=True)
+        return _admin_json(False, error='The change could not be saved on the server. Try again.', status=500)
+    if not ok:
+        return _admin_json(False, error=why, status=400)
+    return _admin_json(True, _admin_view(ident))
 @app.api_route('/', methods=['GET', 'HEAD'])
 @app.api_route('/index.html', methods=['GET', 'HEAD'])
 def index():
@@ -3165,6 +3247,7 @@ app.mount('/', StaticFiles(directory=str(SITE)), name='site')
 auth.set_logger(print)
 https.set_logger(print)
 auth.apply_env()
+auth.set_provider_gate(features.provider_allowed)
 https.apply_env()
 app.add_middleware(auth.AuthMiddleware)
 app.add_middleware(staging.StagingMiddleware)

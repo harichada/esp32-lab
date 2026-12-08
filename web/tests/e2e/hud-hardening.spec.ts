@@ -122,6 +122,23 @@ test('starting a mission whose project opens late tags nothing until that projec
   expect(after.board).toBe('pico');
   await expect(page.locator('#missionsPanel')).toBeVisible();
   expect(await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#missionsPanel'))).toBe(true);
+  // With the mission open, the parts panel opens beside it, not underneath, and a part in it can be clicked.
+  if (!(await page.evaluate(() => document.body.classList.contains('m')))) {
+    if ((await page.locator('#hudPartsBtn').getAttribute('aria-expanded')) !== 'true') await page.locator('#hudPartsBtn').click();
+    await expect(page.locator('#palette')).toBeVisible();
+    const boxes = await page.evaluate(() => {
+      const r = (id: string) => { const b = (document.getElementById(id) as HTMLElement).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      return { pal: r('palette'), msn: r('missionsPanel') };
+    });
+    expect(boxes.msn.l >= boxes.pal.r || boxes.msn.t >= boxes.pal.b || boxes.msn.b <= boxes.pal.t).toBe(true);
+    const onTop = await page.evaluate(() => {
+      const pal = document.getElementById('palette') as HTMLElement, b = pal.getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.bottom - 30);
+      return !!hit && pal.contains(hit);
+    });
+    expect(onTop).toBe(true);
+    await page.locator('#hudPartsBtn').click();
+  }
   // The project that was open before was never tagged. (An untouched example is not kept in My Projects, so it may not be there at all.)
   const old = await page.evaluate((id) => { const p = (window as unknown as W).app.store.get(id); return p ? { found: true, mission: p.mission || '' } : { found: false, mission: '' }; }, before.id);
   expect(old.mission).toBe('');

@@ -16,6 +16,7 @@
   function selectDockTab(name, doc) {
     doc = doc || document;
     const tabs = [...doc.querySelectorAll('#tabs [data-tab]')];
+    if (root.Features && root.Features.tabOff(name)) name = 'code';   // an admin switched this panel off
     let btn = tabs.find((b) => b.dataset.tab === name && b.style.display !== 'none');
     if (!btn) btn = tabs.find((b) => b.dataset.tab === 'code' && b.style.display !== 'none');
     if (!btn) btn = tabs.find((b) => b.style.display !== 'none') || tabs[0];
@@ -160,10 +161,11 @@
       const b = document.querySelector('#tabs [data-tab=' + t + ']');
       if (b) b.click();
     };
-    const cmds = () => [
+    const cmds = () => cmdList().filter((c) => !(root.Features && root.Features.commandOff(c[0])));
+    const cmdList = () => [
       ['Run simulation', 'Run', () => app.cmd.run()], ['Stop simulation', 'Run', () => app.cmd.stop()], ['Restart simulation', 'Run', () => app.cmd.restart()],
       ['Save project', 'Project', () => app.cmd.save()], ['Make a copy of this example', 'Project', () => app.cmd.makeCopy()], ['Open My Projects', 'Project', () => app.cmd.projects()], ['Download project JSON', 'Project', () => app.cmd.download()],
-      ...tabs.map((t) => [`Show ${document.querySelector('#tabs [data-tab=' + t + ']').textContent} panel`, 'View', () => showDock(t)]),
+      ...tabs.filter((t) => !(root.Features && root.Features.tabOff(t))).map((t) => [`Show ${document.querySelector('#tabs [data-tab=' + t + ']').textContent} panel`, 'View', () => showDock(t)]),
       ['Toggle parts panel', 'View', () => { if (ui3On() && root.UI3.toggleParts) root.UI3.toggleParts(); else setC('palette', !body.classList.contains('c-palette')); }],
       ['Toggle inspector', 'View', () => { if (ui3On() && root.UI3.toggleInspector) root.UI3.toggleInspector(); else setC('side', !body.classList.contains('c-side')); }],
       ['Toggle bottom panel', 'View', () => { if (ui3On() && root.UI3.toggleCode) root.UI3.toggleCode(); else setC('dock', !body.classList.contains('c-dock')); }],
