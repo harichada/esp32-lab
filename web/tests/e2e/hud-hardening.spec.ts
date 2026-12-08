@@ -220,7 +220,7 @@ for (const state of ['idle', 'running with Sign in shown']) {
       const found = await page.evaluate(() => {
         const bar = document.getElementById('hudBar')!, r = bar.getBoundingClientRect(), out: string[] = [];
         const boxes: { id: string; l: number; t: number; r: number; b: number }[] = [];
-        bar.querySelectorAll('.hud-brand, .hud-board select, #hudModes, #hudRun, #hudBadge, #hudExamples, #hudCmdk, #hudTheme, #hudSignIn').forEach((el) => {
+        bar.querySelectorAll('.hud-brand, .hud-board select, #hudModes, #hudRun, #hudBadge, #hudExamples, #hudCmdk, #hudTheme, #hudHelp, #hudSignIn').forEach((el) => {
           const e = el as HTMLElement, q = e.getBoundingClientRect();
           if (e.hidden || !q.width) return;
           const id = e.id || e.className || e.tagName;

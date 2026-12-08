@@ -33,3 +33,9 @@ test('the lab links to the help from the More menu, the footer, the phone sheet 
   assert.match(ui, /\['Open help', 'Help', openHelp\]/);
   assert.match(ui, /root\.open\('help\/index\.html', '_blank', 'noopener'\)/);
 });
+
+test('the Glass HUD bar has a Help button that opens the help', () => {
+  const shell = fs.readFileSync(path.join(WEB, 'js', 'hud', 'shell.js'), 'utf8');
+  assert.match(shell, /id="hudHelp" class="hud-btn hud-icon" aria-label="Help \(opens in a new tab\)"/);
+  assert.match(shell, /byId\('hudHelp'\)\.addEventListener\('click'/);
+});
