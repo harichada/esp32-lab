@@ -61,6 +61,8 @@ html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .zoom-tools{top:12px!i
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) #minimap{top:58px;bottom:auto}
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .projbanner{top:60px}
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .hint{bottom:calc(var(--hud-dock-now,40px) + 12px)}
+/* The pinned telemetry readings sit above the code drawer and above the hint, not under them. */
+html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .telstrip{bottom:calc(var(--hud-dock-now,40px) + 50px)}
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .canvas-tools .view-toggle,
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .canvas-tools #schLayBoard{display:none}
 html[data-ui="6"] body.m #stageWrap #hudViewSwitch,html[data-ui="6"] body.m #stageWrap #hudPartsBtn,html[data-ui="6"] body.m #stageWrap #hudInspBtn{display:none!important}
