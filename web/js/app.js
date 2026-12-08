@@ -87,7 +87,7 @@ async function fetchRetry(u, o, n = 4) {
       try { clStorage.session.setItem('__pendingEx', k); } catch (e) { /* the URL below is the backup */ }
       setUrl({ ex: k });
       GuestParts.promptExample(k);
-      return;
+      return false;   // nothing was loaded: callers such as the home page stay where they are
     }
     // Clear any pending key — this call is actually loading the example.
     try { clStorage.session.removeItem('__pendingEx'); } catch (e) { /* optional resume marker */ }
@@ -1689,7 +1689,7 @@ async function fetchRetry(u, o, n = 4) {
       const probeWire = ui2
         ? `<button class="probe-b" aria-label="Probe on scope" data-probe='${JSON.stringify({ kind: 'wire', wire: w.id })}'><svg class="ic" aria-hidden="true"><use href="#i-flow"/></svg> Probe</button><button class="probe-b" aria-label="Pin to telemetry" data-watch='${JSON.stringify({ kind: 'wire', wire: w.id })}'><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> Watch</button>`
         : `<button class="probe-b" data-probe='${JSON.stringify({ kind: 'wire', wire: w.id })}'>⌁ Probe on scope</button><button class="probe-b" data-watch='${JSON.stringify({ kind: 'wire', wire: w.id })}'>📌 Telemetry</button>`;
-      el.innerHTML = `<h2>Wire ${w.id}</h2><div class="insp-k">Colour</div><div class="row wrap">${Object.keys(window.WIRE_COLORS).map((c) => `<button class="sw ${w.color === c ? 'on' : ''}" data-col="${c}" style="background:${window.WIRE_COLORS[c]}" title="${c}"></button>`).join('')}</div><p id="ro" class="ro"></p><div class="row probe-row">${probeWire}</div><button id="iDel">Delete wire</button>`;
+      el.innerHTML = `<h2>Wire ${P.esc(w.id)}</h2><div class="insp-k">Colour</div><div class="row wrap">${Object.keys(window.WIRE_COLORS).map((c) => `<button class="sw ${w.color === c ? 'on' : ''}" data-col="${c}" style="background:${window.WIRE_COLORS[c]}" title="${c}"></button>`).join('')}</div><p id="ro" class="ro"></p><div class="row probe-row">${probeWire}</div><button id="iDel">Delete wire</button>`;
       el.querySelectorAll('[data-col]').forEach((b) => b.onclick = () => { app.editor.setWireColor(b.dataset.col); renderInspector(sel); });
       $('#iDel').onclick = () => app.editor.deleteSel(); return;
     }
@@ -1947,6 +1947,7 @@ async function fetchRetry(u, o, n = 4) {
   }
   function onWindowKeyDown(e) {
     if (e.defaultPrevented || (e.target && e.target.closest && e.target.closest('[role="dialog"][aria-modal="true"]'))) return;
+    if (document.body.classList.contains('home-open')) return;   // the home page covers the circuit: no editing or running behind it
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (app.proj) startRun(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (app.proj) save(); return; }
     // Value fields keep native text undo. A project that is still loading (?ex= fetch) has no proj yet.

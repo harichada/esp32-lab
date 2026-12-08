@@ -61,6 +61,7 @@ class Feature(NamedTuple):
 REGISTRY: tuple[Feature, ...] = (
     Feature('ui6', 'Looks', 'Glass HUD', 'The Glass HUD look is what visitors get by default.', _env_on('SIM_UI6'), 'SIM_UI6'),
     Feature('ui4', 'Looks', 'Studio Dark preview', 'Lets visitors switch to the Studio Dark preview look.', _env_on('SIM_UI4'), 'SIM_UI4'),
+    Feature('home', 'Looks', 'Home page', 'Visitors land on the Circuit Lab home page (Glass HUD and classic) and reach the editor from it.', _always(False), client=True),
     Feature('uitoggle', 'Looks', '"Try new UI" link', 'The link that switches between the looks of the site.', _always(True), client=True),
     Feature('missions', 'Learning', 'Missions', 'Guided builds in the Workbench.', _env_on('SIM_MISSIONS'), 'SIM_MISSIONS', hud=True),
     Feature('lessons', 'Learning', 'Lessons (Learn)', 'The Learn mode and lesson notes.', _env_on('SIM_LESSONS'), 'SIM_LESSONS', hud=True),

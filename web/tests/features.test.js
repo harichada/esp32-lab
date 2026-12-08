@@ -7,9 +7,9 @@ const path = require('node:path');
 const F = require('../js/features.js');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
-test('with no meta tag every feature is on except Assemble', () => {
+test('with no meta tag every feature is on except Assemble and the home page', () => {
   const s = F.parse('');
-  for (const k of F.KEYS) assert.equal(s[k], k !== 'assemble', k);
+  for (const k of F.KEYS) assert.equal(s[k], k !== 'assemble' && k !== 'home', k);
   assert.equal(F.on('help'), true);
   assert.equal(F.on('assemble'), false);
 });

@@ -220,9 +220,10 @@
       let s = '';
       for (const w of this.proj.wires) {
         const pts = [w.a, ...(w.pts || []), w.b].map((q) => `${q.x},${q.y}`).join(' ');
-        const dP = Editor.roundPath([w.a, ...(w.pts || []), w.b]), col = WIRE_COLORS[w.color] || w.color || '#3ddc84', sel = this.sel && this.sel.wire === w.id;
-        const hd = sel ? (w.pts || []).map((q, i) => `<circle cx="${q.x}" cy="${q.y}" r="3.2" class="w-bend" data-bend="${i}"/>`).join('') : '';
-        s += `<g class="wire${sel ? ' sel' : ''}" data-wid="${w.id}"><path d="${dP}" class="w-hit"/><path d="${dP}" class="w-shadow"/><path d="${dP}" class="w-line" style="stroke:${col}"/><path d="${dP}" class="w-hl"/><path d="${dP}" class="w-flow"/><circle cx="${w.a.x}" cy="${w.a.y}" r="2.2" class="w-end" style="fill:${col}"/><circle cx="${w.b.x}" cy="${w.b.y}" r="2.2" class="w-end" style="fill:${col}"/>${hd}</g>`;
+        // Wire data can come from an imported or shared project: nothing from it reaches the markup unescaped.
+        const dP = P.esc(Editor.roundPath([w.a, ...(w.pts || []), w.b])), col = P.esc(WIRE_COLORS[w.color] || w.color || '#3ddc84'), sel = this.sel && this.sel.wire === w.id;
+        const hd = sel ? (w.pts || []).map((q, i) => `<circle cx="${P.esc(q.x)}" cy="${P.esc(q.y)}" r="3.2" class="w-bend" data-bend="${i}"/>`).join('') : '';
+        s += `<g class="wire${sel ? ' sel' : ''}" data-wid="${P.esc(w.id)}"><path d="${dP}" class="w-hit"/><path d="${dP}" class="w-shadow"/><path d="${dP}" class="w-line" style="stroke:${col}"/><path d="${dP}" class="w-hl"/><path d="${dP}" class="w-flow"/><circle cx="${P.esc(w.a.x)}" cy="${P.esc(w.a.y)}" r="2.2" class="w-end" style="fill:${col}"/><circle cx="${P.esc(w.b.x)}" cy="${P.esc(w.b.y)}" r="2.2" class="w-end" style="fill:${col}"/>${hd}</g>`;
       }
       this.lWires.innerHTML = s;
     }

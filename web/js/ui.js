@@ -192,6 +192,7 @@
     window.addEventListener('keydown', (e) => {
       const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); ck.hidden ? openCk() : (ck.hidden = true); return; }
+      if (document.body.classList.contains('home-open') && !document.querySelector('.modal:not([hidden])')) return;   // panel and view shortcuts belong to the editor, not the home page
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'j' || e.key === 'J') && document.documentElement.getAttribute('data-ui') === '3' && root.UI3 && root.UI3.toggleCode) { e.preventDefault(); root.UI3.toggleCode(); return; }
       if ((e.ctrlKey || e.metaKey) && ['1', '2', '3'].includes(e.key)) {
         e.preventDefault();

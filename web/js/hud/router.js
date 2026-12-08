@@ -20,6 +20,8 @@
     let q;
     try { q = new URLSearchParams(String(search || '')); } catch (e) { return 'boards'; }
     for (const key of WORK_KEYS) if (q.get(key)) return 'workbench';
+    // With the home page on, it is the first screen; the editor waits underneath it.
+    if (root.Features && root.Features.on('home')) return 'workbench';
     return 'boards';
   }
 
