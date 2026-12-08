@@ -82,3 +82,11 @@ Tapping **Examples** in the top bar is a shortcut for steps 1 and 2: it opens th
 - **Examples in the top bar does not show the list by itself.** It opens the **More** sheet at the **Examples** drop-down. Tap the drop-down to see the examples. With the phone held sideways the sheet is short, and you may only see that drop-down.
 - **The top bar is tall.** It takes three rows upright and two rows sideways.
 - **Open editor can slide behind the top bar.** When **Start a circuit** first opens, **Open editor** is in full view. If you scroll down, the button moves up behind the top bar, and a tap there lands on the bar. Scroll back to the top of **Start a circuit**, then tap **Open editor**. This is the same upright and sideways.
+
+## Tips
+
+- In Boards mode the 3D board sits above the camera buttons, with parts and pins listed below. Drag to orbit.
+- Undo, redo and Missions float above the bottom bar.
+- Wiring small pins is easier after zooming in with the + button.
+- A desktop browser is the better choice for larger circuits and for the oscilloscope.
+- The sun icon in the top bar switches between the dark and light themes on any screen size.

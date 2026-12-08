@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutorial 3 (complex): traffic light with pedestrian crossing · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html">Oscilloscope (Scope)</a></li><li><a href="12-workbench-tour.html">Workbench tour</a></li><li><a href="13-boards-mode.html">Boards mode: the 3D board explorer</a></li><li><a href="14-learn-quiz-compare.html">Learn, Quiz &amp; Assemble and Compare in detail</a></li><li><a href="15-examples-and-missions.html">Examples and missions</a></li><li><a href="16-tutorial-blink.html">Tutorial 1 (basic): blink an external LED</a></li><li><a href="17-tutorial-pot-dimmer.html">Tutorial 2 (intermediate): potentiometer dimmer</a></li><li><a href="18-tutorial-traffic-light.html" aria-current="page">Tutorial 3 (complex): traffic light with pedestrian crossing</a></li><li><a href="19-reference.html">Reference: parts, limits and glossary</a></li></ul></nav>
+<main id="content">
+<h1 id="tutorial-3-complex-traffic-light-with-pedestrian-crossing">Tutorial 3 (complex): traffic light with pedestrian crossing</h1>
+<p>This project runs real Arduino C++ firmware in QEMU. It drives five LEDs and a buzzer from a state machine and reads a pushbutton with an internal pull-up. It has 15 components and uses only guest parts.</p>
+<h2 id="parts">Parts</h2>
+<table>
+<thead>
+<tr>
+<th>Qty</th>
+<th>Part</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>ESP32 DevKit V1</td>
+</tr>
+<tr>
+<td>2</td>
+<td>LED, red</td>
+</tr>
+<tr>
+<td>1</td>
+<td>LED, yellow</td>
+</tr>
+<tr>
+<td>2</td>
+<td>LED, green</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Resistor, 220 Ω</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Resistor, 100 Ω</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Pushbutton 6 mm</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Buzzer (active)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Ground symbols (or one ground rail)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Text labels (optional)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="connections">Connections</h2>
+<p>Each LED has its own 220 Ω resistor between the GPIO and the anode. Each cathode goes to ground.</p>
+<table>
+<thead>
+<tr>
+<th>DevKit pin</th>
+<th>Goes to</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D27</td>
+<td>220 Ω → red LED → GND</td>
+<td>Cars: red</td>
+</tr>
+<tr>
+<td>D26</td>
+<td>220 Ω → yellow LED → GND</td>
+<td>Cars: yellow</td>
+</tr>
+<tr>
+<td>D25</td>
+<td>220 Ω → green LED → GND</td>
+<td>Cars: green</td>
+</tr>
+<tr>
+<td>D33</td>
+<td>220 Ω → green LED → GND</td>
+<td>Pedestrian: WALK</td>
+</tr>
+<tr>
+<td>D32</td>
+<td>220 Ω → red LED → GND</td>
+<td>Pedestrian: DON'T WALK</td>
+</tr>
+<tr>
+<td>D14</td>
+<td>Pushbutton → GND</td>
+<td>Request button, <code>INPUT_PULLUP</code>, hotkey w</td>
+</tr>
+<tr>
+<td>D4</td>
+<td>100 Ω → buzzer → GND</td>
+<td>Crossing beeper</td>
+</tr>
+</tbody>
+</table>
+<h2 id="option-a-start-from-the-example">Option A: start from the example</h2>
+<ol>
+<li>Open <strong>Examples</strong> and choose <strong>Traffic light + pedestrian button</strong>, or go to <code>?ex=traffic#workbench</code>.</li>
+<li>Click <strong>Make a copy</strong>. The project is now yours and saved locally.</li>
+<li>Click <strong>Run</strong>. The status reads Compiling, then Running · QEMU. The first build takes several seconds.</li>
+<li>Press and hold the <strong>w</strong> key, or hold the mouse on the WALK button, for about a second.</li>
+<li>Watch the lights and the Serial tab.</li>
+</ol>
+<h2 id="option-b-build-it-from-a-blank-project">Option B: build it from a blank project</h2>
+<ol>
+<li>On the Workbench start page click <strong>New blank project</strong>.</li>
+<li>From the Parts panel add five LEDs, six resistors, a pushbutton and a buzzer. Place the <strong>Ground</strong> symbol wherever a part needs a return path.</li>
+<li>Select each LED and set its colour in the Inspector. Set one resistor to 100 Ω for the buzzer.</li>
+<li>Wire each row of the connections table. Choose a wire colour per signal from the list beside <strong>Wire</strong> to keep the drawing readable.</li>
+<li>Add <strong>Text label</strong> parts such as "CARS" and "PEDESTRIAN" to document the layout.</li>
+<li>Open the <strong>Code</strong> tab, set <strong>Run as</strong> to Arduino C++ (ESP32), and paste the sketch below.</li>
+<li>Click <strong>Run</strong>.</li>
+</ol>
+<h2 id="the-sketch">The sketch</h2>
+<pre><code class="language-cpp">// Traffic light with pedestrian crossing.
+// Car lights: red D27, yellow D26, green D25.  Pedestrian: WALK (green) D33, DON'T WALK (red) D32.
+// Request button on D14 (to GND, internal pull-up).  Buzzer on D4 ticks while it's safe to cross.
+const int CAR_R = 27, CAR_Y = 26, CAR_G = 25, PED_G = 33, PED_R = 32, BTN = 14, BUZ = 4;
+
+enum State { CARS_GO, CARS_YELLOW, ALL_RED, WALK, WALK_FLASH, ALL_RED2, RED_YELLOW };
+const char *NAMES[] = { &quot;cars GO&quot;, &quot;cars YELLOW&quot;, &quot;all red&quot;, &quot;WALK&quot;, &quot;walk ending (flashing)&quot;, &quot;all red&quot;, &quot;red+yellow (get ready)&quot; };
+const unsigned long DUR[] = { 4000, 1500, 1000, 4000, 2500, 1000, 800 };   // ms per state (CARS_GO is the minimum green)
+
+State st = CARS_GO;
+unsigned long since = 0;
+bool request = false;
+
+void lights(bool r, bool y, bool g, bool pg, bool pr) {
+  digitalWrite(CAR_R, r); digitalWrite(CAR_Y, y); digitalWrite(CAR_G, g);
+  digitalWrite(PED_G, pg); digitalWrite(PED_R, pr);
+}
+
+void enter(State s) {
+  st = s; since = millis();
+  Serial.printf(&quot;[%6lu ms] %s\n&quot;, since, NAMES[s]);
+  switch (s) {
+    case CARS_GO:     lights(0, 0, 1, 0, 1); break;
+    case CARS_YELLOW: lights(0, 1, 0, 0, 1); break;
+    case ALL_RED:     lights(1, 0, 0, 0, 1); break;
+    case WALK:        lights(1, 0, 0, 1, 0); request = false; break;
+    case WALK_FLASH:  lights(1, 0, 0, 1, 0); break;
+    case ALL_RED2:    lights(1, 0, 0, 0, 1); noTone(BUZ); break;
+    case RED_YELLOW:  lights(1, 1, 0, 0, 1); break;
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  for (int p : { CAR_R, CAR_Y, CAR_G, PED_G, PED_R }) pinMode(p, OUTPUT);
+  pinMode(BTN, INPUT_PULLUP);
+  Serial.println(&quot;Traffic light ready - press the WALK button (key w)&quot;);
+  enter(CARS_GO);
+}
+
+void loop() {
+  unsigned long t = millis() - since;
+  if (digitalRead(BTN) == LOW &amp;&amp; !request &amp;&amp; st &lt;= CARS_YELLOW) {
+    request = true;
+    Serial.println(&quot;  pedestrian request accepted - WAIT&quot;);
+    tone(BUZ, 1500, 60);
+  }
+  switch (st) {
+    case CARS_GO:     if (request &amp;&amp; t &gt;= DUR[st]) enter(CARS_YELLOW); break;
+    case CARS_YELLOW: if (t &gt;= DUR[st]) enter(ALL_RED); break;
+    case ALL_RED:     if (t &gt;= DUR[st]) enter(WALK); break;
+    case WALK:
+      if ((t / 250) % 2 == 0) tone(BUZ, 2000); else noTone(BUZ);   // fast &quot;tick-tock&quot; crossing signal
+      if (t &gt;= DUR[st]) enter(WALK_FLASH);
+      break;
+    case WALK_FLASH: {
+      bool on = (t / 300) % 2 == 0;
+      digitalWrite(PED_G, on);
+      if (on) tone(BUZ, 1000); else noTone(BUZ);
+      if (t &gt;= DUR[st]) enter(ALL_RED2);
+      break;
+    }
+    case ALL_RED2:   if (t &gt;= DUR[st]) enter(RED_YELLOW); break;
+    case RED_YELLOW: if (t &gt;= DUR[st]) enter(CARS_GO); break;
+  }
+  delay(10);
+}
+</code></pre>
+<h2 id="how-the-state-machine-cycles">How the state machine cycles</h2>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Duration</th>
+<th>Car lights</th>
+<th>Pedestrian lights</th>
+<th>Buzzer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cars GO</td>
+<td>At least 4.0 s, until a request</td>
+<td>Green</td>
+<td>DON'T WALK</td>
+<td>Short chirp on request</td>
+</tr>
+<tr>
+<td>cars YELLOW</td>
+<td>1.5 s</td>
+<td>Yellow</td>
+<td>DON'T WALK</td>
+<td>–</td>
+</tr>
+<tr>
+<td>all red</td>
+<td>1.0 s</td>
+<td>Red</td>
+<td>DON'T WALK</td>
+<td>–</td>
+</tr>
+<tr>
+<td>WALK</td>
+<td>4.0 s</td>
+<td>Red</td>
+<td>WALK</td>
+<td>Fast tick</td>
+</tr>
+<tr>
+<td>walk ending</td>
+<td>2.5 s</td>
+<td>Red</td>
+<td>WALK, flashing</td>
+<td>Slow beep</td>
+</tr>
+<tr>
+<td>all red</td>
+<td>1.0 s</td>
+<td>Red</td>
+<td>DON'T WALK</td>
+<td>–</td>
+</tr>
+<tr>
+<td>red + yellow</td>
+<td>0.8 s</td>
+<td>Red and yellow</td>
+<td>DON'T WALK</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-you-should-see">What you should see</h2>
+<p>The Serial tab first shows the ESP32 boot log, then the sketch's own lines. The output looks like this:</p>
+<pre><code class="language-text">[compiled ; starting QEMU]
+[qemu] qemu started
+rst:0x1 (POWERON_RESET),boot:0x12 (SPI_FAST_FLASH_BOOT)
+...
+Traffic light ready - press the WALK button (key w)
+[   108 ms] cars GO
+  pedestrian request accepted - WAIT
+[ 31771 ms] cars YELLOW
+[ 33272 ms] all red
+[ 34272 ms] WALK
+</code></pre>
+<p>A quick tap may be missed. Hold the button or the key briefly.</p>
+<h2 id="go-further">Go further</h2>
+<ul>
+<li>Open the <strong>Logic</strong> tab and map D0–D4 to GPIO 25, 26, 27, 32 and 33 to see the whole sequence as a timing diagram.</li>
+<li>Open <strong>Build log</strong> to read the compiler output. It names the board (<code>esp32:esp32:esp32doit-devkit-v1</code>) and the core version.</li>
+<li>Change the <code>DUR[]</code> values and run again to retime the junction.</li>
+<li>Try <strong>Simon memory game</strong> and <strong>Morse code transceiver</strong>, the other advanced projects that work without an account.</li>
+</ul>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

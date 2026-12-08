@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learn, Quiz &amp; Assemble and Compare in detail · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html">Oscilloscope (Scope)</a></li><li><a href="12-workbench-tour.html">Workbench tour</a></li><li><a href="13-boards-mode.html">Boards mode: the 3D board explorer</a></li><li><a href="14-learn-quiz-compare.html" aria-current="page">Learn, Quiz &amp; Assemble and Compare in detail</a></li><li><a href="15-examples-and-missions.html">Examples and missions</a></li><li><a href="16-tutorial-blink.html">Tutorial 1 (basic): blink an external LED</a></li><li><a href="17-tutorial-pot-dimmer.html">Tutorial 2 (intermediate): potentiometer dimmer</a></li><li><a href="18-tutorial-traffic-light.html">Tutorial 3 (complex): traffic light with pedestrian crossing</a></li><li><a href="19-reference.html">Reference: parts, limits and glossary</a></li></ul></nav>
+<main id="content">
+<h1 id="learn-quiz-assemble-and-compare-in-detail">Learn, Quiz &amp; Assemble and Compare in detail</h1>
+<p>This page describes the three learning modes control by control, with the full ESP32 pin table. For a shorter introduction and the missions, see <a href="06-learning.html">Learning</a>.</p>
+<h2 id="learn-mode">Learn mode</h2>
+<p>Learn mode puts the board on the left and a reference panel on the right. The panel has three tabs: Pinout, Power and What is emulated. Selecting a row highlights the matching pin or part on the board.</p>
+<h3 id="pinout-tab">Pinout tab</h3>
+<p>The Pinout tab lists every header pin with its GPIO number and functions. Filter chips narrow the list.</p>
+<table>
+<thead>
+<tr>
+<th>Filter (ESP32 DevKit)</th>
+<th>Pins</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All</td>
+<td>30</td>
+</tr>
+<tr>
+<td>Power</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Digital GPIO</td>
+<td>25</td>
+</tr>
+<tr>
+<td>ADC</td>
+<td>15</td>
+</tr>
+<tr>
+<td>PWM</td>
+<td>21</td>
+</tr>
+<tr>
+<td>I2C/SPI/UART</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Strapping &amp; Boot</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>Click a pin row to see its detail below the list. The detail shows what the lab does with each of the pin's functions.</p>
+<h3 id="esp32-devkit-v1-pin-reference">ESP32 DevKit V1 pin reference</h3>
+<table>
+<thead>
+<tr>
+<th>Header label</th>
+<th>GPIO</th>
+<th>Functions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VIN</td>
+<td>–</td>
+<td>Power in, about 5 V</td>
+</tr>
+<tr>
+<td>3V3</td>
+<td>–</td>
+<td>3.3 V output</td>
+</tr>
+<tr>
+<td>GND (two pins)</td>
+<td>–</td>
+<td>Ground</td>
+</tr>
+<tr>
+<td>EN</td>
+<td>–</td>
+<td>Reset (control)</td>
+</tr>
+<tr>
+<td>D13</td>
+<td>13</td>
+<td>Digital, ADC2 ch 4, PWM</td>
+</tr>
+<tr>
+<td>D12</td>
+<td>12</td>
+<td>Digital, ADC2 ch 5, PWM, strapping</td>
+</tr>
+<tr>
+<td>D14</td>
+<td>14</td>
+<td>Digital, ADC2 ch 6, PWM</td>
+</tr>
+<tr>
+<td>D27</td>
+<td>27</td>
+<td>Digital, ADC2 ch 7, PWM</td>
+</tr>
+<tr>
+<td>D26</td>
+<td>26</td>
+<td>Digital, ADC2 ch 9, PWM</td>
+</tr>
+<tr>
+<td>D25</td>
+<td>25</td>
+<td>Digital, ADC2 ch 8, PWM</td>
+</tr>
+<tr>
+<td>D33</td>
+<td>33</td>
+<td>Digital, ADC1 ch 5, PWM</td>
+</tr>
+<tr>
+<td>D32</td>
+<td>32</td>
+<td>Digital, ADC1 ch 4, PWM</td>
+</tr>
+<tr>
+<td>D35</td>
+<td>35</td>
+<td>Digital, ADC1 ch 7, input only</td>
+</tr>
+<tr>
+<td>D34</td>
+<td>34</td>
+<td>Digital, ADC1 ch 6, input only</td>
+</tr>
+<tr>
+<td>VN</td>
+<td>39</td>
+<td>Digital, ADC1 ch 3, input only</td>
+</tr>
+<tr>
+<td>VP</td>
+<td>36</td>
+<td>Digital, ADC1 ch 0, input only</td>
+</tr>
+<tr>
+<td>D15</td>
+<td>15</td>
+<td>Digital, ADC2 ch 3, PWM, strapping</td>
+</tr>
+<tr>
+<td>D2</td>
+<td>2</td>
+<td>Digital, ADC2 ch 2, PWM, strapping, on-board LED</td>
+</tr>
+<tr>
+<td>D4</td>
+<td>4</td>
+<td>Digital, ADC2 ch 0, PWM</td>
+</tr>
+<tr>
+<td>RX2</td>
+<td>16</td>
+<td>Digital, PWM, UART2 RX</td>
+</tr>
+<tr>
+<td>TX2</td>
+<td>17</td>
+<td>Digital, PWM, UART2 TX</td>
+</tr>
+<tr>
+<td>D5</td>
+<td>5</td>
+<td>Digital, PWM, SPI SS, strapping</td>
+</tr>
+<tr>
+<td>D18</td>
+<td>18</td>
+<td>Digital, PWM, SPI SCK</td>
+</tr>
+<tr>
+<td>D19</td>
+<td>19</td>
+<td>Digital, PWM, SPI MISO</td>
+</tr>
+<tr>
+<td>D21</td>
+<td>21</td>
+<td>Digital, PWM, I2C SDA</td>
+</tr>
+<tr>
+<td>RX0</td>
+<td>3</td>
+<td>Digital, PWM, UART0 RX</td>
+</tr>
+<tr>
+<td>TX0</td>
+<td>1</td>
+<td>Digital, PWM, UART0 TX</td>
+</tr>
+<tr>
+<td>D22</td>
+<td>22</td>
+<td>Digital, PWM, I2C SCL</td>
+</tr>
+<tr>
+<td>D23</td>
+<td>23</td>
+<td>Digital, PWM, SPI MOSI</td>
+</tr>
+</tbody>
+</table>
+<h3 id="power-tab">Power tab</h3>
+<p>The Power tab shows how 5 V from USB becomes the 3.3 V the chip runs on. Click a stage to see it on the board.</p>
+<ol>
+<li>Micro-USB supplies 5 V.</li>
+<li>A protection diode drops it to just under 5 V. The diode is not on the 3D model.</li>
+<li>The VIN pin sits at about 5 V.</li>
+<li>The AMS1117 regulator outputs 3.3 V.</li>
+<li>The 3V3 pin carries 3.3 V.</li>
+<li>The ESP32-WROOM-32 module runs from 3.3 V.</li>
+</ol>
+<p>The EN pin is listed separately as the control pin. The regulator is visual only: its dropout and heating are not modelled.</p>
+<h3 id="what-is-emulated-tab">What is emulated tab</h3>
+<p>This tab is the lab's own record of how faithfully each feature is simulated. Filter by status, and click <strong>Show</strong> to highlight the feature on the board.</p>
+<table>
+<thead>
+<tr>
+<th>Feature (ESP32)</th>
+<th>Status</th>
+<th>In the lab</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arduino C++ firmware</td>
+<td>Fully implemented</td>
+<td>Compiled on the server with arduino-cli, runs in Espressif's QEMU</td>
+</tr>
+<tr>
+<td>Digital GPIO</td>
+<td>Fully implemented</td>
+<td>Pin writes reach the circuit solver; solved levels are read back in lock-step</td>
+</tr>
+<tr>
+<td>UART0 serial</td>
+<td>Fully implemented</td>
+<td>Connected to the Serial tab</td>
+</tr>
+<tr>
+<td>RMT transmit (IR)</td>
+<td>Fully implemented</td>
+<td>Frames are decoded and delivered only if the IR LED conducts in the solved circuit</td>
+</tr>
+<tr>
+<td>ADC</td>
+<td>Partially emulated</td>
+<td><code>analogRead</code> returns the solved pin voltage. No ADC noise.</td>
+</tr>
+<tr>
+<td>LEDC PWM</td>
+<td>Partially emulated</td>
+<td>Duty is applied as an average drive. No per-cycle waveform.</td>
+</tr>
+<tr>
+<td>Wi-Fi</td>
+<td>Partially emulated</td>
+<td><code>WiFi.begin()</code> brings up a real lwIP stack over an emulated Ethernet link. No scan, RSSI or access point.</td>
+</tr>
+<tr>
+<td>USB-to-UART bridge</td>
+<td>Visual only</td>
+<td>Serial data goes straight from UART0 to the Serial tab</td>
+</tr>
+<tr>
+<td>3.3 V regulator</td>
+<td>Visual only</td>
+<td>Dropout and heating are not modelled</td>
+</tr>
+<tr>
+<td>EN and BOOT buttons</td>
+<td>Visual only</td>
+<td>Use Run and Stop to restart firmware</td>
+</tr>
+<tr>
+<td>3D board model</td>
+<td>Visual only</td>
+<td>Drawn from published dimensions</td>
+</tr>
+<tr>
+<td>Bluetooth</td>
+<td>Not supported</td>
+<td>Not modelled</td>
+</tr>
+<tr>
+<td>Touch, DAC, hall sensor</td>
+<td>Not supported</td>
+<td>Also deep-sleep currents</td>
+</tr>
+</tbody>
+</table>
+<h3 id="lesson-notes">Lesson notes</h3>
+<p>Click <strong>Lesson notes</strong> at the bottom of the panel for a one-page lesson on the board. It contains a short summary, a specification table, labelled board highlights, a pin guide, common pitfalls, a first sketch and <strong>Try it</strong> links that open matching examples and missions.</p>
+<p>The pitfalls for the ESP32 DevKit are worth knowing before you wire anything:</p>
+<ul>
+<li>The pins are 3.3 V. A 5 V signal on a GPIO can damage a real chip.</li>
+<li>GPIO 34, 35, 36 (VP) and 39 (VN) are input only and have no internal pull-up or pull-down.</li>
+<li>ADC2 pins share the radio. On real hardware <code>analogRead</code> fails on them while Wi-Fi is on. Use ADC1 (GPIO 32–36 and 39) for sensors.</li>
+<li>BOOT is GPIO0. Holding it while pressing EN starts serial download mode.</li>
+</ul>
+<p>Two more buttons sit beside Lesson notes: <strong>Take the quiz</strong> opens Quiz mode and <strong>Compare boards</strong> opens Compare mode.</p>
+<h2 id="quiz-assemble-mode">Quiz &amp; Assemble mode</h2>
+<p>This mode has two exercises, chosen with the buttons at the top of the right-hand panel: <strong>Find the part</strong> and <strong>Assemble &amp; solder</strong>.</p>
+<h3 id="find-the-part">Find the part</h3>
+<p>The quiz asks eight scenario questions about the board. One example: "The power LED is on, but uploads fail and the Serial Monitor shows nothing. Which part carries serial data between USB and the ESP32?"</p>
+<p>Answer by clicking the part or pin on the 3D board, or by choosing it from the Parts and Pins lists on the left. The panel tracks the round, score and streak.</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hint</td>
+<td>Gives a clue. An answer after a hint scores no points.</td>
+</tr>
+<tr>
+<td>Show me</td>
+<td>Reveals the answer and flies the camera to it</td>
+</tr>
+<tr>
+<td>Next</td>
+<td>Moves to the next round after an answer</td>
+</tr>
+<tr>
+<td>Start over</td>
+<td>Resets the round, score and streak</td>
+</tr>
+</tbody>
+</table>
+<p>After each answer the panel explains the part, so a wrong answer still teaches something.</p>
+<h3 id="assemble-solder">Assemble &amp; solder</h3>
+<p>This exercise gives you a bare circuit board and a tray holding an 11-part kit. You place and solder each part in order, low parts first, as on a real kit.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Part</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Power LED</td>
+</tr>
+<tr>
+<td>2</td>
+<td>On-board LED (GPIO2)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>CP2102 USB-to-UART bridge</td>
+</tr>
+<tr>
+<td>4</td>
+<td>ESP32-WROOM-32 module</td>
+</tr>
+<tr>
+<td>5</td>
+<td>EN button</td>
+</tr>
+<tr>
+<td>6</td>
+<td>BOOT button</td>
+</tr>
+<tr>
+<td>7</td>
+<td>AMS1117 3.3 V regulator</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Micro-USB</td>
+</tr>
+<tr>
+<td>9</td>
+<td>RF shield</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Pin header, top row (15 pins)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Pin header, bottom row (15 pins)</td>
+</tr>
+</tbody>
+</table>
+<p>For each step:</p>
+<ol>
+<li>Click the ringed part in the tray to pick it up.</li>
+<li>Click <strong>Rotate</strong> if the part needs turning.</li>
+<li>Click <strong>Place on footprint</strong>, then solder its joints.</li>
+</ol>
+<p>The panel shows parts placed, joints soldered (50 in total) and a timer. A card explains what the current part does.</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hint</td>
+<td>Points to the next part or footprint</td>
+</tr>
+<tr>
+<td>Auto-place next</td>
+<td>Places and solders the next part for you</td>
+</tr>
+<tr>
+<td>Challenge</td>
+<td>Starts a timed run</td>
+</tr>
+<tr>
+<td>Power On QC</td>
+<td>Runs a scripted check of your finished board. It does not run firmware.</td>
+</tr>
+<tr>
+<td>Start over</td>
+<td>Returns every part to the tray</td>
+</tr>
+</tbody>
+</table>
+<p>The small capacitors and resistors come pre-soldered.</p>
+<h2 id="compare-mode">Compare mode</h2>
+<p>Compare mode is a side-by-side table of the two boards. In each cell the first line describes the real hardware and the "In the lab" line says what the simulator does with it.</p>
+<p>Four capability chips sit above the table: <strong>Wi-Fi Built-in</strong>, <strong>Dual-Core</strong>, <strong>PIO State Machines</strong> and <strong>Beginner Friendly</strong>. Click one to see which board has it. Click <strong>Clear</strong> to remove the highlight. "Beginner Friendly" means the lab has an Easy guided mission for that board.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>ESP32-WROOM-32 DevKit V1</th>
+<th>RP2040 Raspberry Pi Pico</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td>Xtensa LX6</td>
+<td>Arm Cortex-M0+</td>
+</tr>
+<tr>
+<td>Cores</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Clock</td>
+<td>Up to 240 MHz</td>
+<td>Up to 133 MHz</td>
+</tr>
+<tr>
+<td>Flash</td>
+<td>4 MB, inside the module</td>
+<td>2 MB QSPI, a separate chip</td>
+</tr>
+<tr>
+<td>SRAM</td>
+<td>520 KB</td>
+<td>264 KB</td>
+</tr>
+<tr>
+<td>Logic voltage</td>
+<td>3.3 V, not 5 V tolerant</td>
+<td>3.3 V, not 5 V tolerant</td>
+</tr>
+<tr>
+<td>Wireless</td>
+<td>Wi-Fi 802.11 b/g/n, Bluetooth 4.2 with BLE</td>
+<td>None (the Pico W adds a radio)</td>
+</tr>
+<tr>
+<td>ADC</td>
+<td>12-bit, 15 header pins</td>
+<td>12-bit, 3 header pins</td>
+</tr>
+<tr>
+<td>PWM</td>
+<td>LEDC, 16 channels, 21 header pins</td>
+<td>8 slices, 16 channels, 26 header pins</td>
+</tr>
+<tr>
+<td>PIO state machines</td>
+<td>None</td>
+<td>8</td>
+</tr>
+<tr>
+<td>Code in the lab</td>
+<td>Arduino C++ in QEMU: fully implemented</td>
+<td>JavaScript runtime in the browser: partially emulated</td>
+</tr>
+<tr>
+<td>Wireless in the lab</td>
+<td>Partially emulated (lwIP over emulated Ethernet)</td>
+<td>Not supported</td>
+</tr>
+<tr>
+<td>Examples in the lab</td>
+<td>42</td>
+<td>3</td>
+</tr>
+</tbody>
+</table>
+<p>The last row of the on-screen table gives three shortcuts per board: <strong>Inspect in 3D</strong>, <strong>Start Guided Mission</strong> and <strong>Take Hardware Quiz</strong>.</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

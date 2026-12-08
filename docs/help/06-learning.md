@@ -85,3 +85,10 @@ There is an optional **Challenge**. When you clear the board you see "Board clea
 **Compare** in the top bar puts the ESP32 and the Pico side by side so you can see how they differ. From there you can inspect a board in 3D or click **Start Guided Mission**.
 
 If the board information is missing you see "The board data could not be loaded."
+
+## More detail
+
+- Every control in Learn, Quiz & Assemble and Compare: [Learn, Quiz & Assemble and Compare in detail](14-learn-quiz-compare.md).
+- The 3D board explorer: [Boards mode](13-boards-mode.md).
+- Step-by-step builds: [Tutorial 1](16-tutorial-blink.md), [Tutorial 2](17-tutorial-pot-dimmer.md) and [Tutorial 3](18-tutorial-traffic-light.md).
+- The mission panel buttons: [Examples and missions](15-examples-and-missions.md#missions).

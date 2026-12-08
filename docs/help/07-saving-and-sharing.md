@@ -103,3 +103,20 @@ If a save fails you see: "Couldn't save. Your browser storage is full. Export th
 4. Save again.
 
 **Dismiss** closes the message without doing anything.
+
+## Sharing
+
+- **A project:** download the JSON and send the file. The other person uses Import.
+- **An example:** send its address, such as `https://esp32lab.duckdns.org/?ex=traffic#workbench`.
+- **A mode:** send the address with `#boards`, `#learn`, `#quiz` or `#compare`.
+
+A project address containing `?p=` points at a project stored in your own browser. It does not open on another device.
+
+## What changes after you sign in
+
+- **Top bar.** The Sign in button is replaced by your account email and a **Sign out** button.
+- **Parts.** All 121 parts in the Parts panel can be placed. The "Sign in free to use this part" note is gone.
+- **Examples.** Every example opens and runs, including the OLED, LCD, sensor, servo, NeoPixel and motor projects.
+- **My Projects.** A new **In your account** block appears above the local list. It shows the sign-in method and a **Save current project to account** button. The lab's own note reads: changes are saved on this device, and saving to the account creates a version you can open on another device, with earlier versions kept. Local projects made as a guest stay in the list.
+
+Saving to the account is a deliberate step. Nothing is uploaded until you press the button.

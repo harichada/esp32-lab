@@ -85,3 +85,20 @@ Commands you can find there:
 
 **Help**
 - Keyboard shortcuts
+
+## The 3D board
+
+In Boards, Learn and Quiz modes the 3D board has its own keys: arrow keys orbit, + and − zoom, Home resets.
+
+## Commands in the palette
+
+| Group | Commands |
+| --- | --- |
+| Run | Run simulation, Stop simulation, Restart simulation |
+| Project | Save project, Make a copy of this example, Open My Projects, Download project JSON |
+| View: panels | Show Code, Serial, Network, Devices, Scope, Parts list, Build log or About panel; Toggle parts panel, inspector or bottom panel |
+| View: canvas | 2D breadboard view, Schematic view, 3D view, Fit circuit to view, Zoom in, Zoom out, Toggle minimap |
+| View: display | Toggle light / dark theme, Toggle current-flow animation |
+| Edit | Toggle right-angle wires, Undo, Redo |
+| Help | Keyboard shortcuts, Open help |
+| Example | Open example: one entry for every example |

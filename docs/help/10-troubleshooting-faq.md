@@ -127,3 +127,27 @@ You may be in another look. Open https://esp32lab.duckdns.org/?ui=6 to see Glass
 ### On my phone, Examples does not show the list, or Open editor will not respond
 
 See [Known phone quirks](08-phone-use.md#known-phone-quirks).
+
+## Quick table of common problems
+
+| Problem | Cause and fix |
+| --- | --- |
+| A part or example says "Sign in free to use this part" | It needs a free account. Sign in with Google, GitHub or an email code. |
+| An example cannot be edited | Examples are read-only. Click **Make a copy**, or start editing and the lab copies it for you. |
+| The LED stays dark | Check the LED direction: anode towards the GPIO, cathode towards ground. Check that the GPIO number in the sketch matches the pin you wired. |
+| The LED went dark and will not light again | It burned out from too much current. Click **Reset simulation state**, then add a series resistor. |
+| A button press is ignored | Hold the button or its hotkey a little longer. A very short click can be missed. |
+| `analogRead` always returns 0 or 4095 | The pin is tied to ground or 3.3 V. Check the wiper wire, and use an ADC-capable pin. |
+| An output pin does nothing | GPIO 34, 35, 36 and 39 are input only. Choose another pin. |
+| The first run is slow | The first build of a sketch takes longer. Later runs of the same code reuse it. |
+| "Your sketch took too long to build" | The project is saved. Click Run again. If it repeats, make the sketch smaller. |
+| The build failed | Open **Build log**. The error usually names a line in your code. Fix it and run again. |
+| The status shows Error on a Pico project | Arduino C++ for the Pico is not available yet. Set **Run as** to JavaScript (browser). |
+| The sketch cannot reach the internet | Expected. Network sketches talk to virtual devices inside the lab, not to real sites. |
+| "Couldn't save. Your browser storage is full." | Export the project from the message, delete old projects in My Projects, then save again. |
+| Saved projects are missing | Local projects live in one browser on one device. Use Download and Import, or an account, to move them. |
+| Import failed or parts are missing | The file must be JSON, at most 5 MB, 400 parts and 1000 wires. Unsupported part types are skipped. |
+| The email sign-in code did not arrive | Check spam, then click **Resend code**. Codes expire after 10 minutes. |
+| The scope shows "NO PROBES" | Select a part and click **Probe on scope** beside a pin, then run the circuit. |
+
+For what the lab does not imitate, see [What the simulation does not model](19-reference.md#what-the-simulation-does-not-model).

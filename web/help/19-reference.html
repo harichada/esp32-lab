@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reference: parts, limits and glossary · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html">Oscilloscope (Scope)</a></li><li><a href="12-workbench-tour.html">Workbench tour</a></li><li><a href="13-boards-mode.html">Boards mode: the 3D board explorer</a></li><li><a href="14-learn-quiz-compare.html">Learn, Quiz &amp; Assemble and Compare in detail</a></li><li><a href="15-examples-and-missions.html">Examples and missions</a></li><li><a href="16-tutorial-blink.html">Tutorial 1 (basic): blink an external LED</a></li><li><a href="17-tutorial-pot-dimmer.html">Tutorial 2 (intermediate): potentiometer dimmer</a></li><li><a href="18-tutorial-traffic-light.html">Tutorial 3 (complex): traffic light with pedestrian crossing</a></li><li><a href="19-reference.html" aria-current="page">Reference: parts, limits and glossary</a></li></ul></nav>
+<main id="content">
+<h1 id="reference-parts-limits-and-glossary">Reference: parts, limits and glossary</h1>
+<h2 id="how-the-simulation-works">How the simulation works</h2>
+<ul>
+<li><strong>Real firmware.</strong> An ESP32 Arduino sketch is compiled for the real chip (core <code>esp32:esp32</code> 3.3.x, board <code>esp32doit-devkit-v1</code>) and executed in QEMU.</li>
+<li><strong>Circuit solver.</strong> The page solves the wired circuit (modified nodal analysis with diode, LED, transistor and capacitor models) and feeds pin voltages back to the firmware in lock-step.</li>
+<li><strong>Three run modes.</strong> Arduino C++ (ESP32), JavaScript (browser), and Circuit only (no code) for pure analog circuits.</li>
+<li><strong>Instruments.</strong> Serial monitor, 4-channel oscilloscope, 8-channel logic analyser with UART and I²C decode, network log, and a live Inspector for voltages.</li>
+</ul>
+<h2 id="parts-catalogue">Parts catalogue</h2>
+<p>Parts in bold work without an account. All others need a free sign-in.</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Parts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boards</td>
+<td><strong>Breadboard 830</strong>, <strong>ESP32 DevKit V1</strong>, <strong>Raspberry Pi Pico</strong></td>
+</tr>
+<tr>
+<td>Passive</td>
+<td><strong>Resistor</strong>, Capacitor, Ceramic capacitor, Electrolytic capacitor, Inductor, Crystal HC-49, Resistor network SIP-9 (bussed)</td>
+</tr>
+<tr>
+<td>Semiconductors</td>
+<td><strong>LED</strong>, IR LED (TSAL6200), Diode 1N4148, Zener diode, NPN 2N2222, PNP 2N2907, N-MOSFET AO3400, RGB LED 5 mm, LED bar graph 10-segment, Diode 1N4007, Schottky diode 1N5819, NPN 2N3904, PNP 2N3906, Darlington TIP120, MOSFET IRLZ44N, Optocoupler PC817</td>
+</tr>
+<tr>
+<td>Input</td>
+<td><strong>Pushbutton 6 mm</strong>, <strong>Key (2-pin tactile)</strong>, <strong>Potentiometer</strong>, Slide switch SPDT, Photoresistor (LDR), Keypad 4×4 membrane, Toggle switch (SPST), Rotary encoder KY-040, Analog joystick, Trimmer pot 3296, DIP switch 4-way, DIP switch 8-way, Tactile button 12 mm, Self-locking push switch, Reed switch, Tilt switch SW-520D</td>
+</tr>
+<tr>
+<td>Power</td>
+<td><strong>3.3 V supply</strong>, <strong>5 V supply</strong>, <strong>Ground</strong>, Battery / LiPo, LDO MCP1700 / AP2112 3.3 V, 9 V battery (PP3), AA battery pack, Coin cell CR2032, Bench power supply (adjustable), Regulator LM7805, Regulator AMS1117-3.3, Buck converter LM2596, Fuse (glass 5×20), Li-ion 18650 cell + holder</td>
+</tr>
+<tr>
+<td>Output</td>
+<td><strong>Buzzer (active)</strong>, Incandescent lamp, DC motor (hobby)</td>
+</tr>
+<tr>
+<td>Instruments</td>
+<td>Voltmeter, Ammeter, Oscilloscope probe, Digital multimeter (V/A/Ω)</td>
+</tr>
+<tr>
+<td>I2C / Displays</td>
+<td>OLED SSD1306 128×64, BME280, MPU6050, LCD 16×2 I2C, LCD 20×4 I2C</td>
+</tr>
+<tr>
+<td>SPI / Displays / Storage</td>
+<td>TFT ILI9341 240×320, MCP3008 8-channel ADC, microSD card module</td>
+</tr>
+<tr>
+<td>Motors / LEDs</td>
+<td>Servo SG90, NeoPixel strip WS2812B, NeoPixel ring WS2812B</td>
+</tr>
+<tr>
+<td>Sensors</td>
+<td>DHT22, DHT11, DS18B20, HC-SR04 ultrasonic, PIR HC-SR501, LDR module, Soil moisture (capacitive), MQ-2 gas / smoke, Sound sensor (LM393), IR receiver VS1838B, BMP280, HX711 + load cell, Photodiode BPW34, Phototransistor PT334, Thermistor NTC 10k</td>
+</tr>
+<tr>
+<td>Displays</td>
+<td>7-segment digit, TM1637 4-digit display, MAX7219 8×8 LED matrix</td>
+</tr>
+<tr>
+<td>ICs</td>
+<td>7400, 7402, 7404, 7408, 7432, 7486 logic gates, 74HC595, 74HC165, CD4017, CD4511, NE555 timer, LM358 op-amp, LM393 comparator, PCF8574, MCP23017, 24C32 EEPROM, DS3231 RTC</td>
+</tr>
+<tr>
+<td>Motors / Actuators</td>
+<td>Relay module 1-channel, Relay module 2-channel, Buzzer (passive), Vibration motor, Solenoid, L298N H-bridge, L293D driver, ULN2003 stepper driver, Stepper 28BYJ-48, A4988 stepper driver, Stepper NEMA17</td>
+</tr>
+<tr>
+<td>Misc</td>
+<td><strong>Text label</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="status-badge-values">Status badge values</h2>
+<table>
+<thead>
+<tr>
+<th>Badge</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Idle</td>
+<td>Nothing is running</td>
+</tr>
+<tr>
+<td>Compiling</td>
+<td>The server is building the Arduino C++ sketch</td>
+</tr>
+<tr>
+<td>Running · QEMU</td>
+<td>Real firmware is running on the virtual ESP32</td>
+</tr>
+<tr>
+<td>Running · JS</td>
+<td>A JavaScript sketch is running in the browser</td>
+</tr>
+<tr>
+<td>Error</td>
+<td>The build or run failed. Read the Build log.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="breadboard-hole-names">Breadboard hole names</h2>
+<p>Missions refer to holes by row letter and column number, such as <code>i5</code>. Rows a–e sit above the centre gap and rows f–j below it. Columns run 1 to 63. The five holes of one column on one side of the gap are connected.</p>
+<h2 id="glossary">Glossary</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ADC</td>
+<td>Analog-to-digital converter. Turns a voltage into a number, 0–4095 on the ESP32.</td>
+</tr>
+<tr>
+<td>Anode / cathode</td>
+<td>The positive and negative legs of an LED or diode</td>
+</tr>
+<tr>
+<td>arduino-cli</td>
+<td>The command-line Arduino build tool the server uses to compile sketches</td>
+</tr>
+<tr>
+<td>BOM</td>
+<td>Bill of materials, shown in the Parts list tab</td>
+</tr>
+<tr>
+<td>GPIO</td>
+<td>General-purpose input/output pin</td>
+</tr>
+<tr>
+<td>I²C, SPI, UART</td>
+<td>Serial buses for talking to sensors, displays and computers</td>
+</tr>
+<tr>
+<td>LEDC</td>
+<td>The ESP32's PWM peripheral</td>
+</tr>
+<tr>
+<td>Pull-up</td>
+<td>A resistor that holds an input HIGH until a button pulls it LOW. <code>INPUT_PULLUP</code> enables the internal one.</td>
+</tr>
+<tr>
+<td>PWM</td>
+<td>Pulse-width modulation. Fast on/off switching that sets average power, used for dimming.</td>
+</tr>
+<tr>
+<td>QEMU</td>
+<td>The emulator that runs the compiled ESP32 firmware</td>
+</tr>
+<tr>
+<td>Sketch</td>
+<td>The Arduino word for a program</td>
+</tr>
+<tr>
+<td>Strapping pin</td>
+<td>A pin whose level at reset selects a boot option</td>
+</tr>
+<tr>
+<td>Wiper</td>
+<td>The moving contact of a potentiometer</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-the-simulation-does-not-model">What the simulation does not model</h2>
+<p>The lab is explicit about its limits. Keep these in mind before trusting a result.</p>
+<ul>
+<li><strong>Radio.</strong> The 802.11 radio is not emulated: no scan, RSSI or access point. Bluetooth is not modelled.</li>
+<li><strong>Analog details.</strong> No ADC noise. PWM reaches the circuit as an average level, not a per-cycle waveform.</li>
+<li><strong>On-chip peripherals.</strong> Touch pins, the DAC, the hall sensor and deep-sleep currents are not modelled.</li>
+<li><strong>Board parts.</strong> The regulator, USB bridge, and EN and BOOT buttons are drawn but not simulated.</li>
+<li><strong>Pico.</strong> JavaScript sketches only. PIO is not modelled, and PWM frequency and resolution calls are not provided.</li>
+<li><strong>Modules.</strong> Displays and sensors answer their bus protocol but are simplified. For example, the MPU6050 has no FIFO or DMP, and the microSD card supports only basic sector reads and writes.</li>
+</ul>
+<p>The lab is for learning and trying ideas. Test on a physical board before relying on a design.</p>
+<h2 id="safety-habits-to-carry-to-real-hardware">Safety habits to carry to real hardware</h2>
+<ul>
+<li>ESP32 and Pico pins are 3.3 V and are not 5 V tolerant.</li>
+<li>Always put a resistor in series with an LED.</li>
+<li>Power sensors from the 3V3 pin unless their datasheet says otherwise.</li>
+<li>Use ADC1 pins for analog sensors in projects that also use Wi-Fi.</li>
+</ul>
+<p>The full ESP32 pin table is in <a href="14-learn-quiz-compare.html#esp32-devkit-v1-pin-reference">Learn, Quiz &amp; Assemble and Compare in detail</a>.</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

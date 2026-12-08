@@ -28,6 +28,14 @@ This help uses the labels of the live site's default look, called Glass HUD. Pre
 9. [Keyboard shortcuts](09-keyboard-shortcuts.md)
 10. [Troubleshooting and FAQ](10-troubleshooting-faq.md)
 11. [Oscilloscope (Scope)](11-oscilloscope.md)
+12. [Workbench tour](12-workbench-tour.md)
+13. [Boards mode: the 3D board explorer](13-boards-mode.md)
+14. [Learn, Quiz & Assemble and Compare in detail](14-learn-quiz-compare.md)
+15. [Examples and missions](15-examples-and-missions.md)
+16. [Tutorial 1 (basic): blink an external LED](16-tutorial-blink.md)
+17. [Tutorial 2 (intermediate): potentiometer dimmer](17-tutorial-pot-dimmer.md)
+18. [Tutorial 3 (complex): traffic light with pedestrian crossing](18-tutorial-traffic-light.md)
+19. [Reference: parts, limits and glossary](19-reference.md)
 
 ## If you want to… go to…
 
@@ -42,6 +50,10 @@ This help uses the labels of the live site's default look, called Glass HUD. Pre
 | Read what your program prints | [Serial monitor and debugging](05-serial-monitor-and-debugging.md) |
 | See a signal on the oscilloscope | [Oscilloscope (Scope)](11-oscilloscope.md) |
 | Decode a serial or I²C message | [Oscilloscope (Scope)](11-oscilloscope.md#logic-analyzer) |
+| Build something step by step | [Tutorial 1](16-tutorial-blink.md), [Tutorial 2](17-tutorial-pot-dimmer.md), [Tutorial 3](18-tutorial-traffic-light.md) |
+| See the list of every example | [Examples and missions](15-examples-and-missions.md) |
+| Look up a pin, a part or a term | [Reference](19-reference.md) |
+| Explore the board in 3D | [Boards mode](13-boards-mode.md) |
 | Follow a guided mission or take a quiz | [Learning](06-learning.md) |
 | Save, download or import a project | [Saving and sharing](07-saving-and-sharing.md) |
 | Sign in | [Saving and sharing](07-saving-and-sharing.md#sign-in) |

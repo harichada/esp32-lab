@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Examples and missions · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html">Oscilloscope (Scope)</a></li><li><a href="12-workbench-tour.html">Workbench tour</a></li><li><a href="13-boards-mode.html">Boards mode: the 3D board explorer</a></li><li><a href="14-learn-quiz-compare.html">Learn, Quiz &amp; Assemble and Compare in detail</a></li><li><a href="15-examples-and-missions.html" aria-current="page">Examples and missions</a></li><li><a href="16-tutorial-blink.html">Tutorial 1 (basic): blink an external LED</a></li><li><a href="17-tutorial-pot-dimmer.html">Tutorial 2 (intermediate): potentiometer dimmer</a></li><li><a href="18-tutorial-traffic-light.html">Tutorial 3 (complex): traffic light with pedestrian crossing</a></li><li><a href="19-reference.html">Reference: parts, limits and glossary</a></li></ul></nav>
+<main id="content">
+<h1 id="examples-and-missions">Examples and missions</h1>
+<p>Examples are finished projects you can run and study. Missions are short guided builds that walk you through wiring a circuit yourself.</p>
+<h2 id="opening-an-example">Opening an example</h2>
+<p>There are four ways to open an example:</p>
+<ul>
+<li>the <strong>Examples (n)</strong> button in the top bar;</li>
+<li>the list on the Workbench start page;</li>
+<li>the command palette (Ctrl+K), by typing part of the name;</li>
+<li>a direct address, <code>https://esp32lab.duckdns.org/?ex=&lt;id&gt;#workbench</code>.</li>
+</ul>
+<p>Examples open read-only. Click <strong>Make a copy</strong>, or simply start editing, and the lab copies the example into My Projects.</p>
+<h2 id="esp32-examples">ESP32 examples</h2>
+<p>"Guest" marks examples that run without an account. The others use parts that need a free sign-in.</p>
+<table>
+<thead>
+<tr>
+<th>Example</th>
+<th>Id</th>
+<th>Level</th>
+<th>Guest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blank</td>
+<td><code>blank</code></td>
+<td>Start</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Blink</td>
+<td><code>blink</code></td>
+<td>Beginner</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Button + LED</td>
+<td><code>button</code></td>
+<td>Beginner</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Potentiometer → LED PWM</td>
+<td><code>pot</code></td>
+<td>Beginner</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Pot → PWM (JS sketch)</td>
+<td><code>potjs</code></td>
+<td>Beginner</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>LED fade (LEDC)</td>
+<td><code>fade</code></td>
+<td>Intermediate</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>I2C OLED + BME280 + MPU6050</td>
+<td><code>i2c</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>SPI TFT + MCP3008 + SD (FAT16 image)</td>
+<td><code>spi</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>RC charging (scope)</td>
+<td><code>rc</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Transistor switch</td>
+<td><code>transistor</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Reaction-time game (OLED)</td>
+<td><code>reaction</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>OLED weather station (BME280)</td>
+<td><code>weather</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Electronic dice (OLED + shake)</td>
+<td><code>dice</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>OLED stopwatch with laps</td>
+<td><code>stopwatch</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Morse code transceiver</td>
+<td><code>morse</code></td>
+<td>Intermediate</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Pong vs the ESP32 (OLED + pot)</td>
+<td><code>pong</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Bubble spirit level (MPU6050)</td>
+<td><code>level</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Servo knob + radar sweep</td>
+<td><code>servo</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>NeoPixel ring light show</td>
+<td><code>neoring</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>16×2 LCD clock + menu</td>
+<td><code>lcdclock</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>LED + resistor (9 V battery)</td>
+<td><code>b_led</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Potentiometer LED dimmer</td>
+<td><code>b_dimmer</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Coin-cell LED (no resistor)</td>
+<td><code>b_coin</code></td>
+<td>Intermediate</td>
+<td></td>
+</tr>
+<tr>
+<td>Wi-Fi/IR TV Remote</td>
+<td><code>remote</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Traffic light + pedestrian button</td>
+<td><code>traffic</code></td>
+<td>Advanced</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Simon memory game</td>
+<td><code>simon</code></td>
+<td>Advanced</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>LED bar-graph VU meter</td>
+<td><code>vumeter</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Snake game (OLED)</td>
+<td><code>snake</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>DHT22 thermostat (LCD)</td>
+<td><code>thermostat</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Keypad door lock (4×4 keypad + LCD + servo)</td>
+<td><code>keylock</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Series vs parallel LEDs</td>
+<td><code>b_series</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Pushbutton lamp + switched motor</td>
+<td><code>b_lamp</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Transistor night-light (LDR + button)</td>
+<td><code>b_night</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>RC delay LED fade-off</td>
+<td><code>b_rcfade</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Two-transistor LED flasher (no 555)</td>
+<td><code>b_blink</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Voltage divider + multimeter</td>
+<td><code>b_divider</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Sensor panel: joystick, LDR, PIR, HC-SR04, soil (JS)</td>
+<td><code>sensorsjs</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>TM1637 counter + MAX7219 heart (JS)</td>
+<td><code>displaysjs</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>555 timer LED blinker (no ESP32)</td>
+<td><code>ic_555blink</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>74HC595 8-LED chaser (shiftOut)</td>
+<td><code>ic_595chaser</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Relay + L298N motor + 28BYJ-48 stepper</td>
+<td><code>act_motion</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td>Regulated supply + solenoid (fuse, 1N4007, 7805, AMS1117, TIP120)</td>
+<td><code>b_power</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Examples whose ids start with <code>b_</code>, and the 555 blinker, are battery or bench circuits that teach electronics without code. A circuit with no sketch uses <strong>Circuit only</strong> mode.</p>
+<h2 id="pico-examples">Pico examples</h2>
+<table>
+<thead>
+<tr>
+<th>Example</th>
+<th>Id</th>
+<th>Guest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pico Blink</td>
+<td><code>pico-blink</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Pico button + LED</td>
+<td><code>pico-button</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Pico analog pot</td>
+<td><code>pico-pot</code></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p>Pico examples run as JavaScript in the browser.</p>
+<h2 id="missions">Missions</h2>
+<p>Click <strong>Missions</strong> in the canvas toolbar. Choose the board tab, then a mission. Each mission creates a new project in My Projects with its sketch already written.</p>
+<table>
+<thead>
+<tr>
+<th>Mission (ESP32 DevKit)</th>
+<th>Level</th>
+<th>Goal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blink an external LED</td>
+<td>Easy</td>
+<td>GPIO2 blinks an LED through 220 Ω</td>
+</tr>
+<tr>
+<td>Button to LED</td>
+<td>Easy</td>
+<td>A press on GPIO2 lights the LED on GPIO13</td>
+</tr>
+<tr>
+<td>Pot dimmer</td>
+<td>Medium</td>
+<td>A potentiometer on GPIO34 sets PWM brightness on GPIO25</td>
+</tr>
+<tr>
+<td>Serial hello</td>
+<td>Easy</td>
+<td>The sketch prints one line on the serial port</td>
+</tr>
+<tr>
+<td>Buzzer beep</td>
+<td>Medium</td>
+<td>GPIO4 beeps an active buzzer</td>
+</tr>
+</tbody>
+</table>
+<p>The mission panel lists numbered steps. Each step says which part goes in which breadboard hole. Below the steps:</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wire it for me</td>
+<td>Completes the current step for you. It does not replace your code.</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>Runs the project</td>
+</tr>
+<tr>
+<td>Edit code</td>
+<td>Opens the sketch in the Code tab</td>
+</tr>
+<tr>
+<td>All missions</td>
+<td>Returns to the mission list</td>
+</tr>
+<tr>
+<td>Start over</td>
+<td>Clears the build and returns to step 1</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What the code does</strong> explains the sketch line by line. Closing the panel keeps your step and your edits.</p>
+<h2 id="two-examples-to-try-after-you-sign-in">Two examples to try after you sign in</h2>
+<h3 id="signed-in-example-oled-weather-station">Signed-in example: OLED weather station</h3>
+<p>Open <strong>Examples</strong> and choose <strong>OLED weather station (BME280)</strong>. The circuit has the DevKit, an SSD1306 OLED and a BME280 sensor on the same I2C bus, plus a PAGE pushbutton.</p>
+<ol>
+<li>Press <strong>Run</strong>. The first build takes about half a minute, then the status pill shows Running · QEMU.</li>
+<li>The OLED shows temperature, humidity, pressure and a comfort line. The Serial tab prints one line a second, such as <code>T=23.5 C RH=45 % P=1013.2 hPa → Steady</code>.</li>
+<li>Click the BME280. An <strong>Environment</strong> card opens with Temperature, Humidity and Pressure sliders. The Inspector shows the sensor's I2C address (0x76) and a running transaction count.</li>
+<li>Drag a slider and watch the OLED, the serial line and the forecast follow.</li>
+<li>Press the PAGE button, or the <strong>n</strong> key, to switch between the overview and the history graphs.</li>
+</ol>
+<h3 id="signed-in-example-keypad-door-lock">Signed-in example: keypad door lock</h3>
+<p>Choose <strong>Keypad door lock (4×4 keypad + LCD + servo)</strong>. A real Keypad.h sketch scans the membrane keypad on eight GPIOs, shows prompts on a 16×2 I2C LCD and moves a servo bolt. A red LED means locked and a green LED means open.</p>
+<ol>
+<li>Press <strong>Run</strong> and wait for Running · QEMU. The LCD shows "Enter PIN, #=OK".</li>
+<li>Enter the demo PIN shown on the canvas note, then <strong>#</strong>. Click the keys or type them on your keyboard.</li>
+<li>The servo swings the bolt open and the green LED lights. <strong>*</strong> clears the entry and <strong>A</strong> locks again.</li>
+</ol>
+<p>Press each key firmly for a moment. A very short press can be missed.</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

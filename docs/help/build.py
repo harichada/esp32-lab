@@ -56,12 +56,12 @@ def build():
         text = f.read_text(encoding='utf-8')
         text = re.sub(r'^\[screenshot: (.+?)\]\s*$', figure, text, flags=re.M)
         text = re.sub(r'\]\((\d\d-[a-z0-9-]+\.md)(#[a-z0-9-]+)?\)', lambda m: '](' + page_name(m.group(1)) + (m.group(2) or '') + ')', text)
-        text = re.sub(r'(?<![\(<"])(https://esp32lab\.duckdns\.org[^\s)<]*[^\s)<.,])', r'<\1>', text)
-        body = markdown.markdown(text, extensions=['tables', 'toc', 'sane_lists'], output_format='html5')
+        text = re.sub(r'(?<![\(<"`])(https://esp32lab\.duckdns\.org[^\s)<]*[^\s)<.,])', r'<\1>', text)
+        body = markdown.markdown(text, extensions=['tables', 'toc', 'sane_lists', 'fenced_code'], output_format='html5')
         nav = ''.join('<li><a href="%s"%s>%s</a></li>' % (page_name(n), ' aria-current="page"' if n == f.name else '', html.escape(t)) for n, t in titles.items())
         title = html.escape(titles[f.name])
         page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                '<title>%s</title><link rel="stylesheet" href="help.css?v=1"></head>\n<body>\n'
+                '<title>%s</title><link rel="stylesheet" href="help.css?v=2"></head>\n<body>\n'
                 '<a class="skip" href="#content">Skip to the page</a>\n'
                 '<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>\n'
                 '<div class="wrap"><nav aria-label="Help pages"><ul>%s</ul></nav>\n<main id="content">\n%s\n</main></div>\n'

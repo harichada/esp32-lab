@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workbench tour · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html">Oscilloscope (Scope)</a></li><li><a href="12-workbench-tour.html" aria-current="page">Workbench tour</a></li><li><a href="13-boards-mode.html">Boards mode: the 3D board explorer</a></li><li><a href="14-learn-quiz-compare.html">Learn, Quiz &amp; Assemble and Compare in detail</a></li><li><a href="15-examples-and-missions.html">Examples and missions</a></li><li><a href="16-tutorial-blink.html">Tutorial 1 (basic): blink an external LED</a></li><li><a href="17-tutorial-pot-dimmer.html">Tutorial 2 (intermediate): potentiometer dimmer</a></li><li><a href="18-tutorial-traffic-light.html">Tutorial 3 (complex): traffic light with pedestrian crossing</a></li><li><a href="19-reference.html">Reference: parts, limits and glossary</a></li></ul></nav>
+<main id="content">
+<h1 id="workbench-tour">Workbench tour</h1>
+<p>A quick tour of every bar, panel and tab in the Workbench. The other pages go deeper: <a href="03-building-circuits.html">Building circuits</a>, <a href="04-writing-and-running-code.html">Writing and running code</a>, <a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a> and <a href="11-oscilloscope.html">Oscilloscope (Scope)</a>.</p>
+<p>The Workbench is where you build and run circuits. It has a start page, a project bar, a canvas toolbar, the canvas, side panels and a bottom dock of tabs.</p>
+<h2 id="start-page">Start page</h2>
+<p>With no project open, the Workbench shows <strong>Start a circuit</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Board cards</td>
+<td>Pick ESP32 DevKit or Raspberry Pi Pico. The page then lists only that board's examples.</td>
+</tr>
+<tr>
+<td>Open Blink</td>
+<td>Opens the starter sketch for the chosen board</td>
+</tr>
+<tr>
+<td>New blank project</td>
+<td>Creates an empty project with a breadboard and the board already seated</td>
+</tr>
+<tr>
+<td>Change board</td>
+<td>Returns to the board cards</td>
+</tr>
+<tr>
+<td>Open editor</td>
+<td>Goes straight to the editor</td>
+</tr>
+<tr>
+<td>Compare / Learn this board / Quiz</td>
+<td>Jump to the other modes</td>
+</tr>
+<tr>
+<td>Example list</td>
+<td>Every example, grouped as Start, Beginner, Intermediate and Advanced</td>
+</tr>
+</tbody>
+</table>
+<h2 id="project-bar">Project bar</h2>
+<p>The project bar shows the project name on the left and these controls on the right.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stop</td>
+<td>Stops the simulation</td>
+</tr>
+<tr>
+<td>Restart simulation</td>
+<td>Stops and runs again in one step</td>
+</tr>
+<tr>
+<td>Reset simulation state</td>
+<td>Clears simulation state and repairs burned-out parts</td>
+</tr>
+<tr>
+<td>Boards</td>
+<td>Opens the board chooser</td>
+</tr>
+<tr>
+<td>Projects (folder)</td>
+<td>Opens My Projects: open, rename, duplicate, delete, export and import</td>
+</tr>
+<tr>
+<td>Save</td>
+<td>Saves to My Projects in this browser (Ctrl+S). On an example it makes a copy.</td>
+</tr>
+<tr>
+<td>Download</td>
+<td>Downloads the project as a JSON file</td>
+</tr>
+<tr>
+<td>Import</td>
+<td>Loads a project JSON or a <code>diagram.json</code> file</td>
+</tr>
+<tr>
+<td>More</td>
+<td>Keyboard shortcuts, Help, and Interface (switches between the two layouts of the site)</td>
+</tr>
+<tr>
+<td>Sign in</td>
+<td>Opens the sign-in window</td>
+</tr>
+<tr>
+<td>Status dot</td>
+<td>Green when the build backend is connected (arduino-cli and QEMU ready)</td>
+</tr>
+</tbody>
+</table>
+<p>On narrow windows some of these buttons move into the <strong>More</strong> menu.</p>
+<p>A line under the toolbar shows the project's state: "My project" with the last save time, or "Example … read-only" with a <strong>Make a copy</strong> button.</p>
+<h2 id="canvas-toolbar">Canvas toolbar</h2>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search parts</td>
+<td>Opens the Parts panel and its search box</td>
+</tr>
+<tr>
+<td>Missions</td>
+<td>Opens the guided missions panel (see <a href="15-examples-and-missions.html">Examples and missions</a>)</td>
+</tr>
+<tr>
+<td>Undo / Redo</td>
+<td>Ctrl+Z / Ctrl+Y</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>Deletes the selected part or wire</td>
+</tr>
+<tr>
+<td>Wire + colour list</td>
+<td>Wire tool. Choose auto, green, red, black, blue, yellow, orange, white, purple, gray or brown for new wires.</td>
+</tr>
+<tr>
+<td>90°</td>
+<td>Keeps wires at right angles</td>
+</tr>
+<tr>
+<td>Current-flow toggle</td>
+<td>Animates current along wires while the circuit runs</td>
+</tr>
+<tr>
+<td>2D / Sch / 3D / Breadboard</td>
+<td>Switches the view</td>
+</tr>
+<tr>
+<td>Inspector</td>
+<td>Shows or hides the Inspector panel</td>
+</tr>
+<tr>
+<td>− / % / +</td>
+<td>Zoom out, zoom level, zoom in</td>
+</tr>
+<tr>
+<td>Fit</td>
+<td>Fits the circuit to the view (Shift+F)</td>
+</tr>
+<tr>
+<td>Minimap</td>
+<td>Shows or hides the minimap</td>
+</tr>
+</tbody>
+</table>
+<h2 id="views">Views</h2>
+<table>
+<thead>
+<tr>
+<th>View</th>
+<th>What it shows</th>
+<th>Editable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2D</td>
+<td>The breadboard and parts as they look in real life. This is where you build.</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Sch</td>
+<td>An automatic schematic with standard symbols. <strong>Tidy</strong> re-lays it out. F mirrors a symbol in the drawing only.</td>
+<td>View only</td>
+</tr>
+<tr>
+<td>3D</td>
+<td>A 3D bench with the breadboard, board, parts and jumper wires. Camera buttons: 3/4, Top, Front, Fit all. <strong>Probe</strong> attaches a scope probe.</td>
+<td>View only</td>
+</tr>
+<tr>
+<td>Breadboard</td>
+<td>A second schematic layout that follows the breadboard placement</td>
+<td>View only</td>
+</tr>
+</tbody>
+</table>
+<h2 id="parts-panel">Parts panel</h2>
+<p>Click <strong>Search parts</strong> to open the panel. Type a name or scroll the groups. Click a part to add it, or drag it onto the canvas. A new board seats itself on the breadboard, and small parts land in free holes.</p>
+<p>The full catalogue is in the <a href="19-reference.html#parts-catalogue">Reference</a>. Parts that need an account show "Sign in free to use this part".</p>
+<h2 id="selecting-moving-and-editing">Selecting, moving and editing</h2>
+<table>
+<thead>
+<tr>
+<th>To do this</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Select a part or wire</td>
+<td>Click it</td>
+</tr>
+<tr>
+<td>Deselect, or cancel a wire</td>
+<td>Esc</td>
+</tr>
+<tr>
+<td>Move a part</td>
+<td>Drag it</td>
+</tr>
+<tr>
+<td>Rotate a part</td>
+<td>R</td>
+</tr>
+<tr>
+<td>Flip a two-lead part</td>
+<td>F</td>
+</tr>
+<tr>
+<td>Delete the selection</td>
+<td>Delete or Backspace</td>
+</tr>
+<tr>
+<td>Pan the canvas</td>
+<td>Drag the background</td>
+</tr>
+<tr>
+<td>Zoom</td>
+<td>+ and −, or the scroll wheel</td>
+</tr>
+</tbody>
+</table>
+<h2 id="wiring">Wiring</h2>
+<p>A wire joins two pins. A pin can be a part's leg, a board header pin or a breadboard hole.</p>
+<ol>
+<li>Click the first pin.</li>
+<li>Click empty canvas to add bends, if you want them.</li>
+<li>Click the second pin. The wire appears.</li>
+</ol>
+<p>Double-click a wire to add a bend later. Right-click a wire for its menu. Breadboard holes in the same column half (a–e or f–j) are joined, as on a real breadboard, so two legs in one column need no wire. The long rails at the top and bottom carry power and ground along the board.</p>
+<h2 id="inspector">Inspector</h2>
+<p>Select a part to see it in the Inspector. The panel shows:</p>
+<ul>
+<li>the part's editable properties, such as resistance and power rating for a resistor, colour, forward voltage and maximum current for an LED, or the wiper slider for a potentiometer;</li>
+<li><strong>Rotate</strong>, <strong>Flip</strong> and <strong>Delete</strong> buttons;</li>
+<li>a live table of each pin's voltage;</li>
+<li>per-pin buttons: <strong>Probe on scope</strong> sends that pin to an oscilloscope channel, and <strong>Pin to telemetry strip</strong> keeps its value on screen;</li>
+<li>a <strong>Warnings</strong> list for shorts, overloads and burned parts.</li>
+</ul>
+<p>For the DevKit the Inspector also sets the power source, USB by default.</p>
+<h2 id="bottom-dock">Bottom dock</h2>
+<p>The dock holds the working tabs. The arrow at its right edge collapses or expands it. Ctrl+1, Ctrl+2 and Ctrl+3 toggle the Parts panel, the Inspector and the dock.</p>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code</td>
+<td>The sketch editor, the file tabs, the <strong>Run as</strong> list and <strong>Advanced</strong> compiler definitions</td>
+</tr>
+<tr>
+<td>Serial</td>
+<td>Output from UART0 and a box to send text to the sketch. Options: time stamps, follow (auto-scroll), @NET (network lines), copy, Clear.</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>The 4-channel oscilloscope</td>
+</tr>
+<tr>
+<td>Logic</td>
+<td>The 8-channel logic analyser</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Wi-Fi, DHCP, DNS, TCP, HTTP and UDP events seen by the simulator's network bridge</td>
+</tr>
+<tr>
+<td>Devices</td>
+<td>Virtual network and IR devices, such as the mock TV used by the Wi-Fi/IR TV Remote example</td>
+</tr>
+<tr>
+<td>Parts list</td>
+<td>A bill of materials for the circuit</td>
+</tr>
+<tr>
+<td>Build log</td>
+<td>Compiler output from the last build</td>
+</tr>
+<tr>
+<td>About</td>
+<td>What is emulated, the circuit solver and shortcut notes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="code-tab-and-run-as">Code tab and Run as</h2>
+<p>The Code tab edits <code>sketch.ino</code> (Arduino C++) or <code>sketch.js</code> (JavaScript). The <strong>+</strong> button adds a file. <strong>Run as</strong> decides how the project runs.</p>
+<table>
+<thead>
+<tr>
+<th>Run as</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arduino C++ (ESP32)</td>
+<td>The sketch is compiled on the server and runs on the virtual ESP32 in QEMU. Status: Running · QEMU.</td>
+</tr>
+<tr>
+<td>JavaScript (browser)</td>
+<td>The sketch runs in the browser with <code>setup()</code> and <code>loop()</code> functions and Arduino-style calls: <code>pinMode</code>, <code>digitalWrite</code>, <code>digitalRead</code>, <code>analogRead</code>, <code>analogWrite</code>, <code>delay</code>, <code>Serial</code>. No compile step. Status: Running · JS.</td>
+</tr>
+<tr>
+<td>Circuit only (no code)</td>
+<td>No code runs. The circuit alone is simulated, for example a battery, resistor and LED.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Advanced</strong> holds a Compiler definitions box for comma-separated flags, such as <code>SIM</code>. It affects Arduino C++ builds only.</p>
+<h2 id="oscilloscope">Oscilloscope</h2>
+<p>The Scope tab is a 4-channel mixed-signal instrument.</p>
+<ol>
+<li>Run the circuit.</li>
+<li>Select a part, then click <strong>Probe on scope</strong> beside a pin in the Inspector. You can also click <strong>PROBE</strong> in the scope and then click a pin or wire.</li>
+<li>Open the Scope tab. The trace appears on the next free channel.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AUTOSET</td>
+<td>Picks time and voltage scales for the signal</td>
+</tr>
+<tr>
+<td>SINGLE / RUNNING</td>
+<td>Captures one sweep, or runs continuously</td>
+</tr>
+<tr>
+<td>PERSIST</td>
+<td>Keeps old traces on screen</td>
+</tr>
+<tr>
+<td>CURSORS</td>
+<td>Adds measurement cursors</td>
+</tr>
+<tr>
+<td>FFT</td>
+<td>Shows the frequency spectrum</td>
+</tr>
+<tr>
+<td>LOGIC</td>
+<td>Shows the digital channels under the analog traces</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td>Downloads the captured samples</td>
+</tr>
+<tr>
+<td>CLR</td>
+<td>Clears the capture</td>
+</tr>
+<tr>
+<td>Horizontal</td>
+<td>Time per division, 1 µs to 1 s</td>
+</tr>
+<tr>
+<td>Trigger</td>
+<td>Source channel, rising or falling edge, Auto or Normal, and level</td>
+</tr>
+<tr>
+<td>Channel strips</td>
+<td>Volts per division (10 mV to 5 V), position, and a live reading</td>
+</tr>
+<tr>
+<td>Measure</td>
+<td>Vpp, Vrms, frequency and duty for the probed signal</td>
+</tr>
+</tbody>
+</table>
+<h2 id="logic-analyser">Logic analyser</h2>
+<p>The Logic tab shows eight digital channels, D0 to D7, each mapped to a GPIO with the lists above the traces. <strong>Decode</strong> can interpret the channels as UART or I²C.</p>
+<h2 id="parts-list">Parts list</h2>
+<p>The Parts list tab counts the physical parts in the circuit, including an estimate of jumper wires. <strong>Copy list</strong> copies it as text. Each line has a <strong>Buy on Amazon</strong> link that opens a search for a matching part. Supplies, ground symbols, meters and probes are virtual and are not listed. Check pinout and voltage before buying.</p>
+</main></div>
+<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
+</body></html>

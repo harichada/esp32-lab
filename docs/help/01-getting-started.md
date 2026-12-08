@@ -66,3 +66,41 @@ On a 1440-pixel-wide desktop the status badge can be cut short and show "Id…",
 - Change the code and run it again: [Writing and running code](04-writing-and-running-code.md).
 - Add your own parts: [Building circuits](03-building-circuits.md).
 - Try a guided mission: [Learning](06-learning.md).
+
+## The top bar
+
+The top bar stays visible in every mode.
+
+| Control | What it does |
+| --- | --- |
+| Active board | Switches between ESP32-WROOM-32 DevKit and RP2040 Raspberry Pi Pico. Boards, Learn, Quiz and the example list follow this choice. |
+| Run / Stop | Compiles and starts the current Workbench project. Turns into Stop while building or running. Shortcut: Ctrl+Enter. |
+| Status badge | Shows Idle, Compiling, Running · QEMU, Running · JS or Error. |
+| Examples (n) | Lists the ready-made projects for the active board: 42 for ESP32, 3 for Pico. |
+| Commands (Ctrl+K) | Opens the command palette. Type to find any command, panel or example. |
+| Theme (sun icon) | Switches between dark and light themes. |
+| Sign in | Opens the free sign-in window (Google, GitHub or email code). |
+
+Below the bar are the five mode tabs: Boards, Workbench, Learn, Quiz & Assemble, Compare. Each mode has its own address, so you can bookmark or share it.
+
+| Address ending | Opens |
+| --- | --- |
+| `#boards` | Boards mode |
+| `#workbench` | Workbench mode |
+| `#learn` | Learn mode |
+| `#quiz` | Quiz & Assemble mode |
+| `#compare` | Compare mode |
+| `?ex=blink#workbench` | The Blink example in the Workbench. Replace `blink` with another example's id. |
+
+## Guest and signed-in use
+
+|  | Guest | Signed in (free) |
+| --- | --- | --- |
+| Boards, Learn, Quiz, Compare | Yes | Yes |
+| Build, wire, run, measure | Yes | Yes |
+| Parts | 13 starter parts | Full catalogue |
+| Examples | Those built from starter parts | All |
+| Save in this browser | Yes | Yes |
+| Save to an account, open on another device | No | Yes |
+
+Locked parts and examples show the note "Sign in free to use this part". See [Sign-in](07-saving-and-sharing.md#sign-in).

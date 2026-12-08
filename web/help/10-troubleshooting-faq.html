@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Troubleshooting and FAQ · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=1"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Troubleshooting and FAQ · ESP32 Circuit Lab help</title><link rel="stylesheet" href="help.css?v=2"></head>
 <body>
 <a class="skip" href="#content">Skip to the page</a>
 <header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>
-<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html" aria-current="page">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html">Oscilloscope (Scope)</a></li></ul></nav>
+<div class="wrap"><nav aria-label="Help pages"><ul><li><a href="index.html">ESP32 Circuit Lab help</a></li><li><a href="01-getting-started.html">Getting started</a></li><li><a href="02-boards-and-projects.html">Boards and projects</a></li><li><a href="03-building-circuits.html">Building circuits</a></li><li><a href="04-writing-and-running-code.html">Writing and running code</a></li><li><a href="05-serial-monitor-and-debugging.html">Serial monitor and debugging</a></li><li><a href="06-learning.html">Learning</a></li><li><a href="07-saving-and-sharing.html">Saving and sharing</a></li><li><a href="08-phone-use.html">Phone use</a></li><li><a href="09-keyboard-shortcuts.html">Keyboard shortcuts</a></li><li><a href="10-troubleshooting-faq.html" aria-current="page">Troubleshooting and FAQ</a></li><li><a href="11-oscilloscope.html">Oscilloscope (Scope)</a></li><li><a href="12-workbench-tour.html">Workbench tour</a></li><li><a href="13-boards-mode.html">Boards mode: the 3D board explorer</a></li><li><a href="14-learn-quiz-compare.html">Learn, Quiz &amp; Assemble and Compare in detail</a></li><li><a href="15-examples-and-missions.html">Examples and missions</a></li><li><a href="16-tutorial-blink.html">Tutorial 1 (basic): blink an external LED</a></li><li><a href="17-tutorial-pot-dimmer.html">Tutorial 2 (intermediate): potentiometer dimmer</a></li><li><a href="18-tutorial-traffic-light.html">Tutorial 3 (complex): traffic light with pedestrian crossing</a></li><li><a href="19-reference.html">Reference: parts, limits and glossary</a></li></ul></nav>
 <main id="content">
 <h1 id="troubleshooting-and-faq">Troubleshooting and FAQ</h1>
 <p>This page answers common questions and problems: locked parts, sign-in, slow or failed builds, full storage, burned LEDs, read-only examples, the theme, and switching between the site's looks.</p>
@@ -104,6 +104,86 @@
 <p>You may be in another look. Open <a href="https://esp32lab.duckdns.org/?ui=6">https://esp32lab.duckdns.org/?ui=6</a> to see Glass HUD. If you are in Studio Dark, click <strong>Switch back</strong>.</p>
 <h3 id="on-my-phone-examples-does-not-show-the-list-or-open-editor-will-not-respond">On my phone, Examples does not show the list, or Open editor will not respond</h3>
 <p>See <a href="08-phone-use.html#known-phone-quirks">Known phone quirks</a>.</p>
+<h2 id="quick-table-of-common-problems">Quick table of common problems</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A part or example says "Sign in free to use this part"</td>
+<td>It needs a free account. Sign in with Google, GitHub or an email code.</td>
+</tr>
+<tr>
+<td>An example cannot be edited</td>
+<td>Examples are read-only. Click <strong>Make a copy</strong>, or start editing and the lab copies it for you.</td>
+</tr>
+<tr>
+<td>The LED stays dark</td>
+<td>Check the LED direction: anode towards the GPIO, cathode towards ground. Check that the GPIO number in the sketch matches the pin you wired.</td>
+</tr>
+<tr>
+<td>The LED went dark and will not light again</td>
+<td>It burned out from too much current. Click <strong>Reset simulation state</strong>, then add a series resistor.</td>
+</tr>
+<tr>
+<td>A button press is ignored</td>
+<td>Hold the button or its hotkey a little longer. A very short click can be missed.</td>
+</tr>
+<tr>
+<td><code>analogRead</code> always returns 0 or 4095</td>
+<td>The pin is tied to ground or 3.3 V. Check the wiper wire, and use an ADC-capable pin.</td>
+</tr>
+<tr>
+<td>An output pin does nothing</td>
+<td>GPIO 34, 35, 36 and 39 are input only. Choose another pin.</td>
+</tr>
+<tr>
+<td>The first run is slow</td>
+<td>The first build of a sketch takes longer. Later runs of the same code reuse it.</td>
+</tr>
+<tr>
+<td>"Your sketch took too long to build"</td>
+<td>The project is saved. Click Run again. If it repeats, make the sketch smaller.</td>
+</tr>
+<tr>
+<td>The build failed</td>
+<td>Open <strong>Build log</strong>. The error usually names a line in your code. Fix it and run again.</td>
+</tr>
+<tr>
+<td>The status shows Error on a Pico project</td>
+<td>Arduino C++ for the Pico is not available yet. Set <strong>Run as</strong> to JavaScript (browser).</td>
+</tr>
+<tr>
+<td>The sketch cannot reach the internet</td>
+<td>Expected. Network sketches talk to virtual devices inside the lab, not to real sites.</td>
+</tr>
+<tr>
+<td>"Couldn't save. Your browser storage is full."</td>
+<td>Export the project from the message, delete old projects in My Projects, then save again.</td>
+</tr>
+<tr>
+<td>Saved projects are missing</td>
+<td>Local projects live in one browser on one device. Use Download and Import, or an account, to move them.</td>
+</tr>
+<tr>
+<td>Import failed or parts are missing</td>
+<td>The file must be JSON, at most 5 MB, 400 parts and 1000 wires. Unsupported part types are skipped.</td>
+</tr>
+<tr>
+<td>The email sign-in code did not arrive</td>
+<td>Check spam, then click <strong>Resend code</strong>. Codes expire after 10 minutes.</td>
+</tr>
+<tr>
+<td>The scope shows "NO PROBES"</td>
+<td>Select a part and click <strong>Probe on scope</strong> beside a pin, then run the circuit.</td>
+</tr>
+</tbody>
+</table>
+<p>For what the lab does not imitate, see <a href="19-reference.html#what-the-simulation-does-not-model">What the simulation does not model</a>.</p>
 </main></div>
 <footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. <a href="../notices.html">Open-source notices</a></footer>
 </body></html>

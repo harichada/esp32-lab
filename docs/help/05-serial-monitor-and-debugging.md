@@ -67,3 +67,7 @@ Remember that the Wi-Fi radio is not real hardware. Network sketches talk to pre
 3. Is the program doing what you think? Add print lines and read **Serial**.
 4. Is the circuit right? Check the wiring in **2D**, look at **Warnings**, and see whether a part has burned out. **Reset** repairs burned LEDs.
 5. Is the signal right? Look at it in **Scope**.
+
+## Logic
+
+The **Logic** tab shows eight digital channels, D0 to D7, each mapped to a GPIO with the lists above the traces. **Decode** can interpret the channels as UART or I²C. See [Logic analyzer](11-oscilloscope.md#logic-analyzer).

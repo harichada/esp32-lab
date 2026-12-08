@@ -140,3 +140,13 @@ To repair them:
 2. Fix the cause, for example by adding a resistor in line with the LED.
 
 In a basic circuit, **Run** or **Stop** followed by **Run** can also reset the circuit.
+
+## More about wiring
+
+- A pin can be a part's leg, a board header pin or a breadboard hole.
+- Breadboard holes in the same column half (a–e or f–j) are joined, as on a real breadboard, so two legs in one column need no wire. The long rails at the top and bottom carry power and ground along the board.
+- The list beside **Wire** sets the colour of new wires: auto, green, red, black, blue, yellow, orange, white, purple, gray or brown.
+- The current-flow toggle animates current along the wires while the circuit runs.
+- A new board seats itself on the breadboard, and small parts land in free holes.
+
+For a table of every toolbar button, see the [Workbench tour](12-workbench-tour.md).
