@@ -1,6 +1,6 @@
 /* Glass HUD (data-ui="6"): top bar, board explorer, floating panels. Every rule is
    scoped to html[data-ui="6"], so the other interfaces never read this file's styles. */
-@import url("hud/tokens.css?v=2");
+@import url("hud/tokens.css?v=3");
 
 /* ---- the legacy page moves down by the bar's height; nothing in it is removed ---- */
 html[data-ui="6"] body{height:calc(100% - var(--hud-h));margin-top:var(--hud-h)}
@@ -29,7 +29,10 @@ html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-brand svg{width:18px;height:18px;
 html[data-ui="6"] :is(#hudBar,#hudBoards) .hud-board select{height:34px;min-height:0;max-width:230px;padding:0 28px 0 10px;border-radius:var(--hud-radius-s);border:1px solid var(--hud-border-strong);
   background-color:var(--hud-panel-solid);color:var(--hud-text);font:inherit;font-weight:550}
 html[data-ui="6"] #hudModes ul{display:flex;gap:2px;margin:0;padding:0;list-style:none}
-html[data-ui="6"] #hudModes a{display:block;padding:8px 11px;border-radius:var(--hud-radius-s);color:var(--hud-muted);text-decoration:none;font-weight:550;white-space:nowrap;border:1px solid transparent}
+html[data-ui="6"] #hudModes a{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:var(--hud-radius-s);color:var(--hud-muted);text-decoration:none;font-weight:550;white-space:nowrap;border:1px solid transparent}
+html[data-ui="6"] #hudModes .hud-tab-ic{width:16px;height:16px;flex:none}
+html[data-ui="6"] #hudModes .hud-tab-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="6"] #hudModes .hud-tab-home{margin-right:4px;padding-right:6px;border-right:1px solid var(--hud-border)}
 html[data-ui="6"] #hudModes a:hover{color:var(--hud-text);background:rgba(127,140,160,.14)}
 html[data-ui="6"] #hudModes a[aria-current="page"]{color:var(--hud-text);font-weight:650;background:var(--hud-tint)}
 /* The bar's lower edge is drawn as a board trace. It steps up under the tab you are on, with a via at the middle,
@@ -186,6 +189,12 @@ html[data-ui="6"] #hudBoards.is-fallback .hud-dock{display:none}
   html[data-ui="6"] #hudModes li{flex:1 1 auto;min-width:0}
   html[data-ui="6"] #hudBar #hudModes a{padding:9px 4px;text-align:center;overflow:hidden;text-overflow:ellipsis}
   html[data-ui="6"] #hudModes .hud-tab-more{display:none}
+  /* A phone has no room for six words and six drawings: the lab modes keep their words, Home keeps its house. */
+  html[data-ui="6"] #hudModes a{justify-content:center}
+  html[data-ui="6"] #hudModes a[data-mode] .hud-tab-ic{display:none}
+  html[data-ui="6"] #hudModes .hud-tab-home{flex:0 0 auto;margin-right:2px;padding-right:2px}
+  html[data-ui="6"] #hudModes .hud-tab-home a{position:relative}
+  html[data-ui="6"] #hudModes .hud-tab-home .hud-tab-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   html[data-ui="6"] #hudBar .hud-btn,html[data-ui="6"] #hudBar .hud-primary,html[data-ui="6"] #hudBar .hud-board select{height:40px}
   html[data-ui="6"] #hudBar .hud-icon{width:40px}
   html[data-ui="6"] #hudBar #hudModes a{padding:9px 11px}
@@ -208,6 +217,17 @@ html[data-ui="6"] #hudBoards.is-fallback .hud-dock{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   html[data-ui="6"] #hudBar *,html[data-ui="6"] #hudBoards *{transition:none!important;animation:none!important}
+}
+/* Phones: the Home house shares the tab row, so the words give up a little padding to stay whole. */
+@media (max-width:430px){
+  html[data-ui="6"] #hudBar #hudModes a{padding:9px 6px}
+  html[data-ui="6"] #hudBar #hudModes .hud-tab-home a{padding:9px 5px}
+  html[data-ui="6"] #hudModes .hud-tab-home{margin-right:0;padding-right:0}
+}
+/* One row of bar on a laptop: the menu's drawings and the Home item take the room the word mark had.
+   The logo stays, and Home is the first item of the menu. */
+@media (min-width:1381px) and (max-width:1599px){
+  html[data-ui="6"] #hudBar .hud-brand span{display:none}
 }
 /* The narrowest phones: slightly smaller tab text, so all five labels are whole. */
 @media (max-width:380px){

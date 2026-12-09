@@ -8,6 +8,11 @@
   if (!doc || doc.documentElement.getAttribute('data-ui') !== '6') return;
 
   const TABS = [['boards', 'Boards'], ['workbench', 'Workbench'], ['learn', 'Learn'], ['quiz', root.Features && root.Features.on('assemble') ? 'Quiz & Assemble' : 'Quiz'], ['compare', 'Compare']].filter((t) => !(root.Features && root.Features.modeOff(t[0])));
+  /** A menu item's drawing; decoration beside its label. @param {string} name */
+  const tabIcon = (name) => (root.NavIcons ? root.NavIcons.svg(name, 'hud-tab-ic') : '');
+  /** The way back to the home page, first in the menu, when the home page is on. It is a link, not a lab mode. */
+  const homeTab = () => (root.Features && root.Features.on('home')
+    ? '<li class="hud-tab-home"><a href="#home" data-home-tab="1">' + tabIcon('home') + '<span class="hud-tab-t">Home</span></a></li>' : '');
   const BOARD_TITLES = { esp32: 'ESP32-WROOM-32 DevKit', pico: 'RP2040 Raspberry Pi Pico' };
   /** Legacy regions that sit under the explorer and must not take focus while it covers them. */
   const COVERED = ['#top', '#main', '#legalFoot', '#benchPhone'];
@@ -40,8 +45,9 @@
     bar.innerHTML =
       '<span class="hud-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>Open Source Box</span></span>' +
       '<label class="hud-board"><span class="sr-only">Active board</span><select id="hudBoard"></select></label>' +
-      '<nav id="hudModes" aria-label="Lab modes"><ul>' + TABS.map((t) =>
-        '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + t[1].replace(/ (&.*)$/, '<span class="hud-tab-more"> $1</span>').replace('&', '&amp;') + '</a></li>').join('') + '</ul></nav>' +
+      '<nav id="hudModes" aria-label="Lab modes"><ul>' + homeTab() + TABS.map((t) =>
+        '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + tabIcon(t[0]) + '<span class="hud-tab-t">' +
+        t[1].replace(/ (&.*)$/, '<span class="hud-tab-more"> $1</span>').replace('&', '&amp;') + '</span></a></li>').join('') + '</ul></nav>' +
       '<span class="hud-spring"></span>' +
       '<button type="button" id="hudRun" class="hud-primary"><span class="hud-run-ic" aria-hidden="true">▶</span><span id="hudRunText">Run</span></button>' +
       '<span id="hudBadge" class="hud-badge" data-state="idle">Idle</span>' +

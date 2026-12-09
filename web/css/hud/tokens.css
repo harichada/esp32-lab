@@ -1,19 +1,20 @@
 /* Glass HUD design tokens. Loaded only when data-ui="6". Dark is the designed look;
    the light block keeps the same roles readable when the user switches theme. */
 html[data-ui="6"]{
-  /* A drawing sheet: Prussian blue paper, pale drafting linework. Warm colour is kept for what is warm on a real board. */
-  --hud-canvas:#0B2038;
-  --hud-grid:#3A6298;
-  --hud-panel:rgba(17,43,77,.86);
-  --hud-panel-solid:#112B4D;
-  --hud-border:rgba(170,205,255,.16);
-  --hud-border-strong:rgba(170,205,255,.5);
-  --hud-text:#EEF3FA;
-  --hud-muted:#A9BDD6;
-  --hud-accent:#9BE8FF;
-  --hud-tint:rgba(155,232,255,.1);
-  --hud-tint-strong:rgba(155,232,255,.18);
-  --hud-ink:#BFD9F5;
+  /* The dark room is the home page's: green-charcoal paper, ivory ink, soft teal (css/home.css, data-tone="dark").
+     Moving between the home page and the editor does not change the room. */
+  --hud-canvas:#202723;
+  --hud-grid:#55625A;
+  --hud-panel:rgba(41,50,45,.9);
+  --hud-panel-solid:#29322D;
+  --hud-border:rgba(241,234,220,.16);
+  --hud-border-strong:rgba(241,234,220,.5);
+  --hud-text:#F1EADC;
+  --hud-muted:#ABA596;
+  --hud-accent:#8AD6DE;
+  --hud-tint:rgba(111,199,208,.12);
+  --hud-tint-strong:rgba(111,199,208,.2);
+  --hud-ink:#CFC8B8;
   --hud-emerald:#34D399;
   --hud-amber:#FFC857;
   --hud-crimson:#FF8F85;
@@ -24,7 +25,7 @@ html[data-ui="6"]{
   --hud-sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --hud-mono:"JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
   --hud-h:56px;
-  --hud-shadow:0 10px 30px rgba(3,12,26,.5);
+  --hud-shadow:0 10px 30px rgba(8,12,10,.5);
 }
 html[data-ui="6"][data-theme="light"]{
   --hud-canvas:#E8EEF6;
@@ -46,13 +47,13 @@ html[data-ui="6"][data-theme="light"]{
   --hud-shadow:0 10px 30px rgba(20,40,80,.16);
 }
 /* The workbench page under the bar reads its colours from the shared bench tokens. In this interface they
-   take the sheet's blues, so moving between tabs does not change the room. */
+   take the same colours, so moving between tabs does not change the room. */
 html[data-ui="6"]:root:root:root[data-theme="dark"]{
-  --bench-paper:#0E2440;--bench-raised:#153156;--bench-low:#1D3D68;--bench-hover:#19375F;
-  --bench-ink:#EEF3FA;--bench-secondary:#C9D6E8;--bench-muted:#A9BDD6;
-  --bench-rule:#2C4A75;--bench-strong-rule:#4A6A99;
-  --bench-teal:#9BE8FF;--bench-teal-ink:#9BE8FF;--bench-teal-soft:#173F63;
-  --canvas:#0F2A4A;--grid:#24426B;--grid2:#2D4E7B;--signal-bg:#173F3C;--fault-bg:#4A2A36;
+  --bench-paper:#202723;--bench-raised:#29322D;--bench-low:#313B35;--bench-hover:#2D3731;
+  --bench-ink:#F1EADC;--bench-secondary:#CFC8B8;--bench-muted:#ABA596;
+  --bench-rule:#46524B;--bench-strong-rule:#66736B;
+  --bench-teal:#6FC7D0;--bench-teal-ink:#8AD6DE;--bench-teal-soft:#24403F;
+  --canvas:#232B27;--grid:#36413B;--grid2:#414D46;--signal-bg:#24403F;--fault-bg:#4A2A2E;
   --bench-serif:var(--hud-sans);
 }
 html[data-ui="6"]:root:root:root:not([data-theme="dark"]){
