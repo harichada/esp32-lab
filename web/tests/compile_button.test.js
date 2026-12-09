@@ -447,7 +447,7 @@ test('compile status copy covers queue fallbacks and never a bare Waiting', () =
 
 
 test('a network sketch shows the safety line once, through textContent', async () => {
-  const notice = 'Your sketch uses the network. It can reach the simulated devices in Circuit Lab, but not the internet, which is blocked for safety. Requests to real websites will fail even if your code is fine.';
+  const notice = 'Your sketch uses the network. It can reach the simulated devices in Open Source Box, but not the internet, which is blocked for safety. Requests to real websites will fail even if your code is fine.';
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert.match(html, /id="netNotice" role="status"/);
   assert.match(html, /min-height:1\.6em/);

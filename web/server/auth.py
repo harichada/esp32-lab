@@ -1213,9 +1213,9 @@ def _send_email_code(address, code):
     message = EmailMessage()
     message['From'] = SMTP_FROM
     message['To'] = address
-    message['Subject'] = 'Your ESP32 Circuit Lab sign-in code'
+    message['Subject'] = 'Your Open Source Box sign-in code'
     message.set_content(
-        'Your ESP32 Circuit Lab sign-in code is: %s\n\n'
+        'Your Open Source Box sign-in code is: %s\n\n'
         'It expires in 10 minutes and can be used once in the browser that requested it.\n'
         'Enter it at %s. Never share this code.\n'
         'If you did not request it, you can ignore this message.\n' % (code, _root())

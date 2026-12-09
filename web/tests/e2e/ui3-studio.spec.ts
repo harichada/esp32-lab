@@ -121,7 +121,7 @@ test('welcome loads, stays opt-in, and switches back', async ({ page }) => {
   await page.locator('#ui3Pick [data-board="esp32"]').click();
   await expect(page.locator('#ui3StartTour')).toBeVisible();
   await expect(page.locator('#ui3Gallery')).toContainText('Blink');
-  await expect(page.locator('#ui3top h1')).toHaveText('Circuit Lab');
+  await expect(page.locator('#ui3top h1')).toHaveText('Open Source Box');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('esp32lab.ui'))).toBe(null);
   await expect(page.locator('#top')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('#uiSwitch')).toHaveText('Switch back');

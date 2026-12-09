@@ -1,4 +1,4 @@
-/* Help pages for ESP32 Circuit Lab. Plain reading pages: no scripts, light or dark from the reader's system setting. */
+/* Help pages for Open Source Box. Plain reading pages: no scripts, light or dark from the reader's system setting. */
 @font-face{font-family:Inter;src:url(../fonts/Inter-var.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--bg:#f6f8fb;--panel:#fff;--txt:#17202e;--mut:#55637a;--line:#d6dde8;--acc:#0b6f86;--acc-bg:#e3f3f7;--code:#eef2f7}
 @media (prefers-color-scheme:dark){:root{--bg:#0b1a33;--panel:#10254a;--txt:#e8eef8;--mut:#a9b8d0;--line:#27406d;--acc:#5fd8f0;--acc-bg:#143a5c;--code:#16305b}}

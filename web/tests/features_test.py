@@ -140,6 +140,47 @@ class LabPageTests(unittest.TestCase):
         self.assertEqual(sorted(pairs), sorted(f.key for f in features.REGISTRY if f.client or f.hud))
         self.assertLess(body.index(b'name="features"'), body.index(b'</head>'))
 
+    def test_sponsor_is_off_unless_SPONSOR_UI_or_an_admin_turns_it_on(self):
+        self.assertFalse(features.defaults({})['sponsor'])
+        self.assertFalse(features.defaults({'SPONSOR_UI': '0'})['sponsor'])
+        self.assertTrue(features.defaults({'SPONSOR_UI': '1'})['sponsor'])
+        self.assertTrue(features.BY_KEY['sponsor'].client)
+        self.assertEqual(features.BY_KEY['sponsor'].env, 'SPONSOR_UI')
+        self.assertEqual(features.client_meta_if_changed({'SIM_PROJECT_DIR': TMP}), b'')
+        self.assertEqual(features.client_meta_if_changed({'SIM_PROJECT_DIR': TMP, 'SPONSOR_UI': '0'}), b'')
+
+    def test_SPONSOR_UI_in_the_environment_reaches_the_page(self):
+        env = {'SIM_PROJECT_DIR': TMP, 'SPONSOR_UI': '1'}
+        tag = features.client_meta_if_changed(env).decode()
+        self.assertIn('sponsor=1', tag.split(','))
+        body, plain = server.lab_page(env)
+        self.assertFalse(plain)
+        self.assertIn(b'sponsor=1', body.split(b'<meta name="features" content="', 1)[1].split(b'"', 1)[0])
+
+    def test_an_admin_can_switch_sponsor_on_and_off_over_the_environment(self):
+        features.set_feature('sponsor', True, 'x')
+        self.assertIn(b'sponsor=1', server.lab_page()[0])
+        env = {'SIM_PROJECT_DIR': TMP, 'SPONSOR_UI': '1'}
+        features.set_feature('sponsor', False, 'x', env)
+        self.assertEqual(features.client_meta_if_changed(env), b'')
+        body, plain = server.lab_page(env)
+        self.assertTrue(plain)
+        self.assertNotIn(b'name="features"', body)
+        self.assertEqual(features.overlay_env(env)['SPONSOR_UI'], '0')
+        features.set_feature('sponsor', True, 'x', env)
+        self.assertEqual(features.overlay_env(env)['SPONSOR_UI'], '1')
+
+    def test_SPONSOR_UI_in_the_process_environment_is_what_a_real_server_reads(self):
+        with mock.patch.dict(os.environ, {'SPONSOR_UI': '1'}):
+            self.assertTrue(features.effective()['sponsor'])
+            body, plain = server.lab_page()
+            self.assertFalse(plain)
+            self.assertIn(b'sponsor=1', body)
+            row = [r for r in features.describe()['features'] if r['key'] == 'sponsor'][0]
+            self.assertTrue(row['default'])
+            self.assertTrue(row['value'])
+        self.assertNotIn(b'name="features"', server.lab_page()[0])
+
     def test_the_browser_knows_the_same_client_features_and_defaults(self):
         src = (WEB / 'js' / 'features.js').read_text(encoding='utf-8')
         off = src.split('const DEFAULT_OFF = [', 1)[1].split(']', 1)[0]

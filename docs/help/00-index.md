@@ -1,6 +1,6 @@
-# ESP32 Circuit Lab help
+# Open Source Box help
 
-ESP32 Circuit Lab is a free website where you build electronics on a virtual breadboard, write code, and run it, all in your browser. Nothing is installed and no real board is needed. This help is for beginners and students first, and for hobbyists who want a quick place to try an idea.
+Open Source Box is a free website where you build electronics on a virtual breadboard, write code, and run it, all in your browser. Nothing is installed and no real board is needed. This help is for beginners and students first, and for hobbyists who want a quick place to try an idea.
 
 ## What the site is
 

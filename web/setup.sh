@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ESP32 Circuit Lab — one-shot local setup for Linux, macOS and WSL2.
+# Open Source Box — one-shot local setup for Linux, macOS and WSL2.
 #   ./setup.sh           install everything (first run ~20-40 min, mostly the QEMU build) and start the server
 #   ./setup.sh --start   just start the server
 # Installs into ~/.esp32lab (arduino-cli, patched Espressif QEMU, Python venv). Uses sudo/brew only for build deps.

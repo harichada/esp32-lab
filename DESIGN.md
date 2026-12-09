@@ -1,5 +1,5 @@
 ---
-name: Circuit Lab
+name: Open Source Box
 description: Warm, tactile, board-first electronics workbench.
 colors:
   bench-paper: "#f1eadc"
@@ -42,12 +42,12 @@ components:
   tabs-button-on: { backgroundColor: "{colors.bench-teal-soft}", textColor: "{colors.bench-teal-ink}", rounded: "{rounded.button}", height: "36px" }
 ---
 
-# Design System: Circuit Lab
+# Design System: Open Source Box
 
 ## Overview
 **Creative North Star: "Board and circuit are the experience, not a dashboard."**
 
-The pinned reference is https://robotics-lab-app.vercel.app: ivory paper, charcoal controls, restrained teal, and tactile Circuit Lab board assets. This records the built system, not a new concept or a copy of the reference's branding.
+The pinned reference is https://robotics-lab-app.vercel.app: ivory paper, charcoal controls, restrained teal, and tactile Open Source Box board assets. This records the built system, not a new concept or a copy of the reference's branding.
 
 Beginners choose a supported board, build, wire, edit, run, and keep their work; experienced users retain direct editor access. Compact chrome leaves the first viewport to large board previews or a spacious circuit bench.
 
@@ -95,6 +95,6 @@ Pill buttons, selected tabs, and canvas tools contrast with rounded panels. Keep
 - Distinguish ESP32 server-compiled Arduino C++, browser JavaScript, circuit-only mode, and Pico browser simulation.
 
 **Don't:**
-- Replace Circuit Lab's own SVG/3D assets, identity, content, or legal attribution with reference-site assets.
+- Replace Open Source Box's own SVG/3D assets, identity, content, or legal attribution with reference-site assets.
 - Change backend contracts, project formats, supported boards, or the framework-free stack for visual consistency.
 - Add invented hardware, performance, pricing, or capacity claims, or turn the bench into a dashboard.

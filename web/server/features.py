@@ -61,7 +61,7 @@ class Feature(NamedTuple):
 REGISTRY: tuple[Feature, ...] = (
     Feature('ui6', 'Looks', 'Glass HUD', 'The Glass HUD look is what visitors get by default.', _env_on('SIM_UI6'), 'SIM_UI6'),
     Feature('ui4', 'Looks', 'Studio Dark preview', 'Lets visitors switch to the Studio Dark preview look.', _env_on('SIM_UI4'), 'SIM_UI4'),
-    Feature('home', 'Looks', 'Home page', 'Visitors land on the Circuit Lab home page (Glass HUD and classic) and reach the editor from it.', _always(False), client=True),
+    Feature('home', 'Looks', 'Home page', 'Visitors land on the Open Source Box home page (Glass HUD and classic) and reach the editor from it.', _always(False), client=True),
     Feature('exbrowser', 'Looks', 'Examples browser',
             'The Examples button and the start screen open the full Examples dialog (previews, search, levels) '
             'in place of the small list and the start-screen cards. Glass HUD and classic.', _always(False), client=True),
@@ -86,6 +86,9 @@ REGISTRY: tuple[Feature, ...] = (
     Feature('auth_github', 'Sign-in', 'GitHub sign-in', 'Continue with GitHub.', _env_is_1('AUTH_GITHUB'), 'AUTH_GITHUB'),
     Feature('auth_email', 'Sign-in', 'Email code sign-in', 'Sign in with a six-digit code sent by email.', _env_is_1('AUTH_EMAIL'), 'AUTH_EMAIL'),
     Feature('help', 'Other', 'Help links', 'The Help button and links to the help pages.', _always(True), client=True),
+    Feature('sponsor', 'Other', 'Support and social links',
+            'The Support button and the YouTube, X, Reddit, Hackster and contact links in the footer.',
+            _env_on('SPONSOR_UI'), 'SPONSOR_UI', client=True),
     Feature('statusstrip', 'Other', 'Status strip', 'The status strip under the header.', _env_on('STATUS_STRIP_ENABLED'), 'STATUS_STRIP_ENABLED'),
     Feature('compilehints', 'Other', 'Compile hints', 'Plain-language hints for build errors.', _env_on('COMPILE_HINTS_ENABLED'), 'COMPILE_HINTS_ENABLED'),
     Feature('public_projects', 'Other', 'Public projects', 'The shared server copy of projects for visitors who are not signed in.', _env_on('SIM_PUBLIC_PROJECTS'), 'SIM_PUBLIC_PROJECTS'),
@@ -214,8 +217,12 @@ def client_meta(env: Mapping[str, str] | None = None) -> bytes:
 
 
 def client_meta_if_changed(env: Mapping[str, str] | None = None) -> bytes:
-    """The meta content, or b'' while every client-side feature is still at its default (the page then assumes them)."""
-    values, base = effective(env), defaults(env)
+    """The meta content, or b'' while every client-side feature is at the default the page assumes without a tag.
+
+    The page knows only the defaults of a server with no environment set, so a client-side switch whose
+    default comes from a variable (SPONSOR_UI) is compared with that, not with this server's default.
+    """
+    values, base = effective(env), defaults({})
     overrides = _load(env)['overrides']
     if all(values[f.key] == base[f.key] for f in REGISTRY if f.client) and all(overrides.get(f.key, True) for f in REGISTRY if f.hud):
         return b''

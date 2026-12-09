@@ -58,7 +58,7 @@ class SchematicMatchEnvTests(unittest.TestCase):
         self.assertEqual(body.count(META), 1)
         self.assertIn(b'<head>\n' + META, body)
         self.assertIn(b'schematic.js?v=', body)
-        self.assertIn(b'Circuit Lab', body)
+        self.assertIn(b'Open Source Box', body)
         for path in ('/', '/index.html'):
             resp = self.client.get(path)
             self.assertEqual(resp.status_code, 200, path)

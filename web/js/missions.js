@@ -271,7 +271,7 @@ function setup() {
   Serial.begin(115200);
 }
 function loop() {
-  Serial.println("hello, circuit lab");
+  Serial.println("hello, open source box");
   delay(400);
 }
 `;
@@ -279,9 +279,9 @@ function loop() {
       code: code,
       explain: [
         { line: 'Serial.begin(115200)', why: 'Starts the serial port at 115200 bits per second. The Serial panel shows what the sketch prints.' },
-        { line: 'Serial.println("hello, circuit lab")', why: 'Prints one line, then moves to the next line. loop() repeats it.' },
+        { line: 'Serial.println("hello, open source box")', why: 'Prints one line, then moves to the next line. loop() repeats it.' },
       ],
-      success: { kind: 'serial', text: 'hello, circuit lab' },
+      success: { kind: 'serial', text: 'hello, open source box' },
       steps: [
         {
           id: 'board', title: 'Place the breadboard',

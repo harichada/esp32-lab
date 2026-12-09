@@ -85,12 +85,12 @@ def build():
         nav = ''.join('<li><a href="%s"%s>%s</a></li>' % (page_name(n), ' aria-current="page"' if n == f.name else '', html.escape(t)) for n, t in titles.items())
         title = html.escape(titles[f.name])
         page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                '<title>%s</title><link rel="stylesheet" href="help.css?v=3"></head>\n<body>\n'
+                '<title>%s</title><link rel="stylesheet" href="help.css?v=4"></head>\n<body>\n'
                 '<a class="skip" href="#content">Skip to the page</a>\n'
-                '<header><a class="lab" href="../">Open the lab</a><span class="name">ESP32 Circuit Lab help</span></header>\n'
+                '<header><a class="lab" href="../">Open the lab</a><span class="name">Open Source Box help</span></header>\n'
                 '<div class="wrap"><nav aria-label="Help pages"><ul>%s</ul></nav>\n<main id="content">\n%s\n</main></div>\n'
-                '<footer>Simulator for ESP32. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. '
-                '<a href="../notices.html">Open-source notices</a></footer>\n</body></html>\n') % (title if f.name.startswith('00-') else title + ' · ESP32 Circuit Lab help', nav, body)
+                '<footer>Open Source Box. &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Raspberry Pi Ltd, Arduino SA, or Wokwi. '
+                '<a href="../notices.html">Open-source notices</a></footer>\n</body></html>\n') % (title if f.name.startswith('00-') else title + ' · Open Source Box help', nav, body)
         (OUT / page_name(f.name)).write_text(page, encoding='utf-8')
     return len(files)
 

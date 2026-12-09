@@ -1,4 +1,4 @@
-# ESP32 Circuit Lab
+# Open Source Box
 
 <!-- impeccable:product-schema 1 -->
 
@@ -32,7 +32,7 @@ solver, editable code, and firmware/runtime output are the primary experience.
 
 ## Brand Commitments
 
-Keep Circuit Lab's name, content, board assets, and legal attribution. The
+The product is Open Source Box (opensourcebox.com), renamed from ESP32 Circuit Lab in December 2026. It is not ESP32-only: it supports ESP32 and Raspberry Pi Pico, with more boards planned. Keep that name, the content, board assets, and legal attribution. The
 user-selected visual reference is https://robotics-lab-app.vercel.app: warm,
 tactile, board-first presentation, not its branding or additional capabilities.
 

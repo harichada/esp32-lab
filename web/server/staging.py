@@ -59,8 +59,8 @@ def _static_page(title, paragraphs):
 
 
 PRIVATE_HTML = _static_page('Private test copy', [
-    _esc('This is a private test copy of Circuit Lab.'),
-    _esc('Looking for Circuit Lab? ') + _main_link('Go to the main site.'),
+    _esc('This is a private test copy of Open Source Box.'),
+    _esc('Looking for Open Source Box? ') + _main_link('Go to the main site.'),
 ])
 DOWN_HTML = _static_page('Test copy', [
     _esc("The test copy isn't running right now."),

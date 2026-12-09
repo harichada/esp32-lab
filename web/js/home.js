@@ -53,7 +53,7 @@
 
   // ---------------- markup ----------------
   function barHtml() {
-    return '<header class="home-bar"><a class="home-brand" href="#home" data-home="top" aria-label="Circuit Lab home"><span class="home-logo">' + BOLT + '</span><span>Circuit Lab</span></a>' +
+    return '<header class="home-bar"><a class="home-brand" href="#home" data-home="top" aria-label="Open Source Box home"><span class="home-logo">' + BOLT + '</span><span>Open Source Box</span></a>' +
       '<nav class="home-nav" aria-label="Home"><button type="button" data-home="examples">Examples</button>' +
       '<a href="#home" data-home="top" aria-current="page">Home</a><button type="button" data-home="projects">Projects</button>' +
       '<div class="home-more"><button type="button" id="homeMore" aria-haspopup="true" aria-expanded="false" aria-controls="homeMoreMenu" data-home="more">More</button>' +
@@ -146,7 +146,7 @@
     main.innerHTML = '<section class="home-welcome"><div><h1 id="homeTitle" tabindex="-1">Make your next idea work.</h1>' +
       '<p>Build a circuit. Write the code. See what happens.</p></div><button type="button" class="home-quiet" data-home="editor">Open editor' + ARROW + '</button></section>' +
       studioHtml(now.f, now.proj) + shelfHtml(now.f.board) + savedHtml() + sparkHtml() +
-      '<footer class="home-end"><span>Circuit Lab</span><span>A little curiosity goes a long way.</span>' +
+      '<footer class="home-end"><span>Open Source Box</span><span>A little curiosity goes a long way.</span>' + (root.Sponsor ? root.Sponsor.row('home') : '') +
       '<button type="button" class="home-link" data-home="examples">Browse examples <span aria-hidden="true">→</span></button></footer>';
   }
 
@@ -341,7 +341,7 @@
       brand.setAttribute('data-home-link', '1');
       brand.setAttribute('role', 'link');
       brand.setAttribute('tabindex', '0');
-      brand.setAttribute('aria-label', 'Circuit Lab home');
+      brand.setAttribute('aria-label', 'Open Source Box home');
       const goHome = () => { root.location.hash = '#home'; };
       brand.addEventListener('click', goHome);
       brand.addEventListener('keydown', (/** @type {any} */ e) => { if (e.key === 'Enter') goHome(); });

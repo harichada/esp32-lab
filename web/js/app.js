@@ -939,7 +939,7 @@ async function fetchRetry(u, o, n = 4) {
       return id;
     } catch (e) { return ''; }
   }
-  const NET_NOTICE = 'Your sketch uses the network. It can reach the simulated devices in Circuit Lab, but not the internet, which is blocked for safety. Requests to real websites will fail even if your code is fine.';
+  const NET_NOTICE = 'Your sketch uses the network. It can reach the simulated devices in Open Source Box, but not the internet, which is blocked for safety. Requests to real websites will fail even if your code is fine.';
   function showNetNotice(on) {
     const el = $('#netNotice');
     if (!el) return;
@@ -1252,13 +1252,13 @@ async function fetchRetry(u, o, n = 4) {
       const inc = line.match(/^\s*#\s*include\s*([<"])([^>"]*)[>"]/);
       if (inc) {
         const header = sketchToken(inc[2]);
-        return 'Line ' + (i + 1) + ": Circuit Lab can't use <" + header + '>. ' + headerSuggestion(inc[2]);
+        return 'Line ' + (i + 1) + ": Open Source Box can't use <" + header + '>. ' + headerSuggestion(inc[2]);
       }
       if (/\.\s*inc\s*bin|\.\s*include/i.test(line)) {
-        return 'Line ' + (i + 1) + ": Circuit Lab can't use an assembler include. Remove the .incbin or .include.";
+        return 'Line ' + (i + 1) + ": Open Source Box can't use an assembler include. Remove the .incbin or .include.";
       }
     }
-    return "Circuit Lab can't use that include. Remove it and use a library such as WiFi.h, or a file in your sketch.";
+    return "Open Source Box can't use that include. Remove it and use a library such as WiFi.h, or a file in your sketch.";
   }
   function firstCompilerLine(log) {
     const lines = String(log || '').split('\n');
@@ -2049,7 +2049,7 @@ async function fetchRetry(u, o, n = 4) {
       if (!app.run || directReleaseOk(p, st) || (st.gpioAtPress != null && !directButton(p) && (app.gpioCount || 0) - st.gpioAtPress >= (p.type === 'keypad' ? KP_SCANS : MIN_SCANS)) || performance.now() - st.tPress >= MAX_LATCH_MS) press(p, false); }
   }
   setInterval(latchTick, 20);
-  const DOC_BASE = 'ESP32 Circuit Lab — real-firmware ESP32 + electronics simulator';
+  const DOC_BASE = 'Open Source Box: build & simulate microcontroller circuits in your browser';
   function syncExampleTip() {
     const name = app.proj && (app.proj.example || app.readOnly) ? (app.proj.name || '') : '';
     const text = name ? 'Examples — ' + name : 'Examples';
@@ -2729,7 +2729,7 @@ async function fetchRetry(u, o, n = 4) {
         const late = window.__ui2Late;
         const pending = (late && late.examples) || [];
         if (!(window.Examples && Examples.LIST)) {
-          const list = pending.length ? pending : ['js/examples.js?v=48', 'js/basic.js?v=41'];
+          const list = pending.length ? pending : ['js/examples.js?v=49', 'js/basic.js?v=41'];
           for (const src of list) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
           if (late) late.examples = null;
         } else if (pending.length) {

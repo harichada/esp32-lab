@@ -81,6 +81,10 @@ class HeaderRules(unittest.TestCase):
     def test_the_page_has_no_third_party_origin_the_policy_would_block(self):
         import re
         html = (Path(__file__).resolve().parents[1] / 'index.html').read_text(encoding='utf-8')
+        # The canonical link names the site's address for search engines; a browser never fetches it.
+        canonical = re.findall(r'<link rel="canonical" href="[^"]*">', html)
+        self.assertEqual(canonical, ['<link rel="canonical" href="https://opensourcebox.com/">'])
+        html = html.replace(canonical[0], '')
         loads = re.findall(r'<(?:script|link|img|iframe)[^>]+(?:src|href)=["\'](https?:)?//[^"\']+', html)
         self.assertEqual(loads, [])
 
