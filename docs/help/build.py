@@ -52,6 +52,24 @@ def figure(match):
     return '<figure%s><img src="img/%s" alt="%s" loading="lazy">%s</figure>' % (cls, name, alt, cap)
 
 
+def _host_relative(match):
+    """A bare live-site URL becomes a host-relative markdown link.
+
+    Help is served on every public hostname, so a page must not send the reader
+    to one of them.
+    """
+    tail = match.group(1)[len('https://esp32lab.duckdns.org'):]
+    if tail.startswith('?') or tail.startswith('#'):
+        path = '/' + tail
+    elif not tail:
+        path = '/'
+    elif tail.startswith('/'):
+        path = tail
+    else:
+        return match.group(0)
+    return '[%s](%s)' % (path, path)
+
+
 def build():
     files = sorted(SRC.glob('[0-9][0-9]-*.md'))
     titles = {}
@@ -62,7 +80,7 @@ def build():
         text = f.read_text(encoding='utf-8')
         text = re.sub(r'^\[screenshot: (.+?)\]\s*$', figure, text, flags=re.M)
         text = re.sub(r'\]\((\d\d-[a-z0-9-]+\.md)(#[a-z0-9-]+)?\)', lambda m: '](' + page_name(m.group(1)) + (m.group(2) or '') + ')', text)
-        text = re.sub(r'(?<![\(<"`])(https://esp32lab\.duckdns\.org[^\s)<]*[^\s)<.,])', r'<\1>', text)
+        text = re.sub(r'(?<![\(<"`])(https://esp32lab\.duckdns\.org[^\s)<]*)', _host_relative, text)
         body = markdown.markdown(text, extensions=['tables', 'toc', 'sane_lists', 'fenced_code'], output_format='html5')
         nav = ''.join('<li><a href="%s"%s>%s</a></li>' % (page_name(n), ' aria-current="page"' if n == f.name else '', html.escape(t)) for n, t in titles.items())
         title = html.escape(titles[f.name])

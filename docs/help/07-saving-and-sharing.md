@@ -107,7 +107,7 @@ If a save fails you see: "Couldn't save. Your browser storage is full. Export th
 ## Sharing
 
 - **A project:** download the JSON and send the file. The other person uses Import.
-- **An example:** send its address, such as `https://esp32lab.duckdns.org/?ex=traffic#workbench`.
+- **An example:** send its address, such as `/?ex=traffic#workbench`.
 - **A mode:** send the address with `#boards`, `#learn`, `#quiz` or `#compare`.
 
 A project address containing `?p=` points at a project stored in your own browser. It does not open on another device.

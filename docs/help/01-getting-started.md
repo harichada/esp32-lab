@@ -4,7 +4,7 @@ This page takes you from your first visit to a blinking LED. You will pick a boa
 
 ## What you see on your first visit
 
-Open https://esp32lab.duckdns.org. The site opens in its dark Glass HUD look, with a floating bar across the top.
+Open [the lab](/). The site opens in its dark Glass HUD look, with a floating bar across the top.
 
 [screenshot: landing page with the Glass HUD bar and the Boards 3D explorer]
 
@@ -38,7 +38,7 @@ After you pick ESP32, the page shows the line **Arduino C++ · Virtual ESP32** a
 1. Click **Open Blink**. Its description reads "The starter sketch. It blinks the LED on GPIO 2." (GPIO means a numbered pin on the board that your code can switch on and off.)
 2. The editor opens. You see a breadboard with an ESP32, a resistor and an LED already wired, and the project name **Blink (real firmware)**.
 
-You can also jump straight there with this link: https://esp32lab.duckdns.org/?ex=blink
+You can also jump straight there with this link: [/?ex=blink](/?ex=blink)
 
 [screenshot: the editor with the Blink example open]
 

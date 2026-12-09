@@ -31,7 +31,7 @@ A project is one circuit together with its code. This page explains the three ki
 
 The **Open editor** button on **Start a circuit** opens the editor. If you have no project open, it starts a blank one for the board you last chose.
 
-These links pick a board for you: https://esp32lab.duckdns.org/?board=esp32 and https://esp32lab.duckdns.org/?board=pico
+These links pick a board for you: [/?board=esp32](/?board=esp32) and [/?board=pico](/?board=pico)
 
 ## Examples
 

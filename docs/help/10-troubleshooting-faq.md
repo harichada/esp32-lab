@@ -114,7 +114,7 @@ The site has more than one look. They share the same commands but arrange the co
 | Studio Dark | Add `?ui=3`, or use **More**, then **Interface**, then **Try new UI (Studio Dark)** |
 | Night Bench | Add `?ui=4` to the address |
 
-For example: https://esp32lab.duckdns.org/?ui=2
+For example: [/?ui=2](/?ui=2)
 
 - Studio Dark is remembered for your next visit. To leave it, click **Switch back**.
 - The others apply to the page you opened with that address.
@@ -122,7 +122,7 @@ For example: https://esp32lab.duckdns.org/?ui=2
 
 ### The site looks different from this help
 
-You may be in another look. Open https://esp32lab.duckdns.org/?ui=6 to see Glass HUD. If you are in Studio Dark, click **Switch back**.
+You may be in another look. Open [/?ui=6](/?ui=6) to see Glass HUD. If you are in Studio Dark, click **Switch back**.
 
 ### On my phone, Examples does not show the list, or Open editor will not respond
 

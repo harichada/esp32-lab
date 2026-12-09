@@ -247,7 +247,38 @@ Rollback: recreate `esp32lab` from the saved inspect without `SIM_STAGING_UPSTRE
 
 Off unless `AUTH_ENABLED=1`. With the flag unset, `/auth` and `/auth/*` are the same 404 as any other unknown path, including POST, and the page does not request `/auth/session`. Google and GitHub each need their own flag and both client values. `AUTH_GOOGLE=0` removes the Google button; enable it only after the Google consent screen is ready for the intended audience. Email-code sign-in is separately opt-in, as described below.
 
-The callback is `AUTH_BASE_URL` plus `/auth/google/callback` or `/auth/github/callback`. The Host header is not an input. Google's scope is `openid email profile`. GitHub's scope is `read:user user:email`. The session cookie is `cl_session`: HttpOnly, SameSite=Lax, no Domain. It is marked Secure on a direct https connection, or when the TCP peer is in `TRUSTED_PROXY_IPS` and sends `X-Forwarded-Proto: https`. A spoofed proto from any other peer is ignored. Sign-out is `POST /auth/logout` with the CSRF token. An `Origin` or `Referer` from another site is rejected even when the token is present.
+With `AUTH_ALLOWED_ORIGINS` unset, the callback is `AUTH_BASE_URL` plus `/auth/google/callback` or `/auth/github/callback`. The Host header is not an input. Google's scope is `openid email profile`. GitHub's scope is `read:user user:email`. The session cookie is `cl_session`: HttpOnly, SameSite=Lax, no Domain. It is marked Secure on a direct https connection, or when the TCP peer is in `TRUSTED_PROXY_IPS` and sends `X-Forwarded-Proto: https`. A spoofed proto from any other peer is ignored. Sign-out is `POST /auth/logout` with the CSRF token. An `Origin` or `Referer` from another site is rejected even when the token is present.
+
+### Two public hostnames
+
+`AUTH_ALLOWED_ORIGINS` is optional. Leave it unset and sign-in stays on `AUTH_BASE_URL` alone: callbacks, the Origin/Referer check, and the "Enter it at …" line in the sign-in email all ignore the request host. That is the off path. Unset the variable and restart to roll back.
+
+Set it to a comma-separated list of origins, for example `https://esp32lab.duckdns.org,https://opensourcebox.com`. For each request the app builds an origin from the host the request came in on. That host is the `Host` header, unless the TCP peer is in `TRUSTED_PROXY_IPS`, in which case it is a single `X-Forwarded-Host` and the scheme follows `X-Forwarded-Proto` (`https` or `http` only). A direct https connection stays https. A repeated header, a comma-separated list, or any value that is not one host is ignored, and a host that is not on the list is ignored. In every ignored case the request keeps `AUTH_BASE_URL`. The value is never copied into a redirect just because a client sent it.
+
+The proxy in front of the app must send one `X-Forwarded-Host` (the public hostname, no port when it is the default) and `X-Forwarded-Proto: https`, and its own address must be in `TRUSTED_PROXY_IPS`. `www.opensourcebox.com` is redirected to the apex by that proxy, so the app only sees `opensourcebox.com`.
+
+On that path:
+
+- The OAuth `redirect_uri` is the request's origin plus `/auth/google/callback` or `/auth/github/callback`.
+- `Origin` or `Referer` must be that same origin. Another origin on the list is still refused, because it is not the host this request came in on.
+- The sign-in email says to enter the code at that same origin.
+
+Register these callback URLs. Google allows both on one client, so `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` stay shared:
+
+- `https://esp32lab.duckdns.org/auth/google/callback`
+- `https://opensourcebox.com/auth/google/callback`
+
+GitHub allows one callback URL per OAuth app. The app for `AUTH_BASE_URL` keeps `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, with callback `https://esp32lab.duckdns.org/auth/github/callback`. The app for the other host uses a pair named from that hostname: dots and hyphens become underscores, and the suffix is uppercase.
+
+| Variable | Purpose |
+|---|---|
+| `AUTH_ALLOWED_ORIGINS` | Comma-separated origins. Unset is the off path. |
+| `GITHUB_CLIENT_ID__OPENSOURCEBOX_COM` | Client id of the GitHub OAuth app whose callback is `https://opensourcebox.com/auth/github/callback`. |
+| `GITHUB_CLIENT_SECRET__OPENSOURCEBOX_COM` | Client secret of that same app. |
+
+Both values must be set or the pair is ignored. The `AUTH_BASE_URL` host uses its pair when both are set, and otherwise the default `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`. Any other host does not borrow the default app, because that app's callback URL would not match. A host with no usable GitHub credentials does not show the GitHub button, and `/auth/github` is 404 there. Google is hidden only when Google itself is off or has no client values. The same rule is what `/auth/session`'s `providers` object already tells the page, so the buttons follow the host without a page change.
+
+`opensourcebox.com` is a live host, with `esp32lab.duckdns.org`. `AUTH_TEST_IDP` is refused when either one is `AUTH_BASE_URL` or on the allowlist.
 
 Account data is `<SIM_PROJECT_DIR>/accounts/auth.sqlite` (directory `0700`, database and SQLite sidecars `0600`). `TRUSTED_PROXY_IPS` is a comma-separated list of exact IPs, with no ranges or wildcards. Empty trusts nobody. Production uses `172.30.0.250`. `X-Forwarded-For` changes the sign-in rate-limit address only when the direct peer is in that list, and the address used is the rightmost one that is not itself a trusted proxy.
 
@@ -284,7 +315,7 @@ Configure these values through the server environment or its protected OAuth env
 
 With missing/invalid delivery configuration, email is not offered and its endpoints return 404. There is no debug-code response, production mailbox, or insecure-delivery fallback. Configure the sender domain and permitted outbound SMTP access, then verify actual delivery before enabling the feature for users.
 
-`POST /auth/email/start` accepts JSON `{email, next}` and returns a browser-bound `challenge`, pre-login `csrf`, `expires_in`, and `resend_after`. The code is emailed only; the database stores a code HMAC and challenge hash, not either raw value. This tab retains the challenge metadata in session storage so the code form can survive a reload; it never stores the entered six-digit code. `POST /auth/email/verify` accepts `{challenge, csrf, code}` plus `X-CSRF-Token` and the same session cookie. Both endpoints require same-origin Origin/Referer, JSON bodies, and the existing authentication rate limit.
+`POST /auth/email/start` accepts JSON `{email, next}` and returns a browser-bound `challenge`, pre-login `csrf`, `expires_in`, and `resend_after`. The code is emailed only; the database stores a code HMAC and challenge hash, not either raw value. This tab retains the challenge metadata in session storage so the code form can survive a reload; it never stores the entered six-digit code. `POST /auth/email/verify` accepts `{challenge, csrf, code}` plus `X-CSRF-Token` and the same session cookie. Both endpoints require an Origin or Referer for the host this request came in on (`AUTH_BASE_URL` when `AUTH_ALLOWED_ORIGINS` is unset), JSON bodies, and the existing authentication rate limit. The mailed code names that same host.
 
 Codes expire after 10 minutes, can be used once, and allow five incorrect attempts. Resending invalidates the previous code, requires a 60-second cooldown, and is limited to five deliveries per address and thirty per client IP per hour. SMTP failures are explicit and revoke the pending code. Verification and session rotation are atomic. Logout clears the authenticated session. No passwords, mail credentials, or sign-in codes are logged.
 
