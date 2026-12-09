@@ -50,6 +50,17 @@
   }
   /** @param {number} shown @param {number} total */
   const countLine = (shown, total) => shown + ' of ' + plural(total, 'circuit');
+  /** "35 examples" for a board card. @param {number} n */
+  const examplesLine = (n) => plural(n, 'example');
+  /** The runtime most of a board's code examples use ('' when it has none); a tie goes to the one met first.
+   * @param {{ runtime: string }[] | null} rows */
+  function boardRuntime(rows) {
+    /** @type {Map<string, number>} */ const seen = new Map();
+    for (const r of rows || []) if (r && r.runtime && r.runtime !== 'Circuit only') seen.set(r.runtime, (seen.get(r.runtime) || 0) + 1);
+    let best = '', most = 0;
+    for (const [name, n] of seen) if (n > most) { best = name; most = n; }
+    return best;
+  }
   /** The board to show: the one asked for, else the remembered one, else the first available.
    * @param {string[]} available @param {string} wanted @param {string} remembered */
   function pickBoard(available, wanted, remembered) {
@@ -70,7 +81,7 @@
     return '';
   }
 
-  const api = { LEVELS: LEVELS, START: START, levelLabel: levelLabel, runtimeOf: runtimeOf, countsOf: countsOf, row: row, filter: filter, countLine: countLine, pickBoard: pickBoard, nextTab: nextTab };
+  const api = { LEVELS: LEVELS, START: START, levelLabel: levelLabel, runtimeOf: runtimeOf, countsOf: countsOf, row: row, filter: filter, countLine: countLine, examplesLine: examplesLine, boardRuntime: boardRuntime, pickBoard: pickBoard, nextTab: nextTab };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.ExamplesModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

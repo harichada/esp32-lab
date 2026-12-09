@@ -88,3 +88,17 @@ test('the arrow keys move between board tabs and wrap', () => {
   assert.equal(M.nextTab(['esp32', 'pico'], 'esp32', 'End'), 'pico');
   assert.equal(M.nextTab(['esp32', 'pico'], 'esp32', 'a'), '');
 });
+
+test('a board card names the runtime most of its examples use, and counts them', () => {
+  const rows = [{ runtime: 'Arduino C++' }, { runtime: 'Browser JavaScript' }, { runtime: 'Arduino C++' }, { runtime: 'Circuit only' }, { runtime: '' }];
+  assert.equal(M.boardRuntime(rows), 'Arduino C++');
+  assert.equal(M.boardRuntime([{ runtime: 'Browser JavaScript' }, { runtime: 'Circuit only' }, { runtime: 'Circuit only' }]), 'Browser JavaScript');
+  // A tie goes to the runtime met first; a board with no code examples, or none at all, names nothing.
+  assert.equal(M.boardRuntime([{ runtime: 'Browser JavaScript' }, { runtime: 'Arduino C++' }]), 'Browser JavaScript');
+  assert.equal(M.boardRuntime([{ runtime: 'Circuit only' }]), '');
+  assert.equal(M.boardRuntime([]), '');
+  assert.equal(M.boardRuntime(null), '');
+  assert.equal(M.examplesLine(35), '35 examples');
+  assert.equal(M.examplesLine(1), '1 example');
+  assert.equal(M.examplesLine(0), '0 examples');
+});

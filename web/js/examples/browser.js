@@ -25,6 +25,7 @@
   /** @type {Map<string, any>} */ const projects = new Map();
   /** @type {any} */ let watcher = null;
   /** Each board's rows, built once per load of the list. @type {Map<string, Row[]>} */ const byBoard = new Map();
+  /** Each board's drawing for its card. @type {Map<string, string>} */ const arts = new Map();
   let board = 'esp32', level = 'all', query = '', busy = false, token = 0;
   /** True while a chosen circuit is loading: it cannot be cancelled, so the dialog waits for it. */ let opening = false;
 
@@ -95,11 +96,13 @@
       '<div class="exb-head"><h2 id="exbTitle">Examples</h2>' +
       '<button type="button" class="exb-close" data-exb="close" aria-label="Close examples"><span aria-hidden="true">×</span></button></div>' +
       '<div class="exb-scroll" id="exbScroll">' +
-      '<p class="exb-intro" id="exbIntro">Choose your board and open a circuit. Editing makes your own copy.</p>' +
+      '<p class="exb-intro" id="exbIntro">Open a circuit to explore it. Editing makes your own copy.</p>' +
+      '<p class="exb-pick" id="exbPick">Choose your board</p>' +
+      '<div class="exb-tabs" id="exbTabs" role="tablist" aria-label="Example boards"></div>' +
       '<div class="exb-search"><label for="exbSearch">Search examples</label>' +
       '<input type="search" id="exbSearch" placeholder="Circuit name or component" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>' +
       '<p class="exb-status" id="exbStatus" role="status"></p><p class="exb-alert" id="exbAlert" role="alert"></p>' +
-      '<div class="exb-tools"><div class="exb-tabs" id="exbTabs" role="tablist" aria-label="Board"></div>' +
+      '<div class="exb-tools"><p class="exb-board" id="exbBoard"></p>' +
       '<div class="exb-levels" id="exbLevels" role="group" aria-label="Experience level"></div>' +
       '<p class="exb-count" id="exbCount" aria-live="polite"></p></div>' +
       '<div class="exb-panel" id="exbPanel" role="tabpanel" tabindex="-1">' +
@@ -107,11 +110,24 @@
       '<tbody id="exbRows"></tbody></table>' +
       '<p class="exb-empty" id="exbEmpty" role="status" hidden></p></div></div></div>';
   }
+  /** The home's board drawing, made once per load of the list; nothing when it cannot be drawn. @param {string} id */
+  function artOf(id) {
+    let svg = arts.get(id);
+    if (svg === undefined) {
+      const B = root.Boards;
+      try { svg = String((B && B.art && B.art(id)) || ''); } catch (e) { svg = ''; }
+      arts.set(id, svg);
+    }
+    return svg;
+  }
+  /** One card per board: its drawing, its name, and how its examples run and how many there are. */
   function tabsHtml() {
     return boards().map((/** @type {string} */ id) => {
-      const on = id === board;
-      return '<button type="button" role="tab" id="exbTab-' + esc(id) + '" data-exb="board" data-board="' + esc(id) + '" aria-selected="' + on + '" aria-controls="exbPanel" tabindex="' + (on ? '0' : '-1') + '">' +
-        esc(boardTitle(id)) + ' <span class="exb-n">' + cached(id).length + '<span class="exb-sr"> circuits</span></span></button>';
+      const on = id === board, list = cached(id), runs = busy ? '' : M.boardRuntime(list);
+      const meta = busy ? '' : (runs ? '<span class="exb-card-run">' + esc(runs) + ' · </span>' : '') + '<span class="exb-n">' + esc(M.examplesLine(list.length)) + '</span>';
+      return '<button type="button" class="exb-card" role="tab" id="exbTab-' + esc(id) + '" data-exb="board" data-board="' + esc(id) + '" aria-selected="' + on + '" aria-controls="exbPanel" tabindex="' + (on ? '0' : '-1') + '">' +
+        '<span class="exb-card-art" aria-hidden="true">' + artOf(id) + '</span>' +
+        '<span class="exb-card-copy"><strong>' + esc(boardTitle(id)) + '</strong><span class="exb-card-meta">' + meta + '</span></span></button>';
     }).join('');
   }
   function levelsHtml() {
@@ -138,11 +154,17 @@
   function say(text) { const el = $('#exbStatus'); if (el) el.textContent = text; }
   /** @param {string} text */
   function alertWith(text) { const el = $('#exbAlert'); if (el) el.textContent = text; }
-  function paintTools() {
-    const tabs = $('#exbTabs'), levels = $('#exbLevels'), panel = $('#exbPanel');
-    if (tabs) tabs.innerHTML = tabsHtml();
+  function paintLevels() {
+    const levels = $('#exbLevels');
     if (levels) levels.innerHTML = levelsHtml();
+  }
+  /** The board cards, the board's name in the sticky bar, and the level filters. */
+  function paintTools() {
+    const tabs = $('#exbTabs'), panel = $('#exbPanel'), name = $('#exbBoard');
+    if (tabs) tabs.innerHTML = tabsHtml();
+    if (name) name.textContent = boardTitle(board);
     if (panel) panel.setAttribute('aria-labelledby', 'exbTab-' + board);
+    paintLevels();
   }
   function paintRows() {
     const body = $('#exbRows'), empty = $('#exbEmpty'), count = $('#exbCount'), table = $('.exb-table');
@@ -243,7 +265,7 @@
     else if (what === 'board') showBoard(String(hit.getAttribute('data-board')), true);
     else if (what === 'level') {
       level = String(hit.getAttribute('data-level'));
-      paintTools(); paintRows();
+      paintLevels(); paintRows();          // the board cards are untouched by a level change
       const on = $('[data-level="' + level + '"]');
       if (on) on.focus();
     } else if (what === 'open') openExample(String(hit.getAttribute('data-key')));
@@ -252,7 +274,7 @@
     if (!dlg) return [];
     return /** @type {HTMLElement[]} */ (Array.from(dlg.querySelectorAll('button, input, [tabindex="0"]'))).filter((n) => n.tabIndex >= 0 && n.offsetParent !== null);
   }
-  /** Keys stay in the dialog: Tab is trapped, Escape closes, arrows move between board tabs,
+  /** Keys stay in the dialog: Tab is trapped, Escape closes, arrows move between board cards,
    * and none of it reaches the editor's shortcuts. @param {KeyboardEvent} e */
   function onKey(e) {
     if (!dlg || dlg.hidden) return;
@@ -311,6 +333,7 @@
     busy = false;
     projects.clear();
     byBoard.clear();
+    arts.clear();                               // a board's own drawing may only now be loaded
     if (root.Boards && root.Boards.tagAll) { try { root.Boards.tagAll(); } catch (e) { failed = true; } }
     say(failed ? LOAD_FAIL : '');
     if (failed) { rows = []; paintTools(); const c = $('#exbCount'); if (c) c.textContent = ''; return; }

@@ -72,7 +72,7 @@ test('every example of the board is listed with its own name, notes, runtime, co
   const dlg = dlgOf(page);
   await expect(dlg.locator('[role="dialog"]')).toHaveAttribute('aria-modal', 'true');
   await expect(dlg.locator('#exbTitle')).toHaveText('Examples');
-  await expect(dlg.locator('#exbIntro')).toHaveText('Choose your board and open a circuit. Editing makes your own copy.');
+  await expect(dlg.locator('#exbIntro')).toHaveText('Open a circuit to explore it. Editing makes your own copy.');
   await expect(dlg.locator('#exbSearch')).toBeFocused();
   await expect(dlg.locator('#exbSearch')).toHaveAttribute('placeholder', 'Circuit name or component');
   await expect(dlg.locator('thead th')).toHaveText(['Circuit preview', 'Example', 'Level']);
@@ -81,7 +81,8 @@ test('every example of the board is listed with its own name, notes, runtime, co
   expect(want[want.length - 1].level).toBe('Start');
   await expect(dlg.locator('#exbRows tr')).toHaveCount(want.length);
   await expect(dlg.locator('#exbCount')).toHaveText(`${want.length} of ${want.length} circuits`);
-  await expect(dlg.locator('#exbTab-esp32')).toHaveText(new RegExp('ESP32 DevKit\\s+' + want.length + ' circuits$'));
+  await expect(dlg.locator('#exbTab-esp32 strong')).toHaveText('ESP32 DevKit');
+  await expect(dlg.locator('#exbTab-esp32 .exb-n')).toHaveText(want.length + ' examples');
   const got = await dlg.locator('#exbRows tr').evaluateAll((trs) => trs.map((tr) => ({
     key: tr.getAttribute('data-key'), name: tr.querySelector('.exb-name')!.textContent, notes: (tr.querySelector('.exb-notes') || { textContent: '' }).textContent,
     meta: Array.from(tr.querySelectorAll('.exb-meta')).map((m) => m.textContent), level: tr.querySelector('.exb-tag')!.textContent,
@@ -108,8 +109,12 @@ test('every example of the board is listed with its own name, notes, runtime, co
   await expect(dlg.locator('#exbRows tr').last().locator('.exb-well')).toHaveText('Loading preview…');
   await dlg.locator('#exbRows tr').last().scrollIntoViewIfNeeded();
   await expect(dlg.locator('#exbRows tr').last().locator('.exb-well svg')).toBeVisible();
-  // The tools bar is still in view after scrolling to the end.
-  await expect(dlg.locator('#exbTabs')).toBeInViewport();
+  // The board cards have scrolled away; the level filters, the count and the board's name are still in view.
+  await expect(dlg.locator('#exbTabs')).not.toBeInViewport();
+  await expect(dlg.locator('#exbLevels')).toBeInViewport();
+  await expect(dlg.locator('#exbCount')).toBeInViewport();
+  await expect(dlg.locator('#exbBoard')).toBeInViewport();
+  await expect(dlg.locator('#exbBoard')).toHaveText('ESP32 DevKit');
   await shot(page, 'examples-browser-1440');
   expect(errors).toEqual([]);
 });
@@ -121,7 +126,7 @@ test('search, level and board combine; changing board keeps the search; nothing 
   const esp = await expected(page, 'esp32'), pico = await expected(page, 'pico');
   const match = (list: typeof esp, q: string, level?: string) => list.filter((r) => (!level || r.level === level) &&
     q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => (r.name + ' ' + r.notes).toLowerCase().includes(w)));
-  await expect(dlg.locator('#exbTab-pico')).toHaveText(new RegExp('Raspberry Pi Pico\\s+' + pico.length + ' circuits$'));
+  await expect(dlg.locator('#exbTab-pico .exb-n')).toHaveText(pico.length + ' examples');
 
   await dlg.locator('#exbSearch').fill('oled');
   await expect(dlg.locator('#exbRows tr')).toHaveCount(match(esp, 'oled').length);
@@ -176,7 +181,7 @@ test('each board tab ends with a Blank row tagged Start: shown under All levels 
     await expect(last.locator('.exb-name')).toHaveText('Blank');
     await expect(last.locator('.exb-tag')).toHaveText('Start');
     await expect(dlg.locator('#exbRows .exb-tag', { hasText: 'Start' })).toHaveCount(1);
-    await expect(dlg.locator('#exbTab-' + b + ' .exb-n')).toHaveText(want.length + ' circuits');
+    await expect(dlg.locator('#exbTab-' + b + ' .exb-n')).toHaveText(want.length + ' examples');
     for (const level of ['Beginner', 'Intermediate', 'Advanced']) {
       await dlg.locator(`[data-level="${level}"]`).click();
       await expect(dlg.locator('#exbRows .exb-tag', { hasText: 'Start' })).toHaveCount(0);
@@ -224,6 +229,8 @@ test('closing: Escape and the backdrop return focus to the opener, and Tab stays
   await expect(dlg).toBeVisible();
   await expect(page.locator('#exbCount')).toHaveText(/ of /);
   await expect(dlg.locator('#exbSearch')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');            // the board cards come before the search: one stop, on the selected card
+  await expect(dlg.locator('[role="tab"][aria-selected="true"]')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(dlg.locator('.exb-close')).toBeFocused();
   await page.keyboard.press('Shift+Tab');            // from the first control, back wraps to the last one
@@ -399,3 +406,56 @@ for (const theme of ['light', 'dark']) {
     });
   }
 }
+
+test('Choose your board: a card per board with the home drawing, its runtime and count; the choice shows in the sticky bar', async ({ page }) => {
+  const errors = await open(page, '/?ui=6');
+  await openFromHome(page);
+  const dlg = dlgOf(page);
+  await expect(dlg.locator('#exbPick')).toHaveText('Choose your board');
+  const list = dlg.getByRole('tablist', { name: 'Example boards' });
+  await expect(list.getByRole('tab')).toHaveCount(2);
+  for (const [b, title] of [['esp32', 'ESP32 DevKit'], ['pico', 'Raspberry Pi Pico']]) {
+    const want = await expected(page, b);
+    const card = dlg.locator('#exbTab-' + b);
+    await expect(card.locator('strong')).toHaveText(title);
+    await expect(card.locator('.exb-card-art svg')).toBeVisible();
+    // The drawing is the one the home's board card shows.
+    const same = await page.evaluate((id) => {
+      const strip = (h: string) => h.replace(/board-preview-\d+-/g, '').replace(/\s+/g, ' ').trim();
+      const mine = document.querySelector('#exbTab-' + id + ' .exb-card-art');
+      const home = document.querySelector('#home [data-home="board"][data-board="' + id + '"] .home-card-art');
+      return !!mine && !!home && strip(mine.innerHTML) === strip(home.innerHTML);
+    }, b);
+    expect(same).toBe(true);
+    await expect(card.locator('.exb-card-meta')).toHaveText(new RegExp('^(Arduino C\\+\\+|Browser JavaScript) · ' + want.length + ' examples$'));
+    const box = await card.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(72);
+    expect(box!.height).toBeLessThanOrEqual(80);
+  }
+  await expect(dlg.locator('#exbTab-esp32 .exb-card-meta')).toContainText('Arduino C++');
+  await expect(dlg.locator('#exbTab-pico .exb-card-meta')).toContainText('Browser JavaScript');
+  // Side by side, and the selected card carries the teal border and fill.
+  const a = await dlg.locator('#exbTab-esp32').boundingBox(), c = await dlg.locator('#exbTab-pico').boundingBox();
+  expect(Math.abs(a!.y - c!.y)).toBeLessThan(1);
+  expect(c!.x).toBeGreaterThan(a!.x + a!.width);
+  const look = (id: string) => page.evaluate((i) => { const s = getComputedStyle(document.getElementById('exbTab-' + i)!); return [s.borderTopColor, s.backgroundColor]; }, id);
+  expect(await look('esp32')).toEqual(['rgb(13, 125, 138)', 'rgb(223, 237, 235)']);
+  expect(await look('pico')).toEqual(['rgb(210, 201, 185)', 'rgb(251, 247, 238)']);
+  await dlg.locator('#exbTab-pico').click();
+  await expect(dlg.locator('#exbBoard')).toHaveText('Raspberry Pi Pico');
+  expect(await look('pico')).toEqual(['rgb(13, 125, 138)', 'rgb(223, 237, 235)']);
+  await shot(page, 'examples-browser-cards-1440');
+
+  // Phone: equal-width cards side by side, a smaller drawing, and the count alone.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const pa = await dlg.locator('#exbTab-esp32').boundingBox(), pc = await dlg.locator('#exbTab-pico').boundingBox();
+  expect(Math.abs(pa!.y - pc!.y)).toBeLessThan(1);
+  expect(Math.abs(pa!.width - pc!.width)).toBeLessThan(1);
+  expect(pa!.height).toBeGreaterThanOrEqual(44);
+  expect((await dlg.locator('#exbTab-esp32 .exb-card-art').boundingBox())!.height).toBe(40);
+  await expect(dlg.locator('#exbTab-esp32 .exb-card-run')).toBeHidden();
+  await expect(dlg.locator('#exbTab-esp32 .exb-n')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shot(page, 'examples-browser-cards-390');
+  expect(errors).toEqual([]);
+});

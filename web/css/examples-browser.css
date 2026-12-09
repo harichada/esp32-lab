@@ -2,13 +2,13 @@
  * the same warm system as the home page, so no look can restyle it and it restyles nothing else.
  * Light by default; a saved dark theme (data-tone="dark") keeps the same hierarchy. */
 #exBrowser{--x-paper:#F1EADC;--x-raised:#FBF7EE;--x-low:#E8DFCC;--x-ink:#1D1B16;--x-second:#514B40;--x-muted:#6B6254;--x-rule:#D2C9B9;
-  --x-teal:#0D7D8A;--x-teal-ink:#0B6772;--x-teal-soft:#DFEDEB;--x-well:#E9E4D8;--x-warn:#8A2B1E;
+  --x-teal:#0D7D8A;--x-teal-ink:#0B6772;--x-teal-soft:#DFEDEB;--x-well:#E9E4D8;--x-art:#E8DFCC;--x-warn:#8A2B1E;
   --x-sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
   position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:#1d1b1680;
   color:var(--x-ink);font-family:var(--x-sans);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;text-align:left;
   animation:exb-in .12s ease-out}
 #exBrowser[data-tone="dark"]{--x-paper:#202723;--x-raised:#29322D;--x-low:#313B35;--x-ink:#F1EADC;--x-second:#CFC8B8;--x-muted:#ABA596;--x-rule:#46524B;
-  --x-teal:#6FC7D0;--x-teal-ink:#8AD6DE;--x-teal-soft:#24403F;--x-well:#E9E4D8;--x-warn:#F0A898}
+  --x-teal:#6FC7D0;--x-teal-ink:#8AD6DE;--x-teal-soft:#24403F;--x-well:#E9E4D8;--x-art:#E8DFCC;--x-warn:#F0A898}
 #exBrowser[hidden]{display:none}
 @keyframes exb-in{from{opacity:0}to{opacity:1}}
 body.exb-open-now{overflow:hidden}
@@ -28,6 +28,18 @@ body.exb-open-now{overflow:hidden}
 #exBrowser .exb-close:hover{border-color:var(--x-ink)}
 #exBrowser .exb-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 28px 28px}
 #exBrowser .exb-intro{color:var(--x-second);max-width:60ch}
+/* Choose your board: the home's board cards in a compact form. They scroll away with the list. */
+#exBrowser .exb-pick{margin-top:16px;font-size:13px;font-weight:500;color:var(--x-second)}
+#exBrowser .exb-tabs{display:flex;gap:12px;margin-top:6px}
+#exBrowser .exb-card{display:flex;align-items:center;gap:12px;flex:0 1 340px;min-height:72px;padding:8px 14px 8px 8px;background:var(--x-raised);
+  border:1px solid var(--x-rule);border-radius:12px}
+#exBrowser .exb-card:hover{border-color:var(--x-muted)}
+#exBrowser .exb-card[aria-selected="true"]{border-color:var(--x-teal);background:var(--x-teal-soft)}
+#exBrowser .exb-card-art{display:grid;place-items:center;flex:none;width:84px;height:56px;border-radius:8px;background:var(--x-art);overflow:hidden}
+#exBrowser .exb-card-art svg{width:86%;max-width:none;height:46px;filter:none;transform:none;pointer-events:none}
+#exBrowser .exb-card-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+#exBrowser .exb-card strong{font-size:15px;font-weight:600;line-height:1.35;color:var(--x-ink)}
+#exBrowser .exb-card-meta{min-height:20px;font-size:13px;font-weight:500;line-height:1.5;color:var(--x-teal-ink);font-variant-numeric:tabular-nums}
 #exBrowser .exb-search{display:flex;flex-direction:column;gap:4px;margin-top:16px;max-width:380px}
 #exBrowser .exb-search label{font-size:13px;font-weight:500;color:var(--x-second)}
 #exBrowser .exb-search input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--x-rule);border-radius:10px;background:var(--x-raised);
@@ -42,14 +54,10 @@ body.exb-open-now{overflow:hidden}
 /* The tools bar stays in view while the list scrolls under it. */
 #exBrowser .exb-tools{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:16px -28px 0;padding:12px 28px;
   background:var(--x-paper);border-top:1px solid var(--x-rule);border-bottom:1px solid var(--x-rule)}
-#exBrowser .exb-tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--x-rule);border-radius:12px;background:var(--x-raised)}
-#exBrowser .exb-tabs button{min-height:40px;padding:0 14px;font-size:14px;border-radius:8px;color:var(--x-second);white-space:nowrap}
-#exBrowser .exb-tabs button[aria-selected="true"]{background:var(--x-teal-soft);color:var(--x-teal-ink);font-weight:600}
-#exBrowser .exb-n{margin-left:4px;font-weight:500;font-variant-numeric:tabular-nums}
-#exBrowser .exb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#exBrowser .exb-board{font-size:14px;font-weight:600;color:var(--x-ink);white-space:nowrap}
 #exBrowser .exb-levels{display:flex;gap:6px}
 #exBrowser .exb-levels button{min-height:40px;padding:0 14px;font-size:14px;border:1px solid var(--x-rule);background:var(--x-raised);color:var(--x-second);white-space:nowrap}
-#exBrowser .exb-levels button:hover,#exBrowser .exb-tabs button:hover{color:var(--x-ink)}
+#exBrowser .exb-levels button:hover{color:var(--x-ink)}
 #exBrowser .exb-levels button[aria-pressed="true"]{background:var(--x-teal-soft);border-color:var(--x-teal);color:var(--x-teal-ink);font-weight:600}
 #exBrowser .exb-count{margin-left:auto;font-size:13px;color:var(--x-second);font-variant-numeric:tabular-nums}
 
@@ -92,12 +100,19 @@ html:not([data-ui]):not(.nof-exbrowser) body:not(.m) .ex-slot #selExample{positi
   #exBrowser .exb-scroll{padding:0 16px 24px}
   #exBrowser .exb-search{max-width:none}
   #exBrowser .exb-tools{margin:14px -16px 0;padding:10px 16px;gap:8px}
-  #exBrowser .exb-tabs,#exBrowser .exb-levels{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  #exBrowser .exb-tabs{gap:8px}
+  #exBrowser .exb-card{flex:1 1 0;gap:8px;padding:8px 10px 8px 8px}
+  #exBrowser .exb-card-art{width:56px;height:40px}
+  #exBrowser .exb-card-art svg{height:32px}
+  #exBrowser .exb-card strong{font-size:14px}
+  #exBrowser .exb-card-run{display:none}            /* the meta line is the count alone */
+  #exBrowser .exb-levels{max-width:100%;overflow-x:auto;scrollbar-width:none}
   #exBrowser .exb-levels{padding:5px;margin:-5px}   /* room for the focus ring inside the scrolling strip */
-  #exBrowser .exb-tabs button:focus-visible,#exBrowser .exb-levels button:focus-visible{outline-offset:-2px}
-  #exBrowser .exb-levels{flex:1 1 100%}
-  #exBrowser .exb-tabs button,#exBrowser .exb-levels button{min-height:44px;flex:0 0 auto}
-  #exBrowser .exb-count{flex:1 1 100%;margin-left:0}
+  #exBrowser .exb-levels button:focus-visible{outline-offset:-2px}
+  #exBrowser .exb-levels{flex:1 1 100%;order:2}   /* the board's name and the count share the first line */
+  #exBrowser .exb-levels button{min-height:44px;flex:0 0 auto}
+  #exBrowser .exb-board{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #exBrowser .exb-count{flex:0 0 auto}
   #exBrowser .exb-table,#exBrowser .exb-table tbody,#exBrowser .exb-table tr,#exBrowser .exb-table td{display:block;width:100%}
   #exBrowser .exb-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #exBrowser .exb-table tr{padding:18px 0;border-bottom:1px solid var(--x-rule)}
