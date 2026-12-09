@@ -180,7 +180,7 @@ async function installGuest(page: Page) {
     let body = await res.text();
     if (!body.includes('name="cl-auth"')) body = body.replace('<head>', '<head>\n<meta name="cl-auth" content="1">');
     if (!body.includes('name="guestparts"')) body = body.replace('<head>', '<head>\n<meta name="guestparts" content="' + GUEST_ALLOW + '">');
-    if (!body.includes('guestparts.js')) body = body.replace('<script src="js/app.js', '<script src="js/guestparts.js?v=5"></script>\n<script src="js/app.js');
+    if (!body.includes('guestparts.js')) body = body.replace('<script src="js/app.js', '<script src="js/guestparts.js?v=6"></script>\n<script src="js/app.js');
     await route.fulfill({ response: res, body });
   });
   await page.route('**/auth/session', (route) => route.fulfill({

@@ -37,6 +37,8 @@ for (const width of [390, 1280]) {
         document.documentElement.dataset.theme = name;
       }, theme);
       await expect.poll(() => page.evaluate(() => !!(window as unknown as { app?: { cmd?: unknown } }).app?.cmd)).toBe(true);
+      // Let the colour transitions the theme change started run out: a scan taken mid-fade reads in-between colours.
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
       const results = await new AxeBuilder({ page }).withRules(RULES).analyze();
       const bad = results.violations.map((v) => {
         const nodes = v.nodes.slice(0, 12).map((n) => n.target.join(' ') + ' :: ' + (n.failureSummary || '').split('\n')[0]).join('\n    ');

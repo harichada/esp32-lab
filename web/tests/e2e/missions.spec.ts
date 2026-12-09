@@ -314,7 +314,7 @@ test('Studio Dark shows the panel at 390px and a guest cannot open the sensor', 
     meta.content = 'esp32,breadboard,led,resistor,pushbutton,potentiometer,buzzer,ground,vcc33,vcc5,label,pico,key';
     document.head.appendChild(meta);
   });
-  await page.addScriptTag({ url: '/js/guestparts.js?v=5' });
+  await page.addScriptTag({ url: '/js/guestparts.js?v=6' });
   await page.locator('#missionsClose').click();
   await openPanel(page);
   await expect(page.locator('#missionsBody')).toBeVisible();

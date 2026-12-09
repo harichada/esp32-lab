@@ -129,7 +129,8 @@
     window.Mobile_track = (on) => { if (on) $$('.pitem', pl).forEach((it) => track.appendChild(it)); else { $$('.pitem', track).forEach((it) => { const g = pl.querySelector(`.pgrid[data-cat="${CSS.escape(it.dataset.cat)}"]`); if (g) g.appendChild(it); it.style.transform = ''; it.style.opacity = ''; }); } };
     const orbit = () => { cr = 0; if (!document.body.classList.contains('m') || sheet !== 'parts') return; const r = track.getBoundingClientRect(), cx = r.left + r.width / 2;
       for (const it of track.querySelectorAll('.pitem')) { if (it.offsetParent === null) continue; const b = it.getBoundingClientRect(); const d = Math.max(-1.6, Math.min(1.6, (b.left + b.width / 2 - cx) / (r.width / 2)));
-        it.style.transform = RM.matches ? '' : `perspective(700px) translateZ(${(-Math.abs(d) * 70).toFixed(1)}px) rotateY(${(-d * 32).toFixed(1)}deg)`; it.style.opacity = (1 - Math.min(0.65, Math.abs(d) * 0.4)).toFixed(2); it.classList.toggle('m-focus', Math.abs(d) < 0.22); } };
+        const flat = pal.classList.contains('plib');   // the Parts library keeps every card upright and fully lit
+        it.style.transform = RM.matches || flat ? '' : `perspective(700px) translateZ(${(-Math.abs(d) * 70).toFixed(1)}px) rotateY(${(-d * 32).toFixed(1)}deg)`; it.style.opacity = flat ? '' : (1 - Math.min(0.65, Math.abs(d) * 0.4)).toFixed(2); it.classList.toggle('m-focus', Math.abs(d) < 0.22); } };
     track.addEventListener('scroll', () => { if (!cr) cr = requestAnimationFrame(orbit); }, { passive: true });
     window.Mobile_orbit = () => requestAnimationFrame(orbit);
     $('#palSearch').addEventListener('input', () => { track.scrollLeft = 0; const any = $$('.pitem', track).some((x) => !x.hidden && !x.classList.contains('m-off')); track.classList.toggle('m-empty', !any); requestAnimationFrame(orbit); });
@@ -140,7 +141,7 @@
         if (window.GuestParts) GuestParts.promptType(it.dataset.type);
         return;
       }
-      setSheet(null); app.cmd.toast('Added ' + it.querySelector('span').textContent + ' · drag to place');
+      setSheet(null); app.cmd.toast('Added ' + (it.querySelector('.pitem-name') || it.querySelector('span')).textContent + ' · drag to place');
     }, true);
     const dock = $('#dock'); dock.classList.add('m-sheet'); sheetHead(dock, 'Code');
     const side = $('#side'); side.classList.add('m-sheet'); sheetHead(side, 'Properties');

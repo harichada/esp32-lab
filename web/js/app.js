@@ -1832,8 +1832,13 @@ async function fetchRetry(u, o, n = 4) {
         let x0 = 0, y0 = 0, x1 = sz.w, y1 = sz.h; for (const q of pins) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
         if (k === 'breadboard') { p.props.cols = 20; x1 = 210; y0 = -14; y1 = 208; }
         const pad = 14; return `<svg viewBox="${x0 - pad} ${y0 - pad - 20} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad + 20}" preserveAspectRatio="xMidYMid meet">${d.svg(p, null)}</svg>`; } catch (e) { return ''; } };
+    // Classic and Glass HUD get the Parts library (js/parts/library.js); the older looks keep their cards.
+    const LIB = window.PartsLibrary, fresh = !!(LIB && window.Specimen && LIB.fresh(document));
+    const pal = $('#palette');
+    if (pal) { pal.classList.toggle('plib', fresh); if (fresh) dressPalette(pal); }
     let h = ''; const jobs = [];
-    for (const [c, list] of Object.entries(cats)) {
+    if (fresh) { h = LIB.html(LIB.groups(P.T)); for (const pair of Object.entries(P.T)) jobs.push(pair); }
+    else for (const [c, list] of Object.entries(cats)) {
       h += `<div class="pcat" data-cat="${P.esc(c)}">${c}</div><div class="pgrid" data-cat="${P.esc(c)}">`;
       for (const [k, d] of list) {
         jobs.push([k, d]);
@@ -1845,9 +1850,9 @@ async function fetchRetry(u, o, n = 4) {
     // A phone strip may already be holding the previous items. Drop those
     // before writing the list, or the next session refresh shows them twice.
     document.querySelectorAll('.pitem').forEach((el) => { if (!list.contains(el)) el.remove(); });
-    list.innerHTML = h + '<div class="pal-empty" hidden>No parts match.</div>';
-    list.querySelectorAll('.pcat').forEach((el) => el.onclick = () => { el.classList.toggle('closed'); el.nextElementSibling.classList.toggle('closed'); });
-    $('#palSearch').oninput = (e) => { const q = e.target.value.trim().toLowerCase(); let n = 0;
+    list.innerHTML = fresh ? h : h + '<div class="pal-empty" hidden>No parts match.</div>';
+    list.querySelectorAll('.pcat').forEach((el) => el.onclick = () => { if (fresh) LIB.toggle(el); else { el.classList.toggle('closed'); el.nextElementSibling.classList.toggle('closed'); } });
+    $('#palSearch').oninput = (e) => { if (fresh) { LIB.applySearch(document, e.target.value); return; } const q = e.target.value.trim().toLowerCase(); let n = 0;
       document.querySelectorAll('.pitem').forEach((it) => { const m = !q || it.dataset.q.includes(q); it.hidden = !m; n += m; });
       document.querySelectorAll('.pgrid').forEach((g) => { const any = [...g.children].some((c) => !c.hidden); g.hidden = !any; g.previousElementSibling.hidden = !any; if (q) g.classList.remove('closed'); });
       document.querySelector('.pal-empty').hidden = n > 0; };
@@ -1872,7 +1877,11 @@ async function fetchRetry(u, o, n = 4) {
       });
       el.addEventListener('keydown', (ev) => {
         if (ev.key !== 'Enter' && ev.key !== ' ') return;
-        if (!(window.GuestParts && GuestParts.blocks(el.dataset.type))) return;
+        if (!(window.GuestParts && GuestParts.blocks(el.dataset.type))) {
+          // A library row is a button: Enter or Space adds the part, as a click does.
+          if (fresh && ev.target === el) { ev.preventDefault(); el.click(); }
+          return;
+        }
         ev.preventDefault();
         ev.stopPropagation();
         GuestParts.promptType(el.dataset.type);
@@ -1880,10 +1889,22 @@ async function fetchRetry(u, o, n = 4) {
     });
     if (window.GuestParts && GuestParts.syncPalette) GuestParts.syncPalette(document);
     if (window.UI2 && UI2.afterPalette) UI2.afterPalette();
-    paintThumbs(jobs, thumb);
+    // A rebuild (signing in, a board's parts arriving) keeps whatever is typed in the search box.
+    if (fresh && $('#palSearch').value) LIB.applySearch(document, $('#palSearch').value);
+    paintThumbs(jobs, thumb, fresh);
+  }
+  /** The library's title, icon and names. Done once; the markup in index.html stays as the older looks expect. */
+  function dressPalette(pal) {
+    if (pal.dataset.plib === '1') return;
+    pal.dataset.plib = '1';
+    pal.setAttribute('aria-label', 'Parts library');
+    const title = pal.querySelector('.panel-h > span');
+    if (title) title.innerHTML = '<svg class="ic pl-chip" aria-hidden="true" focusable="false"><use href="#i-chip"/></svg><span>Parts library</span>';
+    const fold = pal.querySelector('.panel-h [data-collapse="palette"]');
+    if (fold) { fold.title = 'Collapse parts library'; fold.setAttribute('aria-label', 'Collapse parts library'); }
   }
   let thumbGen = 0;
-  function paintThumbs(jobs, thumb) {
+  function paintThumbs(jobs, thumb, fresh) {
     const token = ++thumbGen;
     const paintSome = (budget) => {
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -1891,7 +1912,9 @@ async function fetchRetry(u, o, n = 4) {
       while (jobs.length && now() - t0 < budget) {
         const pair = jobs.shift();
         const el = document.querySelector('.pitem[data-type="' + CSS.escape(pair[0]) + '"]');
-        if (!el || el.querySelector('svg')) continue;
+        if (!el) continue;
+        if (fresh) { const well = el.querySelector('.spec'); if (well && !well.firstChild) Specimen.paint(well, pair[0]); continue; }
+        if (el.querySelector('svg')) continue;
         el.insertAdjacentHTML('afterbegin', thumb(pair[0], pair[1]));
       }
     };

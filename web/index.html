@@ -33,6 +33,7 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 (function(){try{var q=new URLSearchParams(location.search).get('ui');var forceOff=q==='0'||q==='1'||q==='off';var stored='';try{stored=clStorage.local.getItem('esp32lab.ui')||'';}catch(e){}function metaOn(name){var meta=document.querySelector('meta[name="'+name+'"]');var raw=meta?String(meta.getAttribute('content')||'').trim().toLowerCase():'';return raw==='1'||raw==='true'||raw==='yes'||raw==='on';}var fonts='<link rel="preload" href="fonts/Inter-var.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin>';var ui3=q==='3'||(!forceOff&&q!=='2'&&q!=='4'&&q!=='6'&&stored==='3');if(ui3){document.documentElement.setAttribute('data-ui','3');window.__UI3=true;document.write(fonts+'<link rel="stylesheet" href="css/ui3.css?v=11">');return;}if(q==='6'||(!forceOff&&q!=='2'&&q!=='4'&&metaOn('ui6'))){document.documentElement.setAttribute('data-ui','6');window.__UI6=true;var th6='';try{th6=clStorage.local.getItem('esp32lab.theme')||'';}catch(e){}if(th6!=='dark'&&th6!=='light')document.documentElement.setAttribute('data-theme','dark');if(!document.querySelector('meta[name="missions"]')&&!(window.Features&&!Features.on('missions'))){var mm=document.createElement('meta');mm.name='missions';mm.content='1';document.head.appendChild(mm);}document.write(fonts+'<link rel="stylesheet" href="css/hud.css?v=7"><link rel="stylesheet" href="css/hud-workbench.css?v=5"><link rel="stylesheet" href="css/hud-quiz.css?v=5"><link rel="stylesheet" href="css/hud-learn.css?v=2">');return;}if(q==='4'||(!forceOff&&q!=='2'&&metaOn('ui4'))){document.documentElement.setAttribute('data-ui','4');window.__UI4=true;document.write(fonts+'<link rel="stylesheet" href="css/ui4.css?v=3">');return;}var meta=document.querySelector('meta[name="ui2"]');var raw=meta?String(meta.getAttribute('content')||'').trim().toLowerCase():'';var server=raw==='1'||raw==='true'||raw==='yes'||raw==='on';var on=q==='2'?true:forceOff?false:server;if(!on)return;document.documentElement.setAttribute('data-ui','2');window.__UI2=true;document.write(fonts+'<link rel="stylesheet" href="css/ui2.css?v=18">');}catch(e){}})();
 </script>
 <link rel="stylesheet" href="css/workbench.css?v=4">
+<link rel="stylesheet" href="css/parts.css?v=1">
 </head>
 <body>
 <div id="stageBanner" class="stage-banner"><span class="stage-copy">Test version: projects here may be deleted. <a href="/">Use the main site</a> for real work.</span></div>
@@ -240,7 +241,7 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
   if (picoOn) document.write(tags(['js/parts/pico.js?v=6'].concat(['bus','cpu','ppb','image','rom','float','system','gpio','xip','timer','uart','usb','usbhost','machine','labrun'].map(function (m) { return 'js/rp2040/' + m + '.js?v=1'; }))));
 })();
 </script>
-<script src="js/bom.js?v=43"></script>
+<script src="js/bom.js?v=44"></script>
 <script src="js/projects.js?v=56"></script>
 <script src="js/pinch.js?v=64"></script>
 <script src="js/editor.js?v=80"></script>
@@ -259,8 +260,10 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 <script src="js/boards.js?v=9"></script>
 <script>(function(){var F=window.Features,h=!!(F&&F.on('home')),x=!!(F&&F.on('exbrowser'));if(h||x)document.write('<link rel="stylesheet" href="css/examples-browser.css?v=2"><script src="js/home/state.js?v=2"><\/script><script src="js/home/preview.js?v=1"><\/script><script src="js/examples/model.js?v=2"><\/script><script src="js/examples/browser.js?v=2"><\/script>');if(h)document.write('<link rel="stylesheet" href="css/home.css?v=2"><script src="js/home.js?v=3"><\/script>');})();</script>
 <script>if(window.__UI6)document.write('<script src="js/lab/diag.js?v=1"><\/script><script src="js/lab/bridge.js?v=5"><\/script><script src="js/lab/telemetry.js?v=2"><\/script><script src="js/lab/capabilities.js?v=3"><\/script><script src="js/lab/boardspecs.js?v=1"><\/script><script src="js/lab/stimuli.js?v=1"><\/script><script src="js/lab/adapter.js?v=4"><\/script>');</script>
-<script src="js/app.js?v=129"></script>
-<script src="js/mobile.js?v=75"></script>
+<script src="js/parts/specimen.js?v=1"></script>
+<script src="js/parts/library.js?v=1"></script>
+<script src="js/app.js?v=130"></script>
+<script src="js/mobile.js?v=76"></script>
 <script src="js/uitoggle.js?v=2"></script>
 <script>if(window.__UI2)document.write('<script src="js/ui2.js?v=24"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=14"><\/script>');if(window.__UI4)document.write('<script src="js/ui4/boardart.js?v=2"><\/script><script src="js/ui4.js?v=4"><\/script>');</script>
 <script src="js/auth.js?v=10"></script>

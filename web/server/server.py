@@ -3035,7 +3035,7 @@ COMPARE_META = b'<meta name="compare" content="1">'
 _PICO_OFF = {'0', 'false', 'no', 'off'}
 COMPILE_HINTS_SCRIPT = b'<script src="js/compilehints.js?v=4"></script>'
 STATUS_STRIP_SCRIPT = b'<script src="js/statusstrip.js?v=7"></script>'
-GUEST_PARTS_SCRIPT = b'<script src="js/guestparts.js?v=5"></script>'
+GUEST_PARTS_SCRIPT = b'<script src="js/guestparts.js?v=6"></script>'
 _COMPILE_HINTS_ON = {'1', 'true', 'yes', 'on'}
 def schematic_match_enabled(env=None):
     env = os.environ if env is None else env

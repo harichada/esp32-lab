@@ -83,8 +83,92 @@
     if (!open) return false;
     render(el, proj); return true;
   }
-  function render(el, proj) {
+  // ---- the table (classic and Glass HUD). The older looks keep the card list below. ----
+  /** Move a model in brackets at the end of a name into the note: "ESP32 dev board (DevKitC)" + "with USB cable"
+   * -> "ESP32 dev board" / "DevKitC · with USB cable". The copied text keeps the full name. */
+  function split(name, note) {
+    const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(String(name || ''));
+    const rest = note ? String(note) : '';
+    if (!m) return { name: String(name || ''), note: rest };
+    return { name: m[1], note: m[2] + (rest ? ' · ' + rest : '') };
+  }
+  const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  function summary(components, lines) { return plural(components, 'component') + ' · ' + plural(lines, 'line item'); }
+  /** The part on the board behind each line, so its row can show that part's drawing: key -> {type, props}. */
+  function sources(proj) {
+    const m = new Map();
+    for (const p of (proj && proj.parts) || []) {
+      if (!p || PROBE.has(p.id)) continue;
+      const f = C[p.type]; if (!f) continue;
+      let key = ''; try { key = f(p.props || {}).key; } catch (e) { key = ''; }
+      if (key && !m.has(key)) m.set(key, { type: p.type, props: p.props || {} });
+    }
+    // Lines the list adds by itself: a board and a breadboard the circuit needs but does not hold.
+    if (!m.has('esp32')) m.set('esp32', { type: 'esp32', props: {} });
+    if (!m.has('bb')) m.set('bb', { type: 'breadboard', props: {} });
+    return m;
+  }
+  const ICON_COPY = '<svg class="ic bomx-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>';
+  const ICON_CHIP = '<svg class="ic bomx-chip" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chip"/></svg>';
+  const ICON_OUT = '<svg class="bomx-out" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 3.5H3.5v9h9v-3M9.5 3.5h3v3M12.5 3.5 7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const FOOT = 'Amazon links open matching searches. Check the pinout and 3.3 V logic compatibility before buying. Virtual supplies, meters and probes are not listed.';
+  function wellFor(e, from) {
+    const S = root.Specimen;
+    if (!S) return '';
+    if (e.key === 'jw') return S.well(S.wires());
+    const src = from.get(e.key);
+    return S.well(src ? S.svg(src.type, src.props) : '');
+  }
+  function rowHtml(e, from) {
+    const t = split(e.name, e.note);
+    return `<tr data-key="${esc(e.key)}"><td><span class="bomx-c">${wellFor(e, from)}<span class="bomx-txt"><span class="bomx-n">${esc(t.name)}</span>${t.note ? `<small>${esc(t.note)}</small>` : ''}</span></span></td>` +
+      `<td class="bomx-num">${e.qty}</td>` +
+      `<td class="bomx-src"><a class="bom-a" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc('Find ' + t.name + ' on Amazon (opens in a new tab)')}"><span class="bomx-word">Amazon</span>${ICON_OUT}</a></td></tr>`;
+  }
+  function renderTable(el, proj) {
     if (!el) return; const L = list(proj);
+    const name = (proj && proj.name) || 'Project', from = sources(proj);
+    // The table brings its own colours: mark the view and its tab so the stylesheet can give them.
+    if (el.classList) el.classList.add('bom-x');
+    if (el.parentNode && el.parentNode.classList) el.parentNode.classList.add('bom-x-tab');
+    el.innerHTML = `<div class="bomx"><div class="bomx-h"><div><h2 class="bomx-t">${esc(name)}</h2><p class="bomx-sum">${summary(componentCount(L), L.length)}</p></div>` +
+      `<button id="bBomCopy" type="button" class="bomx-copy">${ICON_COPY}<span class="bomx-copy-t">Copy list</span></button><span class="bomx-sr bomx-said" role="status"></span></div>` +
+      '<div class="bomx-manual" hidden><label for="bomManual">Copy the selected list manually:</label><textarea id="bomManual" readonly rows="6" spellcheck="false"></textarea></div>' +
+      (L.length ? `<table class="bomx-table"><caption class="bomx-sr">Parts list for ${esc(name)}</caption>` +
+        '<thead><tr><th scope="col">Component</th><th scope="col" class="bomx-num">Qty</th><th scope="col" class="bomx-src"><span class="bomx-full">Source</span><span class="bomx-short">Amazon</span></th></tr></thead>' +
+        `<tbody>${L.map((e) => rowHtml(e, from)).join('')}</tbody></table><p class="bomx-foot">${FOOT}</p>`
+        : `<div class="bomx-empty">${ICON_CHIP}<strong>No physical parts yet</strong><span>Add a component from the Parts library to start this list.</span></div>`) + '</div>';
+    const b = el.querySelector('#bBomCopy');
+    if (!b) return;
+    const label = b.querySelector('.bomx-copy-t'), manual = el.querySelector('.bomx-manual'), box = el.querySelector('#bomManual');
+    const said = el.querySelector('.bomx-said');
+    const done = () => {
+      if (manual) manual.hidden = true;
+      if (said) said.textContent = 'Copied';
+      if (label) { label.textContent = 'Copied'; setTimeout(() => { label.textContent = 'Copy list'; if (said) said.textContent = ''; }, 1500); }
+    };
+    b.onclick = async () => {
+      const t = text(proj);
+      try { await navigator.clipboard.writeText(t); done(); return; } catch (e) { /* no clipboard here (plain http, or refused): try the older way */ }
+      if (!manual || !box) return;
+      // Select the text in the read-only box and ask the browser to copy it; if that is refused too,
+      // the box stays open with the text selected so it can be copied by hand.
+      box.value = t; manual.hidden = false; box.focus(); box.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      if (ok) { done(); b.focus(); }
+    };
+  }
+  /** The table is for classic and Glass HUD; without a page (tests) or in an older look, the card list. */
+  function tableLook() {
+    if (typeof document === 'undefined') return false;
+    const L = root.PartsLibrary;
+    return !!(L && L.fresh && L.fresh(document) && root.Specimen);
+  }
+  function render(el, proj) {
+    if (!el) return;
+    if (tableLook()) { renderTable(el, proj); return; }
+    const L = list(proj);
     const total = componentCount(L);
     el.innerHTML = `<div class="bom-h"><div><div class="bom-t">${esc((proj && proj.name) || 'Project')}</div><div class="muted small">${L.length} line items · ${total} components + jumper wires</div></div><button id="bBomCopy" type="button">Copy list</button></div>` +
       (L.length ? `<div class="bom-list" role="table">${L.map((e) => `<div class="bom-row" role="row"><span class="bom-q mono" role="cell">${e.qty}×</span><span class="bom-n" role="cell">${esc(e.name)}${e.note ? `<small>${esc(e.note)}</small>` : ''}</span><a class="bom-a" role="cell" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Buy on Amazon ↗</a></div>`).join('')}</div>` : '<p class="muted">No physical parts in this project yet.</p>') +
@@ -92,6 +176,6 @@
     const b = el.querySelector('#bBomCopy');
     b.onclick = async () => { const t = text(proj); try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove(); } b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy list'; }, 1500); };
   }
-  root.Bom = { list, text, render, sync, componentCount, CATALOG: C };
+  root.Bom = { list, text, render, renderTable, split, summary, sources, sync, componentCount, CATALOG: C };
   if (typeof module !== 'undefined') module.exports = root.Bom;
 })(typeof window !== 'undefined' ? window : globalThis);

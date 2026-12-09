@@ -1,0 +1,159 @@
+/* The Parts library (#palette.plib) and the Parts list (.bomx) in classic and Glass HUD. Both use the home
+ * page's warm tokens: the dark variant in a dark editor, the light one when the editor's theme is light.
+ * The long prefixes are needed to outrank workbench.css, which styles the old part cards the same way. */
+#palette.plib,.bom-x-tab{--x-paper:#202723;--x-raised:#29322D;--x-low:#313B35;--x-ink:#F1EADC;--x-second:#CFC8B8;--x-muted:#ABA596;--x-rule:#46524B;
+  --x-teal:#6FC7D0;--x-teal-ink:#8AD6DE;--x-teal-soft:#24403F;--x-on-teal:#10201F;
+  --x-sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+html[data-theme="light"] #palette.plib,html[data-theme="light"] .bom-x-tab{--x-paper:#F1EADC;--x-raised:#FBF7EE;--x-low:#E8DFCC;--x-ink:#1D1B16;--x-second:#514B40;--x-muted:#6B6254;--x-rule:#D2C9B9;
+  --x-teal:#0D7D8A;--x-teal-ink:#0B6772;--x-teal-soft:#DFEDEB;--x-on-teal:#FBF7EE}
+
+/* ---- the specimen well, shared by both surfaces ---- */
+.spec{position:relative;display:grid;place-items:center;flex:none;box-sizing:border-box;border:1px solid var(--x-rule);border-radius:10px;background:var(--x-low);overflow:hidden}
+.spec > svg{display:block;width:100%;height:100%;pointer-events:none}
+.spec .plbl,.spec .bb-num,.spec .bb-lbl{display:none}
+.spec-none{padding:0 2px;font:400 11px/1.2 var(--x-sans);color:var(--x-muted);text-align:center}
+
+/* ---- Parts library: panel ---- */
+html:root:root:root body #palette.plib{background:var(--x-paper);color:var(--x-ink);font-family:var(--x-sans)}
+html:root:root:root body:not(.m) #palette.plib{border:1px solid var(--x-rule);border-radius:12px;overflow:hidden}
+html:root:root:root body #palette.plib .panel-h{height:44px;padding:0 8px 0 14px;border-bottom:1px solid var(--x-rule);background:none;
+  font:600 14px/1.3 var(--x-sans);letter-spacing:0;text-transform:none;color:var(--x-ink)}
+html:root:root:root body #palette.plib .panel-h > span{display:inline-flex;align-items:center;gap:8px}
+html:root:root:root body #palette.plib .pl-chip{width:18px;height:18px;color:var(--x-teal)}
+html:root:root:root body #palette.plib .panel-h .iconbtn{width:32px;height:32px;border-radius:8px;color:var(--x-second)}
+html:root:root:root body #palette.plib .panel-h .iconbtn:hover{background:var(--x-low);border-color:transparent;color:var(--x-ink)}
+html:root:root:root body #palette.plib .pal-search{position:relative;padding:12px}
+/* The field is known by its border alone, so the border uses the muted ink (3:1 or better on the fill). */
+html:root:root:root body #palette.plib .pal-search input{width:100%;height:40px;padding:0 12px 0 36px;border:1px solid var(--x-muted);border-radius:10px;
+  background:var(--x-raised);color:var(--x-ink);font:400 14px var(--x-sans)}
+html:root:root:root body #palette.plib .pal-search input::placeholder{color:var(--x-muted);opacity:1}
+html:root:root:root body #palette.plib .pal-search input:hover{border-color:var(--x-ink)}
+html:root:root:root body #palette.plib .pal-search .ic{left:24px;width:16px;height:16px;color:var(--x-muted)}
+/* Sides only: the bottom padding belongs to the compile strip rule in theme.css. */
+html:root:root:root body:not(.m) #palette.plib #palList{padding-left:8px;padding-right:8px}
+html:root:root:root body #palette.plib :is(.pcat,.pitem,input,button):focus-visible{outline:2px solid var(--x-teal);outline-offset:-2px}
+
+/* ---- drawers ---- */
+html:root:root:root body:not(.m) #palette.plib .pcat{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:36px;margin:6px 0 2px;padding:6px;
+  border:0;border-radius:8px;background:none;box-shadow:none;font:600 13px/1.3 var(--x-sans);letter-spacing:0;text-transform:none;color:var(--x-second);
+  text-align:left;cursor:pointer;user-select:none}
+html:root:root:root body #palette.plib .pcat::after{content:none}
+html:root:root:root body:not(.m) #palette.plib .pcat:hover,html:root:root:root body:not(.m) #palette.plib .pcat:focus-visible{color:var(--x-teal-ink)}
+html:root:root:root body:not(.m) #palette.plib .pcat[hidden]{display:none}
+#palette.plib .pcat-rule{flex:1;height:1px;background:var(--x-rule)}
+#palette.plib .pcat-n{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--x-muted)}
+#palette.plib .pcat-chev{flex:none;width:12px;height:12px;transition:transform .12s}
+#palette.plib .pcat.closed .pcat-chev{transform:rotate(-90deg)}
+html:root:root:root body:not(.m) #palette.plib .pgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+html:root:root:root body:not(.m) #palette.plib .pgrid.closed,html:root:root:root body:not(.m) #palette.plib .pgrid[hidden]{display:none}
+
+/* ---- a part: well on the left, two lines on the right ---- */
+html:root:root:root body:not(.m) #palette.plib .pitem{position:relative;display:grid;grid-template-columns:minmax(60px,34%) minmax(0,1fr);align-items:center;gap:0 10px;
+  min-height:58px;padding:4px 8px 4px 4px;border:1px solid transparent;border-radius:10px;background:none;box-shadow:none;transform:none;opacity:1;cursor:grab;text-align:left}
+html:root:root:root body:not(.m) #palette.plib .pitem[hidden]{display:none}
+html:root:root:root body:not(.m) #palette.plib .pitem:hover,html:root:root:root body:not(.m) #palette.plib .pitem:focus-visible{background:var(--x-raised);border-color:var(--x-rule);transform:none}
+html:root:root:root body:not(.m) #palette.plib .pitem:active{cursor:grabbing}
+html:root:root:root body:not(.m) #palette.plib .pitem .spec{grid-column:1;grid-row:1;width:100%;height:48px}
+html:root:root:root body:not(.m) #palette.plib .pitem[data-cat="Boards"] .spec{height:54px}
+html:root:root:root body:not(.m) #palette.plib .pitem-text{grid-column:2;grid-row:1}
+html:root:root:root body #palette.plib .pitem-text{display:flex;flex-direction:column;gap:1px;min-width:0;max-width:none}
+html:root:root:root body #palette.plib .pitem .pitem-name,html:root:root:root body #palette.plib .pitem .pitem-detail{display:block;max-width:none;overflow:visible;
+  white-space:normal;text-overflow:clip;overflow-wrap:anywhere;letter-spacing:0;text-transform:none;text-align:left;-webkit-line-clamp:none}
+html:root:root:root body #palette.plib .pitem .pitem-name{font:600 14px/1.3 var(--x-sans);color:var(--x-ink)}
+html:root:root:root body #palette.plib .pitem .pitem-detail{font:400 12px/1.35 var(--x-sans);color:var(--x-muted)}
+/* The add cue and the guest lock sit on the corner of the well. */
+html:root:root:root body #palette.plib .pitem .pitem-add,html:root:root:root body #palette.plib .pitem .pitem-lock{grid-column:1;grid-row:1;justify-self:end;align-self:start;z-index:1;
+  position:static;display:grid;place-items:center;width:18px;height:18px;margin:-3px -3px 0 0;border-radius:50%;max-width:none}
+html:root:root:root body #palette.plib .pitem .pitem-add{background:var(--x-teal);color:var(--x-on-teal);font:700 13px/1 var(--x-sans);opacity:0;pointer-events:none}
+html:root:root:root body:not(.m) #palette.plib .pitem:hover .pitem-add,html:root:root:root body:not(.m) #palette.plib .pitem:focus-visible .pitem-add{opacity:1}
+html:root:root:root body #palette.plib .pitem-locked{opacity:1;cursor:pointer}
+html:root:root:root body #palette.plib .pitem-locked .pitem-add{display:none}
+html:root:root:root body #palette.plib .pitem .pitem-lock{background:var(--x-raised);border:1px solid var(--x-rule);color:var(--x-second);gap:0;font-size:0}
+html:root:root:root body #palette.plib .pitem .pitem-lock svg.lock{width:10px;height:10px}
+html:root:root:root body #palette.plib .pitem .pitem-lock span{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;font-size:10px}
+html:root:root:root body #palette.plib .pal-empty{display:flex;flex-direction:column;gap:4px;padding:28px 12px;text-align:center;font-family:var(--x-sans)}
+html:root:root:root body #palette.plib .pal-empty[hidden]{display:none}
+#palette.plib .pal-empty strong{font-size:14px;font-weight:600;color:var(--x-ink)}
+#palette.plib .pal-empty span{font-size:13px;color:var(--x-second)}
+
+/* ---- phone: the carousel sheet stays; cards are upright and fully lit, with one "Tap to add" cue ---- */
+html:root:root:root body.m #palette.plib .m-chip{height:44px;min-height:44px!important;padding:0 16px;border-radius:22px;background:var(--x-raised);border-color:var(--x-rule);
+  color:var(--x-second);font:500 14px var(--x-sans);letter-spacing:0}
+html:root:root:root body.m #palette.plib .m-chip.on{background:var(--x-teal-soft);border-color:var(--x-teal);color:var(--x-teal-ink)}
+html:root:root:root body.m #palette.plib #mTrack .pitem{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;padding:10px;
+  background:var(--x-raised);border:1px solid var(--x-rule);border-radius:12px;box-shadow:none;transform:none;opacity:1}
+html:root:root:root body.m #palette.plib #mTrack .pitem .spec{display:grid;width:100%;height:86px}
+html:root:root:root body.m #palette.plib #mTrack .pitem .spec-none{display:block;font:400 11px/1.2 var(--x-sans);letter-spacing:0;text-transform:none;color:var(--x-muted)}
+html:root:root:root body.m #palette.plib #mTrack .pitem .spec > svg{width:100%;height:100%}
+html:root:root:root body.m #palette.plib #mTrack .pitem-text{align-items:center}
+html:root:root:root body.m #palette.plib #mTrack .pitem .pitem-name,html:root:root:root body.m #palette.plib #mTrack .pitem .pitem-detail{text-align:center;font-family:var(--x-sans)}
+/* A card has a fixed height: two lines of name and one of detail always fit inside it. */
+html:root:root:root body.m #palette.plib #mTrack .pitem .pitem-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13.5px}
+html:root:root:root body.m #palette.plib #mTrack .pitem .pitem-detail{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html:root:root:root body.m #palette.plib #mTrack .pitem.m-focus{border-color:var(--x-teal);box-shadow:0 0 0 1px var(--x-teal)}
+html:root:root:root body.m #palette.plib #mTrack .pitem.m-focus::after{content:'Tap to add';position:absolute;left:0;right:0;bottom:-24px;text-align:center;
+  font:600 12px/1.4 var(--x-sans);letter-spacing:0;color:var(--x-teal-ink)}
+html:root:root:root body.m #palette.plib #mTrack .pitem-locked.m-focus::after{content:none}
+html:root:root:root body.m #palette.plib #mTrack .pitem .pitem-add{display:none}
+html:root:root:root body.m #palette.plib #mTrack .pitem .pitem-lock{position:absolute;top:4px;right:4px;margin:0}
+html:root:root:root body.m #palette.plib #mTrack.m-empty::before{content:'No matching parts';font:600 14px var(--x-sans);letter-spacing:0;color:var(--x-second)}
+
+/* ---- Parts list: a ruled table that adapts to the dock's own width ---- */
+.bom-x-tab{background:var(--x-paper)}
+#bomView.bom-x{max-width:62rem;width:100%}
+.bomx{container-type:inline-size;font-family:var(--x-sans);color:var(--x-ink);font-size:14px;line-height:1.5}
+.bomx *,.bomx *::before,.bomx *::after{box-sizing:border-box}
+.bomx-h{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:4px 0 14px}
+.bomx .bomx-t{margin:0;font:600 18px/1.3 var(--x-sans);letter-spacing:0;color:var(--x-ink)}
+.bomx .bomx-sum{margin:2px 0 0;font-size:13px;font-variant-numeric:tabular-nums;color:var(--x-muted)}
+#bomView .bomx .bomx-copy{display:inline-flex;align-items:center;gap:8px;flex:none;width:auto;height:auto;min-height:36px;padding:0 14px;border:1px solid var(--x-rule);border-radius:10px;
+  background:var(--x-raised);box-shadow:none;color:var(--x-ink);font:500 14px var(--x-sans);letter-spacing:0;text-transform:none;cursor:pointer}
+#bomView .bomx .bomx-copy:hover{border-color:var(--x-muted)}
+.bomx .bomx-ic{width:16px;height:16px;flex:none}
+.bomx-manual{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
+.bomx-manual[hidden]{display:none}
+.bomx-manual label{font-size:13px;font-weight:500;color:var(--x-second)}
+#bomView .bomx textarea{width:100%;height:auto;min-height:120px;padding:10px 12px;border:1px solid var(--x-muted);border-radius:10px;background:var(--x-raised);color:var(--x-ink);
+  font:400 13px/1.5 var(--x-sans);resize:vertical}
+.bomx :is(a,button,textarea):focus-visible{outline:2px solid var(--x-teal);outline-offset:2px}
+.bomx-table{width:100%;border-collapse:collapse}
+.bomx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bomx-table th{padding:8px 12px 8px 8px;border-bottom:1px solid var(--x-rule);font-size:13px;font-weight:500;color:var(--x-muted);text-align:left}
+.bomx-table td{padding:10px 12px 10px 8px;border-bottom:1px solid var(--x-rule);vertical-align:middle}
+.bomx-table tbody tr:hover{background:var(--x-low)}
+.bomx-table .bomx-num{width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.bomx-table .bomx-src{width:112px;padding-right:8px;text-align:right}
+.bomx-c{display:flex;align-items:center;gap:12px;min-width:0}
+.bomx .spec{width:48px;height:36px}
+.bomx-txt{min-width:0}
+.bomx-n{display:block;font-weight:500;line-height:1.35;color:var(--x-ink);overflow-wrap:anywhere}
+.bomx-txt small{display:block;font-size:12px;line-height:1.4;color:var(--x-muted);overflow-wrap:anywhere}
+#bomView .bomx .bom-a{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-height:24px;padding:0;border:0;border-radius:6px;background:none;
+  color:var(--x-teal-ink);font:500 14px var(--x-sans);text-decoration:none;white-space:nowrap}
+#bomView .bomx .bom-a:hover .bomx-word{text-decoration:underline;text-underline-offset:3px}
+.bomx-out{width:14px;height:14px;flex:none}
+.bomx-short{display:none}
+.bomx .bomx-foot{max-width:70ch;margin:14px 0 4px;font-size:12.5px;line-height:1.5;color:var(--x-muted)}
+.bomx-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:36px 12px;border-top:1px solid var(--x-rule);text-align:center}
+.bomx-empty .bomx-chip{width:28px;height:28px;margin-bottom:4px;color:var(--x-teal)}
+.bomx-empty strong{font-size:15px;font-weight:600}
+.bomx-empty span{font-size:13px;color:var(--x-second)}
+html.nof-amazon .bomx-table .bomx-src{display:none}
+@container (max-width:560px){
+  .bomx .spec{width:36px;height:30px}
+  .bomx-c{gap:10px}
+  .bomx-table th,.bomx-table td{padding-left:4px;padding-right:8px}
+  .bomx-table td{padding-top:6px;padding-bottom:6px}
+  .bomx-table .bomx-num{width:44px}
+  .bomx-table .bomx-src{width:96px;padding-right:4px}
+  #bomView .bomx .bom-a{min-height:44px}
+}
+@container (max-width:360px){
+  .bomx-full{display:none}
+  .bomx-short{display:inline}
+  .bomx-word{display:none}
+  .bomx-table .bomx-src{width:60px}
+  #bomView .bomx .bom-a{min-width:44px;justify-content:center}
+  .bomx-h{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){#palette.plib .pcat-chev{transition:none}}

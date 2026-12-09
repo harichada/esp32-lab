@@ -46,7 +46,7 @@ A line under the toolbar shows the project's state: "My project" with the last s
 
 | Control | Effect |
 | --- | --- |
-| Search parts | Opens the Parts panel and its search box |
+| Search parts | Opens the Parts library and its search box |
 | Missions | Opens the guided missions panel (see [Examples and missions](15-examples-and-missions.md)) |
 | Undo / Redo | Ctrl+Z / Ctrl+Y |
 | Delete | Deletes the selected part or wire |
@@ -76,7 +76,7 @@ A line under the toolbar shows the project's state: "My project" with the last s
 
 ## Parts panel
 
-Click **Search parts** to open the panel. Type a name or scroll the groups. Click a part to add it, or drag it onto the canvas. A new board seats itself on the breadboard, and small parts land in free holes.
+Click **Search parts** to open the Parts library. Type a name, a value or a category, or scroll the groups; click a group's name to fold it. Each part shows its drawing, its name and a short detail. Click a part to add it, or drag it onto the canvas. A new board seats itself on the breadboard, and small parts land in free holes.
 
 The full catalogue is in the [Reference](19-reference.md#parts-catalogue). Parts that need an account show "Sign in free to use this part".
 
@@ -180,6 +180,6 @@ The Logic tab shows eight digital channels, D0 to D7, each mapped to a GPIO with
 
 ## Parts list
 
-The Parts list tab counts the physical parts in the circuit, including an estimate of jumper wires. **Copy list** copies it as text. Each line has a **Buy on Amazon** link that opens a search for a matching part. Supplies, ground symbols, meters and probes are virtual and are not listed. Check pinout and voltage before buying.
+The Parts list tab counts the physical parts in the circuit, including an estimate of jumper wires. **Copy list** copies it as text. Each row shows the part's drawing, its quantity and an **Amazon** link that opens a search for a matching part. Supplies, ground symbols, meters and probes are virtual and are not listed. Check pinout and voltage before buying.
 
 [screenshot: fig-19.jpg | Parts list | Parts list for the Blink circuit.]

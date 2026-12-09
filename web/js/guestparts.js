@@ -126,6 +126,8 @@
     el.setAttribute('data-guest-locked', '1');
     el.classList.add('pitem-locked');
     el.draggable = false;
+    // A Parts library row is already a button; remember that so unlocking leaves it one.
+    if (el.getAttribute('role') === 'button') el.setAttribute('data-guest-button', '1');
     el.setAttribute('role', 'button');
     el.setAttribute('tabindex', '0');
     el.setAttribute('aria-disabled', 'true');
@@ -148,8 +150,8 @@
     el.removeAttribute('data-guest-locked');
     el.classList.remove('pitem-locked');
     el.draggable = true;
-    el.removeAttribute('role');
-    el.removeAttribute('tabindex');
+    if (el.getAttribute('data-guest-button') === '1') el.removeAttribute('data-guest-button');
+    else { el.removeAttribute('role'); el.removeAttribute('tabindex'); }
     el.removeAttribute('aria-disabled');
     const kept = el.getAttribute('data-guest-title');
     if (kept != null) {

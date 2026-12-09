@@ -20,7 +20,7 @@ async function open(page: Page, url: string, o: { switches?: string; size?: { wi
   await page.route(/127\.0\.0\.1:\d+\/(index\.html)?(\?[^#]*)?$/, async (route: Route) => {
     const res = await route.fetch();
     const html = (await res.text()).replace('<head>', '<head>\n<meta name="cl-auth" content="1">\n<meta name="guestparts" content="' + ALLOW + '">' + (switches ? '\n<meta name="features" content="' + switches + '">' : ''))
-      .replace('<script src="js/app.js', '<script src="js/guestparts.js?v=5"></script>\n<script src="js/app.js');
+      .replace('<script src="js/app.js', '<script src="js/guestparts.js?v=6"></script>\n<script src="js/app.js');
     await route.fulfill({ response: res, body: html });
   });
   await page.route('**/auth/session', (route) => route.fulfill({

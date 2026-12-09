@@ -4,7 +4,7 @@ This page shows how to add parts to the breadboard, connect them with wires, loo
 
 ## Add a part
 
-1. Find the parts catalog. In the Glass HUD workbench, use the **Search parts** field in the toolbar. The classic layout has a **Parts** panel with a search box that reads **Search parts…**. Both use the same catalog.
+1. Find the parts catalog. In the Glass HUD workbench, use the **Search parts** field in the toolbar. The classic layout has a **Parts library** panel with a search box that reads **Search parts…**. Both use the same catalog.
 2. Type a name, or browse the groups.
 3. Drag the part onto the canvas, or click it to add it.
 
