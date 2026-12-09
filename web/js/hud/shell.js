@@ -216,6 +216,12 @@
       if (lifecycle.state === 'running' || lifecycle.state === 'compiling') cmd.stop(); else cmd.run();
     });
     byId('hudExamples').addEventListener('click', () => {
+      // With the Examples browser switched on, the shared dialog opens over whatever mode is showing;
+      // the workbench comes forward once a circuit has been chosen.
+      if (root.ExamplesBrowser && root.Features && root.Features.on('exbrowser')) {
+        root.ExamplesBrowser.open({ hint: board, opened: () => { if (root.Boards && root.Boards.hideHome) root.Boards.hideHome(); if (router) router.go('workbench'); } });
+        return;
+      }
       if (router) router.go('workbench');
       const legacy = doc.getElementById('bExamples');
       // go() has already uncovered the workbench. The list opens after this click has finished bubbling,

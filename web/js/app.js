@@ -2231,8 +2231,15 @@ async function fetchRetry(u, o, n = 4) {
     }
     if (ex && sel && exList && !ex.__wired) {
       ex.__wired = true;
+      if (window.ExamplesBrowser && window.Features && Features.on('exbrowser')) { ex.setAttribute('aria-haspopup', 'dialog'); ex.removeAttribute('aria-controls'); }
       ex.addEventListener('click', (ev) => {
         ev.stopPropagation();
+        // With the Examples browser switched on, the button opens the shared dialog; the small list is not used.
+        if (window.ExamplesBrowser && window.Features && Features.on('exbrowser')) {
+          closeExamples();
+          ExamplesBrowser.open({ opened: () => { if (window.Boards && Boards.hideHome) Boards.hideHome(); } });
+          return;
+        }
         if (ex.getAttribute('aria-expanded') === 'true') closeExamples();
         else openExamples();
       });

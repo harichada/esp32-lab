@@ -1,7 +1,7 @@
 /* The home page: a welcome, one featured circuit, the boards, saved projects and three examples.
  * It lies over the editor, which keeps running underneath, so "Continue building" only uncovers it.
  * Shown when the admin's "Home page" switch is on, in the classic look and the Glass HUD.
- * Decisions live in js/home/state.js, the circuit picture in js/home/preview.js, the examples dialog in js/home/gallery.js. */
+ * Decisions live in js/home/state.js, the circuit picture in js/home/preview.js, the examples dialog in js/examples/browser.js. */
 (function (globalRoot) {
   'use strict';
   const root = /** @type {any} */ (globalRoot);
@@ -260,7 +260,7 @@
     else if (what === 'project') loadThenLeave(() => a.openProject(String(hit.getAttribute('data-id'))));
     else if (what === 'example') loadThenLeave(() => a.cmd.loadExample(String(hit.getAttribute('data-ex'))));
     else if (what === 'projects') viaDialog(() => a.cmd.projects());
-    else if (what === 'examples') { if (root.HomeGallery) root.HomeGallery.open(shownBoard(), (/** @type {string} */ key) => loadThenLeave(() => a.cmd.loadExample(key))); }
+    else if (what === 'examples') { if (root.ExamplesBrowser) root.ExamplesBrowser.open({ hint: shownBoard(), tone: storedTheme() || 'light', opened: () => leave() }); }
     else if (what === 'search') viaDialog(() => a.openCommandPalette && a.openCommandPalette());
     else if (what === 'keys') { const k = doc.getElementById('bKeys'); if (k) k.click(); }
     else if (what === 'theme') { const b = doc.getElementById('bTheme'); if (b) b.click(); tone(); }

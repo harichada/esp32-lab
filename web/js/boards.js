@@ -213,6 +213,10 @@
       art(board) + '</div></div>';
   }
 
+  /** The shared Examples dialog replaces the start screen's example cards when its switch is on. */
+  function browserOn() {
+    return !!(root.ExamplesBrowser && root.Features && root.Features.on('exbrowser'));
+  }
   let homeForce = false;
   function hideHome() {
     const el = root.document && root.document.getElementById('boardHome');
@@ -238,7 +242,8 @@
       const change = choice.single ? '' : '<button type="button" data-change="1">Change board</button>';
       body.innerHTML = presentation(choice.board) + '<div class="board-actions">' + (starterOff ? '' : starter) +
         '<button type="button" data-blank="' + choice.board + '">New blank project</button>' + change +
-        '</div><div class="board-groups" id="boardGallery">' + galleryHtml(choice.board, 'board-ex') + '</div>';
+        (browserOn() ? '<button type="button" data-browse="' + esc(choice.board) + '">Browse examples <span aria-hidden="true">&#8594;</span></button>' : '') +
+        '</div>' + (browserOn() ? '' : '<div class="board-groups" id="boardGallery">' + galleryHtml(choice.board, 'board-ex') + '</div>');
     }
     if (root.LearnHost && root.LearnHost.attach) root.LearnHost.attach(body, choice);
     const first = body.querySelector('button');
@@ -250,8 +255,13 @@
     paintHome({ refocus: false });
   }
   async function onHomeClick(e) {
-    const t = e.target.closest && e.target.closest('[data-board],[data-change],[data-blank],[data-ex],[data-editor]');
+    const t = e.target.closest && e.target.closest('[data-board],[data-change],[data-blank],[data-ex],[data-editor],[data-browse]');
     if (!t) return;
+    if (t.hasAttribute('data-browse')) {
+      const picked = t.getAttribute('data-browse');
+      root.ExamplesBrowser.open({ board: picked, opened: () => { remember(picked); hideHome(); } });
+      return;
+    }
     if (t.hasAttribute('data-editor')) {
       if (root.app && !root.app.proj) {
         try {

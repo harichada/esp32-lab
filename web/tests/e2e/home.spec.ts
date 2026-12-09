@@ -154,18 +154,16 @@ test('the header: More menu, all-examples dialog with focus kept inside, and Esc
   await page.keyboard.press('Escape');
 
   await page.locator('.home-nav [data-home="examples"]').click();
-  const dlg = page.locator('#homeGallery');
+  const dlg = page.locator('#exBrowser');
   await expect(dlg).toBeVisible();
-  for (const level of ['Beginner', 'Intermediate', 'Advanced']) await expect(dlg.locator('h3', { hasText: level })).toBeVisible();
-  const total = await page.evaluate(() => (window as unknown as W).Boards.count('esp32'));
-  await expect(dlg.locator('[data-gex]')).toHaveCount(total);
+  await expect(dlg.locator('#exbCount')).toHaveText(/^\d+ of \d+ circuits$/);
   await page.keyboard.press('Shift+Tab');
-  expect(await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#homeGallery'))).toBe(true);
+  expect(await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#exBrowser'))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(dlg).toBeHidden();
   await expect(page.locator('.home-nav [data-home="examples"]')).toBeFocused();
   await page.locator('.home-nav [data-home="examples"]').click();
-  await dlg.locator('[data-gex="fade"]').click();
+  await dlg.locator('[data-exb="open"][data-key="fade"]').click();
   await expect(page.locator('#home')).toBeHidden();
   await expect.poll(() => page.evaluate(() => String((window as unknown as W).app.proj.name))).toMatch(/fade/i);
   expect(errors).toEqual([]);

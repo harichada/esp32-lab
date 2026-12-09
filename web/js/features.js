@@ -5,8 +5,8 @@
 (function (globalRoot) {
   'use strict';
   const root = /** @type {any} */ (globalRoot);
-  const KEYS = ['home', 'uitoggle', 'assemble', 'scope', 'net', 'bom', 'amazon', 'view3d', 'schematic', 'ex_beginner', 'ex_intermediate', 'ex_advanced', 'ex_bench', 'help', 'missions', 'lessons', 'quiz', 'compare'];
-  const DEFAULT_OFF = ['assemble', 'home'];
+  const KEYS = ['home', 'exbrowser', 'uitoggle', 'assemble', 'scope', 'net', 'bom', 'amazon', 'view3d', 'schematic', 'ex_beginner', 'ex_intermediate', 'ex_advanced', 'ex_bench', 'help', 'missions', 'lessons', 'quiz', 'compare'];
+  const DEFAULT_OFF = ['assemble', 'home', 'exbrowser'];
   const TAB_FEATURE = { scope: 'scope', logic: 'scope', net: 'net', dev: 'net', bom: 'bom' };
   const COMMAND_FEATURE = { 'Schematic view': 'schematic', '3D view': 'view3d', 'Open help': 'help' };
   const MODE_FEATURE = { learn: 'lessons', quiz: 'quiz', compare: 'compare' };

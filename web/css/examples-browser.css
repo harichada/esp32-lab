@@ -1,0 +1,115 @@
+/* The Examples dialog (js/examples/browser.js). Everything is scoped to #exBrowser with its own tokens,
+ * the same warm system as the home page, so no look can restyle it and it restyles nothing else.
+ * Light by default; a saved dark theme (data-tone="dark") keeps the same hierarchy. */
+#exBrowser{--x-paper:#F1EADC;--x-raised:#FBF7EE;--x-low:#E8DFCC;--x-ink:#1D1B16;--x-second:#514B40;--x-muted:#6B6254;--x-rule:#D2C9B9;
+  --x-teal:#0D7D8A;--x-teal-ink:#0B6772;--x-teal-soft:#DFEDEB;--x-well:#E9E4D8;--x-warn:#8A2B1E;
+  --x-sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:#1d1b1680;
+  color:var(--x-ink);font-family:var(--x-sans);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;text-align:left;
+  animation:exb-in .12s ease-out}
+#exBrowser[data-tone="dark"]{--x-paper:#202723;--x-raised:#29322D;--x-low:#313B35;--x-ink:#F1EADC;--x-second:#CFC8B8;--x-muted:#ABA596;--x-rule:#46524B;
+  --x-teal:#6FC7D0;--x-teal-ink:#8AD6DE;--x-teal-soft:#24403F;--x-well:#E9E4D8;--x-warn:#F0A898}
+#exBrowser[hidden]{display:none}
+@keyframes exb-in{from{opacity:0}to{opacity:1}}
+body.exb-open-now{overflow:hidden}
+#exBrowser *,#exBrowser *::before,#exBrowser *::after{box-sizing:border-box}
+#exBrowser h2,#exBrowser p{margin:0}
+#exBrowser button,#exBrowser input{font:inherit;color:inherit;letter-spacing:0;text-transform:none;box-shadow:none;text-shadow:none}
+#exBrowser button{appearance:none;margin:0;padding:0;border:0;border-radius:10px;background:none;cursor:pointer;gap:0;text-align:left;
+  white-space:normal;min-width:0;height:auto;line-height:inherit;font-weight:500;transition:background-color .12s,border-color .12s}
+#exBrowser :is(button,input,[tabindex]):focus-visible{outline:2px solid var(--x-teal);outline-offset:3px}
+#exBrowser svg{display:block}
+
+#exBrowser .exb-box{display:flex;flex-direction:column;width:min(1040px,100%);height:min(860px,100%);background:var(--x-paper);
+  border:1px solid var(--x-rule);border-radius:22px;box-shadow:0 24px 60px #1d1b1640;overflow:hidden}
+#exBrowser .exb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 16px 12px 28px}
+#exBrowser .exb-head h2{font-size:24px;font-weight:600;line-height:1.25}
+#exBrowser .exb-close{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--x-rule);background:var(--x-raised);font-size:24px;line-height:1}
+#exBrowser .exb-close:hover{border-color:var(--x-ink)}
+#exBrowser .exb-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 28px 28px}
+#exBrowser .exb-intro{color:var(--x-second);max-width:60ch}
+#exBrowser .exb-search{display:flex;flex-direction:column;gap:4px;margin-top:16px;max-width:380px}
+#exBrowser .exb-search label{font-size:13px;font-weight:500;color:var(--x-second)}
+#exBrowser .exb-search input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--x-rule);border-radius:10px;background:var(--x-raised);
+  font-size:16px;color:var(--x-ink)}
+#exBrowser .exb-search input::placeholder{color:var(--x-muted);opacity:1}
+#exBrowser .exb-search input:hover{border-color:var(--x-muted)}
+#exBrowser .exb-status,#exBrowser .exb-alert{font-size:14px;margin-top:8px}
+#exBrowser .exb-status{color:var(--x-second)}
+#exBrowser .exb-alert{color:var(--x-warn);font-weight:500}
+#exBrowser .exb-status:empty,#exBrowser .exb-alert:empty{display:none}
+
+/* The tools bar stays in view while the list scrolls under it. */
+#exBrowser .exb-tools{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:16px -28px 0;padding:12px 28px;
+  background:var(--x-paper);border-top:1px solid var(--x-rule);border-bottom:1px solid var(--x-rule)}
+#exBrowser .exb-tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--x-rule);border-radius:12px;background:var(--x-raised)}
+#exBrowser .exb-tabs button{min-height:40px;padding:0 14px;font-size:14px;border-radius:8px;color:var(--x-second);white-space:nowrap}
+#exBrowser .exb-tabs button[aria-selected="true"]{background:var(--x-teal-soft);color:var(--x-teal-ink);font-weight:600}
+#exBrowser .exb-n{margin-left:4px;font-weight:500;font-variant-numeric:tabular-nums}
+#exBrowser .exb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#exBrowser .exb-levels{display:flex;gap:6px}
+#exBrowser .exb-levels button{min-height:40px;padding:0 14px;font-size:14px;border:1px solid var(--x-rule);background:var(--x-raised);color:var(--x-second);white-space:nowrap}
+#exBrowser .exb-levels button:hover,#exBrowser .exb-tabs button:hover{color:var(--x-ink)}
+#exBrowser .exb-levels button[aria-pressed="true"]{background:var(--x-teal-soft);border-color:var(--x-teal);color:var(--x-teal-ink);font-weight:600}
+#exBrowser .exb-count{margin-left:auto;font-size:13px;color:var(--x-second);font-variant-numeric:tabular-nums}
+
+#exBrowser .exb-table{width:100%;border-collapse:collapse;table-layout:fixed}
+#exBrowser .exb-table[hidden]{display:none}
+#exBrowser .exb-table th{padding:12px 0 8px;font-size:13px;font-weight:500;color:var(--x-muted);text-align:left;border-bottom:1px solid var(--x-rule)}
+#exBrowser .exb-table th:nth-child(1){width:316px}
+#exBrowser .exb-table th:nth-child(3){width:150px}
+#exBrowser .exb-table td{padding:18px 0;vertical-align:top;border-bottom:1px solid var(--x-rule)}
+#exBrowser .exb-table tr:last-child td{border-bottom:0}
+#exBrowser .exb-cell-text{padding-left:24px!important;padding-right:24px!important}
+#exBrowser .exb-open{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:292px;max-width:100%;border-radius:12px}
+#exBrowser .exb-well{display:grid;place-items:center;width:100%;height:200px;padding:10px;border:1px solid var(--x-rule);border-radius:12px;background:var(--x-well);overflow:hidden}
+#exBrowser .exb-well svg{width:100%;height:100%;pointer-events:none}
+#exBrowser .exb-wait{font-size:13px;font-weight:400;color:#514B40}
+#exBrowser .exb-go{font-size:14px;font-weight:500;color:var(--x-teal-ink)}
+#exBrowser .exb-open:hover .exb-well{border-color:var(--x-teal)}
+#exBrowser .exb-open:hover .exb-go{text-decoration:underline;text-underline-offset:3px}
+#exBrowser .exb-name{display:block;font-size:16px;font-weight:600;line-height:1.4}
+#exBrowser .exb-notes{margin-top:6px;color:var(--x-second);max-width:68ch;overflow-wrap:anywhere}
+#exBrowser .exb-meta{margin-top:8px;font-size:13px;color:var(--x-second)}
+#exBrowser .exb-meta + .exb-meta{margin-top:0;color:var(--x-muted)}
+#exBrowser .exb-tag{display:inline-block;padding:3px 12px;border:1px solid var(--x-rule);border-radius:999px;background:var(--x-raised);font-size:13px;color:var(--x-second);white-space:nowrap}
+#exBrowser .exb-lock{display:block;margin-top:8px;font-size:13px;color:var(--x-second)}
+#exBrowser .exb-empty{padding:40px 0;color:var(--x-second)}
+#exBrowser .exb-empty[hidden]{display:none}
+#exBrowser .exb-panel:focus{outline:none}
+
+/* Classic header, switch on: the Examples button stands in for the plain select at every desktop width
+ * (the same swap the header already makes when it is narrow). Not loaded, so not applied, when the switch is off. */
+html:not([data-ui]):not(.nof-exbrowser) body:not(.m) #bExamples{display:inline-flex;flex:none}
+html:not([data-ui]):not(.nof-exbrowser) body:not(.m) #bExamples .ex-lab{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto}
+html:not([data-ui]):not(.nof-exbrowser) body:not(.m) .ex-slot #selExample{position:absolute;width:1px;height:1px;margin:0;padding:0;border:0;opacity:0;pointer-events:none;overflow:hidden;clip:rect(0,0,0,0)}
+
+/* Phones: the dialog fills the screen and each row stacks. */
+@media (max-width:719px){
+  #exBrowser{padding:0}
+  #exBrowser .exb-box{width:100%;height:100%;border:0;border-radius:0}
+  #exBrowser .exb-head{padding:10px 10px 8px 16px}
+  #exBrowser .exb-scroll{padding:0 16px 24px}
+  #exBrowser .exb-search{max-width:none}
+  #exBrowser .exb-tools{margin:14px -16px 0;padding:10px 16px;gap:8px}
+  #exBrowser .exb-tabs,#exBrowser .exb-levels{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  #exBrowser .exb-levels{padding:5px;margin:-5px}   /* room for the focus ring inside the scrolling strip */
+  #exBrowser .exb-tabs button:focus-visible,#exBrowser .exb-levels button:focus-visible{outline-offset:-2px}
+  #exBrowser .exb-levels{flex:1 1 100%}
+  #exBrowser .exb-tabs button,#exBrowser .exb-levels button{min-height:44px;flex:0 0 auto}
+  #exBrowser .exb-count{flex:1 1 100%;margin-left:0}
+  #exBrowser .exb-table,#exBrowser .exb-table tbody,#exBrowser .exb-table tr,#exBrowser .exb-table td{display:block;width:100%}
+  #exBrowser .exb-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #exBrowser .exb-table tr{padding:18px 0;border-bottom:1px solid var(--x-rule)}
+  #exBrowser .exb-table tr:last-child{border-bottom:0}
+  #exBrowser .exb-table td{padding:0;border:0}
+  #exBrowser .exb-cell-text{padding:12px 0 10px!important}
+  #exBrowser .exb-open{width:100%}
+  #exBrowser .exb-well{height:190px}
+  #exBrowser .exb-cell-level{display:flex!important;align-items:center;gap:12px}
+  #exBrowser .exb-lock{margin-top:0}
+}
+@media (prefers-reduced-motion:reduce){
+  #exBrowser{animation:none}
+  #exBrowser button{transition:none}
+}
