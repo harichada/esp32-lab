@@ -33,7 +33,7 @@ test('with every switch at its default nothing is hidden and Assemble is not off
   await expect(page.locator('#tabs [data-tab="scope"]')).toBeVisible();
   await expect(page.locator('#hudTabLogic')).toBeVisible();
   await expect(page.locator('a[data-mode="quiz"]')).toHaveText('Quiz');
-  expect(await page.evaluate(() => document.documentElement.className)).not.toMatch(/nof-(?!assemble|home|exbrowser)/);
+  expect(await page.evaluate(() => document.documentElement.className)).not.toMatch(/nof-(?!assemble|home|exbrowser|sponsor)/);
   expect(await page.evaluate(() => typeof (window as any).HudAssemble)).toBe('undefined');
   expect(errors).toEqual([]);
 });

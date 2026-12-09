@@ -65,7 +65,7 @@ def _loopback_target(value):
 
 
 TOKEN = 'test123'
-PRIVATE = 'This is a private test copy of Circuit Lab.'
+PRIVATE = 'This is a private test copy of Open Source Box.'
 DOWN = "The test copy isn't running right now."
 
 
@@ -390,7 +390,7 @@ class StagingTests(unittest.TestCase):
     def _assert_private(self, body):
         self._assert_static(
             body, PRIVATE,
-            'Looking for Circuit Lab? <a href="/">Go to the main site.</a>',
+            'Looking for Open Source Box? <a href="/">Go to the main site.</a>',
         )
 
     def _assert_down(self, body):
@@ -1429,8 +1429,8 @@ class StagingTests(unittest.TestCase):
         self.assertIn('<html lang="en">', text)
         self.assertRegex(text, r'<title>[^<]+</title>')
         self.assertIn('<h1>Page not found</h1>', text)
-        self.assertIn("That page isn't part of Circuit Lab.", text)
-        self.assertIn('<a href="/">Go to Circuit Lab</a>', text)
+        self.assertIn("That page isn't part of Open Source Box.", text)
+        self.assertIn('<a href="/">Go to Open Source Box</a>', text)
         self.assertNotIn('<script', text.lower())
         self.assertIn('text/html', headers['Content-Type'])
         self.assertIn("style-src 'unsafe-inline'", headers['Content-Security-Policy'])

@@ -1,0 +1,33 @@
+/* Support button and social links (js/sponsor.js). Every rule here targets markup that exists only while the
+   "sponsor" switch is on, so with it off this file changes nothing. Colours come from the surface the links sit on. */
+.sp-row{display:inline-flex;align-items:center;gap:2px;flex:none}
+.sp-link{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:24px;color:inherit;border-radius:4px}
+.sp-i{width:15px;height:15px;flex:none}
+.sp-link:focus-visible,.sp-btn:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+
+/* Page footer (classic, Night Bench, Glass HUD): icons only for the social links, "Support" spelled out. */
+#legalFoot .sp-foot{margin-right:10px}
+#legalFoot .sp-foot .sp-link{height:22px;text-decoration:none}
+#legalFoot .sp-foot .sp-link:not(.sp-support) .sp-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#legalFoot .sp-foot .sp-support{padding:0 6px 0 2px;text-decoration:underline}
+#legalFoot .sp-foot .sp-link:hover{color:var(--txt,currentColor)}
+
+/* Glass HUD top bar: the heart sits beside Help on wide screens only, where the bar has room. Narrower
+   screens keep the Support link in the footer or the phone's More sheet. */
+html[data-ui="6"] #hudBar .sp-btn{text-decoration:none;display:inline-flex;align-items:center}
+html[data-ui="6"] #hudBar .sp-btn .sp-i{width:17px;height:17px}
+@media (max-width:1279px){html[data-ui="6"] #hudBar .sp-btn{display:none}}
+body.m #hudSupport{display:none}
+
+/* Phone "More" sheet: named links, each a full 44px touch target, wrapping under the legal line. */
+.m-legal .sp-phone{display:flex;flex-wrap:wrap;gap:0 14px;align-self:stretch}
+.m-legal .sp-phone .sp-link{min-height:44px;min-width:44px;justify-content:flex-start;text-decoration:underline}
+.m-legal .sp-phone .sp-i{width:18px;height:18px}
+
+/* Home page footer. */
+#home .home-end .sp-home{gap:4px}
+#home .home-end .sp-home .sp-link{min-width:44px;min-height:44px;color:var(--h-muted);text-decoration:none}
+#home .home-end .sp-home .sp-link:hover,#home .home-end .sp-home .sp-link:focus-visible{color:var(--h-ink)}
+#home .home-end .sp-home .sp-i{width:18px;height:18px}
+#home .home-end .sp-home .sp-link:not(.sp-support) .sp-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#home .home-end .sp-home .sp-support{padding:0 8px 0 0;color:var(--h-ink);font-weight:600}

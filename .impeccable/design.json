@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-02T15:10:33.140Z",
-  "title": "Design System: Circuit Lab",
+  "title": "Design System: Open Source Box",
   "extensions": {
     "shadows": [
       {
@@ -93,7 +93,7 @@
       "Distinguish ESP32 server-compiled Arduino C++, browser JavaScript, circuit-only mode, and Pico browser simulation."
     ],
     "donts": [
-      "Replace Circuit Lab's own SVG/3D assets, identity, content, or legal attribution with reference-site assets.",
+      "Replace Open Source Box's own SVG/3D assets, identity, content, or legal attribution with reference-site assets.",
       "Change backend contracts, project formats, supported boards, or the framework-free stack for visual consistency.",
       "Add invented hardware, performance, pricing, or capacity claims, or turn the bench into a dashboard."
     ]

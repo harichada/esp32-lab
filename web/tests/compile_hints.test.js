@@ -548,7 +548,7 @@ test('a linker error names the missing symbol and does not quote FQBN', () => {
 
 test('an allowlist rejection names the included library and never the allowlist', () => {
   const source = '#include <Adafruit_SSD1306.h>\nvoid setup() {}\nvoid loop() {}\n';
-  const log = "Circuit Lab doesn't have a library called Adafruit_SSD1306.h. Check the spelling and capital letters, since names must match exactly, then press Run again.\n";
+  const log = "Open Source Box doesn't have a library called Adafruit_SSD1306.h. Check the spelling and capital letters, since names must match exactly, then press Run again.\n";
   const hint = H.parse(log, source).hints[0];
   assert.equal(hint.kind, 'library');
   assert.equal(hint.line, 1);

@@ -45,7 +45,7 @@ UNSUPPORTED_MSG = (
     "This sketch uses an include this builder can't check. "
     'Only libraries and files in your project can be included.')
 LIBRARY_MSG = (
-    "Circuit Lab doesn't have a library called {name}. "
+    "Open Source Box doesn't have a library called {name}. "
     'Check the spelling and capital letters, since names must match exactly, then press Run again.')
 _LIBRARY_NAME = re.compile(r'^[A-Za-z0-9_.\-/]{1,64}$')
 _NET_HEADER = re.compile(

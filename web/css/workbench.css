@@ -378,6 +378,10 @@ html:root:root:root body.m.bench-nav #mHub {font-family:var(--font)}
 html:root:root:root body.m.bench-nav #boardHome {padding-bottom:96px}
 html:root:root:root body.m.bench-nav:has(#boardHome:not([hidden])) #benchPhone {display:none}
 
+/* "Open Source Box" is wider than the old name: the header drops the word mark earlier and keeps the logo. */
+@media (max-width:1360px) {
+  html:root:root:root header#top .brand-t {display:none}
+}
 @media (max-width:1180px) {
   html:root:root:root header#top {padding:0 10px;gap:6px}
   html:root:root:root header#top .brand-t {display:none}

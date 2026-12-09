@@ -26,7 +26,7 @@ WORKFLOW = ROOT / '.github' / 'workflows' / 'uptime.yml'
 INDEX = ROOT / 'web' / 'index.html'
 OPS = ROOT / 'docs' / 'ops.md'
 
-MARKER = 'ESP32 Circuit Lab — real-firmware ESP32 + electronics simulator'
+MARKER = 'Open Source Box: build &amp; simulate microcontroller circuits in your browser'
 TARGETS = [
     'https://esp32lab.duckdns.org/api/health',
     'https://esp32lab.duckdns.org/',

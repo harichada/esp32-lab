@@ -6,7 +6,7 @@
 # It is a variable, not a secret. Unset leaves the check on.
 #
 # Homepage marker (UPTIME_HOME_MARKER) is the <title> in web/index.html:
-# ESP32 Circuit Lab — real-firmware ESP32 + electronics simulator
+# Open Source Box: build &amp; simulate microcontroller circuits in your browser
 #
 # UPTIME_TARGETS below is the only target list. GET only, one URL at a time.
 # The job does not call the compiler. It reads no repository secret.
@@ -32,7 +32,7 @@ env:
     https://esp32lab.duckdns.org/
     http://129.158.200.25/api/health
     http://129.158.200.25/
-  UPTIME_HOME_MARKER: "ESP32 Circuit Lab — real-firmware ESP32 + electronics simulator"
+  UPTIME_HOME_MARKER: "Open Source Box: build &amp; simulate microcontroller circuits in your browser"
   UPTIME_FAILURE_WINDOW_MIN: "20"
 
 # One run at a time. A second run waits, so the single-core server never sees

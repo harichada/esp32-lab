@@ -1,4 +1,6 @@
-# ESP32 Lab — browser ESP32 simulator
+# Open Source Box
+
+Open Source Box: build & simulate microcontroller circuits in your browser. It supports ESP32 and Raspberry Pi Pico, with more boards planned. Site: https://opensourcebox.com
 
 Write Arduino sketches for ESP32 in the browser, compile them with arduino-cli (esp32 core 3.3.12) and run them on a
 patched Espressif QEMU with virtual parts (LEDs, buttons, keypad, OLED/LCD/TFT, NeoPixel, servo, sensors…), streamed over WebSocket.

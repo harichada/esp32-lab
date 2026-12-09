@@ -38,7 +38,7 @@
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', 'Lab controls');
     bar.innerHTML =
-      '<span class="hud-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>ESP32 Circuit Lab</span></span>' +
+      '<span class="hud-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>Open Source Box</span></span>' +
       '<label class="hud-board"><span class="sr-only">Active board</span><select id="hudBoard"></select></label>' +
       '<nav id="hudModes" aria-label="Lab modes"><ul>' + TABS.map((t) =>
         '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + t[1].replace(/ (&.*)$/, '<span class="hud-tab-more"> $1</span>').replace('&', '&amp;') + '</a></li>').join('') + '</ul></nav>' +
@@ -48,6 +48,7 @@
       '<button type="button" id="hudExamples" class="hud-btn">Examples</button>' +
       '<button type="button" id="hudCmdk" class="hud-btn" aria-label="Command palette" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span class="hud-lbl" aria-hidden="true">Commands</span><kbd aria-hidden="true">Ctrl K</kbd></button>' +
       '<button type="button" id="hudTheme" class="hud-btn hud-icon" aria-label="Toggle light or dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button>' +
+      (root.Sponsor ? root.Sponsor.button() : '') +
       '<button type="button" id="hudHelp" class="hud-btn hud-icon" aria-label="Help (opens in a new tab)" title="Help (opens in a new tab)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 17h.01"/></svg></button>' +
       '<button type="button" id="hudSignIn" class="hud-btn" hidden>Sign in</button>' +
       '<svg id="hudTrace" aria-hidden="true" focusable="false"><path pathLength="1"/><circle r="3.2"/></svg>';

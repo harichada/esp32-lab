@@ -21,9 +21,9 @@ Every URL must return HTTP 200.
 
 `/api/health` must also be JSON whose `ok` field is the boolean `true`, the same field `health()` returns from `web/server/server.py`. A string, a number, or a missing field fails the check. The issue text does not include the rest of the body.
 
-Any other URL is the homepage. It must contain this marker, which is the `<title>` in `web/index.html`:
+Any other URL is the homepage. It must contain this marker, which is the `<title>` exactly as it is written in `web/index.html` (the `&` is written `&amp;` there):
 
-`ESP32 Circuit Lab — real-firmware ESP32 + electronics simulator`
+`Open Source Box: build &amp; simulate microcontroller circuits in your browser`
 
 That string is `UPTIME_HOME_MARKER` in the workflow. If the title changes, change the variable in the same edit.
 

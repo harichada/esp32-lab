@@ -10,7 +10,7 @@ Open [the lab](/). The site opens in its dark Glass HUD look, with a floating ba
 
 The bar holds, from left to right:
 
-- The name **ESP32 Circuit Lab**.
+- The name **Open Source Box**.
 - A board menu with **ESP32-WROOM-32 DevKit** and **RP2040 Raspberry Pi Pico**.
 - Mode tabs: **Boards**, **Workbench**, **Learn**, **Quiz**, **Compare**.
 - **Run**, and a status badge that starts as **Idle**.

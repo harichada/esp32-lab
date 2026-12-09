@@ -2985,7 +2985,7 @@ _NOT_FOUND_PAGE = (
     '<!doctype html>\n'
     '<html lang="en"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width, initial-scale=1">'
-    '<title>Page not found — Circuit Lab</title>'
+    '<title>Page not found — Open Source Box</title>'
     '<style>html,body{margin:0;background:#08090b;color:#e6e8eb;'
     "font-family:system-ui,-apple-system,'Segoe UI',sans-serif}"
     'main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;'
@@ -2997,8 +2997,8 @@ _NOT_FOUND_PAGE = (
     'a:focus-visible{outline:2px solid #fff4d4;outline-offset:3px}'
     '</style></head><body><main>'
     '<h1>Page not found</h1>'
-    "<p>That page isn't part of Circuit Lab.</p>"
-    '<a href="/">Go to Circuit Lab</a>'
+    "<p>That page isn't part of Open Source Box.</p>"
+    '<a href="/">Go to Open Source Box</a>'
     '</main></body></html>\n'
 )
 _NOT_FOUND_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'"

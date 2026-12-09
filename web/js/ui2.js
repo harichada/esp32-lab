@@ -80,7 +80,7 @@
   function buildTop() {
     const bar = document.createElement('header');
     bar.id = 'ui2top';
-    bar.innerHTML = `<h1 class="sr-only">Circuit Lab</h1>
+    bar.innerHTML = `<h1 class="sr-only">Open Source Box</h1>
       <div class="ui2-id"><button type="button" id="ui2Menu" aria-label="Menu">${ic('i-more')}</button>
         <span class="ui2-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg></span>
         <button type="button" id="ui2Name" class="ui2-name">No project</button><span id="ui2Save" class="ui2-save"></span>${document.documentElement.dataset.studio === 'dark' ? '<span class="ui2-studio">Studio</span>' : ''}</div>
@@ -619,7 +619,7 @@
     const box = $('#aboutBox'); if (!box || $('#ui2Legal')) return;
     const sec = document.createElement('section');
     sec.id = 'ui2Legal';
-    sec.innerHTML = '<h3>Real firmware</h3><div id="ui2Firm"></div><h3>Notices</h3><p>Simulator for ESP32. © 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Arduino SA, or Wokwi. ESP32, Arduino and Wokwi are trademarks of their respective owners.</p><p><a href="notices.html" target="_blank" rel="noopener">Open-source notices</a></p>';
+    sec.innerHTML = '<h3>Real firmware</h3><div id="ui2Firm"></div><h3>Notices</h3><p>Open Source Box. © 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Raspberry Pi Ltd, Arduino SA, or Wokwi. ESP32, Raspberry Pi, Arduino and Wokwi are trademarks of their respective owners.</p><p><a href="notices.html" target="_blank" rel="noopener">Open-source notices</a></p>';
     box.appendChild(sec);
   }
   function syncFirm() {

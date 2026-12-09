@@ -188,7 +188,7 @@ test('sandbox, include, and compiler status lines', async (t) => {
       log: 'This sketch tries to include a file from outside the project.',
     }));
     await flight;
-    const sentence = "Line 3: Circuit Lab can't use " + nasty + '. Remove it and use a library such as WiFi.h, or a file in your sketch.';
+    const sentence = "Line 3: Open Source Box can't use " + nasty + '. Remove it and use a library such as WiFi.h, or a file in your sketch.';
     assert.equal(ids.mCompileToast.textContent, sentence);
     assert.equal(ids.mCompileToast.innerHTML, undefined);
     assert.equal(ids.mCompileToast.childNodes.length, 0);
@@ -208,7 +208,7 @@ test('sandbox, include, and compiler status lines', async (t) => {
       log: 'This sketch tries to include a file from outside the project.',
     }));
     await third;
-    const socketLine = "Line 3: Circuit Lab can't use <sys/socket.h>. Remove it and use WiFi.h instead.";
+    const socketLine = "Line 3: Open Source Box can't use <sys/socket.h>. Remove it and use WiFi.h instead.";
     assert.equal(ids.compileStrip.textContent, socketLine);
     assert.equal(ids.compileStrip.hidden, false);
     assert.equal(ids.mCompileToast.hidden, true);
@@ -222,7 +222,7 @@ test('sandbox, include, and compiler status lines', async (t) => {
     const fifth = app.startRun();
     files.resolve(okResponse({ ok: false, reason: 'outside', log: 'outside the project' }));
     await fifth;
-    assert.equal(ids.stLive.textContent, "Line 2: Circuit Lab can't use <stdio.h>. Remove it and keep data in your sketch instead.");
+    assert.equal(ids.stLive.textContent, "Line 2: Open Source Box can't use <stdio.h>. Remove it and keep data in your sketch instead.");
 
     app.proj.code = 'void setup(){}\n';
     ids.code.value = app.proj.code;
