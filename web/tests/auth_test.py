@@ -1076,6 +1076,370 @@ class AuthTests(unittest.TestCase):
             https.apply_env({})
             self._enable()
 
+    def _scope(self, host=None, origin=None, referer=None, forwarded_host=None,
+               forwarded_proto=None, peer='127.0.0.1', scheme='http'):
+        headers = []
+        if host is not None:
+            raw = host if isinstance(host, bytes) else host.encode('latin1')
+            headers.append((b'host', raw))
+        if origin is not None:
+            headers.append((b'origin', origin.encode('latin1')))
+        if referer is not None:
+            headers.append((b'referer', referer.encode('latin1')))
+        if forwarded_host is not None:
+            raw = forwarded_host if isinstance(forwarded_host, bytes) else forwarded_host.encode('latin1')
+            headers.append((b'x-forwarded-host', raw))
+        if forwarded_proto is not None:
+            headers.append((b'x-forwarded-proto', forwarded_proto.encode('latin1')))
+        return {
+            'type': 'http', 'http_version': '1.1', 'method': 'POST', 'scheme': scheme,
+            'path': '/auth/logout', 'raw_path': b'/auth/logout', 'query_string': b'',
+            'headers': headers, 'client': (peer, 4321), 'server': ('127.0.0.1', self.port),
+        }
+
+    def _forwarded(self, host, proto='https'):
+        return {
+            'Host': 'app.internal:8765',
+            'X-Forwarded-Host': host,
+            'X-Forwarded-Proto': proto,
+        }
+
+    def test_allowed_origins_unset_ignores_the_request_host(self):
+        """The off path: no allowlist, so a second host cannot change sign-in."""
+        local_secret = 'local-github-secret-do-not-leak'
+        self._enable(
+            GITHUB_CLIENT_ID__LOCALHOST='gh-local',
+            GITHUB_CLIENT_SECRET__LOCALHOST=local_secret,
+        )
+        self.assertEqual(auth.ALLOWED_ORIGINS, ())
+        self.assertEqual(auth.GITHUB_BY_HOST, {})
+        base = 'http://127.0.0.1:%d' % self.port
+        local = 'http://localhost:%d' % self.port
+        https.apply_env({'TRUSTED_PROXY_IPS': '127.0.0.1'})
+        scope = self._scope(
+            host='app.internal:8765', forwarded_host='localhost:%d' % self.port, forwarded_proto='http',
+        )
+        self.assertEqual(auth.request_base(scope), base)
+        self.assertTrue(auth.cross_site(self._scope(host='localhost:%d' % self.port, origin=local)))
+        self.assertFalse(auth.cross_site(self._scope(host='evil.example', origin=base)))
+        status, pairs, body = self._req('GET', '/auth/github?next=/', headers=self._forwarded(
+            'localhost:%d' % self.port, 'http',
+        ))
+        self.assertEqual(status, 302, body)
+        params = self._query(_header(pairs, 'location'))
+        self.assertEqual(params['redirect_uri'], [base + '/auth/github/callback'])
+        self.assertEqual(params['client_id'], ['github-client'])
+        self.assertNotIn(local_secret.encode(), body)
+        self.assertNotIn(local_secret, _header(pairs, 'location'))
+        self.assertTrue(all(local_secret not in line for line in self.logs))
+        jar, _old, _landed, _body = self._finish('google', '/')
+        view, _pairs = self._session(jar)
+        status, _pairs, body = self._req('POST', '/auth/logout', headers={
+            'Host': 'localhost:%d' % self.port,
+            'Origin': local,
+            'Cookie': self._jar_header(jar),
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': view['csrf'],
+        }, body=json.dumps({'csrf': view['csrf']}).encode())
+        self.assertEqual(status, 403, body)
+        self.assertEqual(json.loads(body)['message'], 'That request was refused.')
+        still, _ = self._session(jar)
+        self.assertTrue(still['signed_in'])
+
+    def test_each_allowed_host_builds_its_own_callback_and_github_app(self):
+        local_secret = 'local-github-secret-do-not-leak'
+        base = 'http://127.0.0.1:%d' % self.port
+        local = 'http://localhost:%d' % self.port
+        self.logs.clear()
+        self._enable(
+            AUTH_ALLOWED_ORIGINS='%s,%s' % (base, local),
+            GITHUB_CLIENT_ID__LOCALHOST='gh-local',
+            GITHUB_CLIENT_SECRET__LOCALHOST=local_secret,
+        )
+        self.assertEqual(auth.ALLOWED_ORIGINS, (base, local))
+        self.assertEqual(auth.GITHUB_BY_HOST.get('localhost'), ('gh-local', local_secret))
+        self.assertTrue(all(local_secret not in line for line in self.logs))
+        self.assertEqual(auth.TEST_IDP, self.idp.origin)
+        https.apply_env({})
+        # An untrusted proxy cannot pick the host, even with an allowlisted value.
+        status, pairs, body = self._req('GET', '/auth/google?next=/', headers=self._forwarded(
+            'localhost:%d' % self.port, 'http',
+        ))
+        self.assertEqual(status, 302, body)
+        self.assertEqual(
+            self._query(_header(pairs, 'location'))['redirect_uri'],
+            [base + '/auth/google/callback'],
+        )
+        _name, _value, flags, attrs = self._cookie(pairs)
+        self.assertNotIn('secure', flags)
+        self.assertNotIn('domain', attrs)
+        https.apply_env({'TRUSTED_PROXY_IPS': '127.0.0.1'})
+        status, pairs, body = self._req('GET', '/auth/google?next=/', headers={
+            'Host': 'localhost:%d' % self.port,
+        })
+        self.assertEqual(status, 302, body)
+        params = self._query(_header(pairs, 'location'))
+        self.assertEqual(params['redirect_uri'], [local + '/auth/google/callback'])
+        self.assertEqual(params['client_id'], ['google-client'])
+        status, pairs, body = self._req('GET', '/auth/github?next=/', headers={
+            'Host': 'localhost:%d' % self.port,
+        })
+        params = self._query(_header(pairs, 'location'))
+        self.assertEqual(params['redirect_uri'], [local + '/auth/github/callback'])
+        self.assertEqual(params['client_id'], ['gh-local'])
+        self.assertNotIn(local_secret, _header(pairs, 'location'))
+        # The default host keeps the default GitHub app.
+        status, pairs, body = self._req('GET', '/auth/github?next=/')
+        params = self._query(_header(pairs, 'location'))
+        self.assertEqual(params['redirect_uri'], [base + '/auth/github/callback'])
+        self.assertEqual(params['client_id'], ['github-client'])
+        # A host that is not on the list falls back, forwarded or not.
+        for headers in (
+            {'Host': 'evil.example'},
+            self._forwarded('evil.example', 'https'),
+            self._forwarded('localhost:%d,evil.example' % self.port, 'http'),
+        ):
+            status, pairs, body = self._req('GET', '/auth/google?next=/', headers=headers)
+            self.assertEqual(status, 302, (headers, body[:120]))
+            location = _header(pairs, 'location')
+            self.assertEqual(self._query(location)['redirect_uri'], [base + '/auth/google/callback'])
+            self.assertNotIn('evil.example', location)
+        view = json.loads(self._req('GET', '/auth/session', headers={'Host': 'localhost:%d' % self.port})[2])
+        self.assertEqual(view['providers']['google'], True)
+        self.assertEqual(view['providers']['github'], True)
+        self.assertEqual(view['auth_origin'], local)
+        view = json.loads(self._req('GET', '/auth/session')[2])
+        self.assertEqual(view['auth_origin'], base)
+        self.assertEqual(view['providers']['github'], True)
+        # Without a per-host GitHub app the button is hidden on that host only.
+        self._enable(AUTH_ALLOWED_ORIGINS='%s,%s' % (base, local))
+        https.apply_env({'TRUSTED_PROXY_IPS': '127.0.0.1'})
+        hidden = self._req('GET', '/auth/session', headers={'Host': 'localhost:%d' % self.port})
+        self.assertEqual(json.loads(hidden[2])['providers'], {'google': True, 'github': False})
+        missing = self._req('GET', '/auth/github?next=/', headers={'Host': 'localhost:%d' % self.port})
+        self.assertEqual(missing[0], 404)
+        self.assertEqual(missing[2], b'not found')
+        still = self._req('GET', '/auth/github?next=/')
+        self.assertEqual(still[0], 302)
+        self.assertEqual(self._query(_header(still[1], 'location'))['client_id'], ['github-client'])
+        # The public names are the callbacks to register. The test provider is refused there.
+        self.logs.clear()
+        self._enable(
+            AUTH_BASE_URL='https://esp32lab.duckdns.org',
+            AUTH_ALLOWED_ORIGINS='https://esp32lab.duckdns.org,https://opensourcebox.com',
+            GITHUB_CLIENT_ID__OPENSOURCEBOX_COM='gh-opensourcebox',
+            GITHUB_CLIENT_SECRET__OPENSOURCEBOX_COM='gh-opensourcebox-secret',
+        )
+        self.assertEqual(auth.TEST_IDP, '')
+        self.assertTrue(any('live host' in line for line in self.logs))
+        self.assertEqual(auth._host_suffix('opensourcebox.com'), 'OPENSOURCEBOX_COM')
+        self.assertEqual(auth._host_suffix('esp32lab.duckdns.org'), 'ESP32LAB_DUCKDNS_ORG')
+        https.apply_env({'TRUSTED_PROXY_IPS': '127.0.0.1'})
+        try:
+            status, pairs, body = self._req('GET', '/auth/google?next=/', headers=self._forwarded('opensourcebox.com'))
+            self.assertEqual(status, 302, body)
+            location = _header(pairs, 'location')
+            self.assertTrue(location.startswith('https://accounts.google.com/'), location)
+            params = self._query(location)
+            self.assertEqual(params['redirect_uri'], ['https://opensourcebox.com/auth/google/callback'])
+            self.assertEqual(params['client_id'], ['google-client'])
+            status, pairs, body = self._req('GET', '/auth/github?next=/', headers=self._forwarded('opensourcebox.com'))
+            location = _header(pairs, 'location')
+            self.assertTrue(location.startswith('https://github.com/login/oauth/authorize'), location)
+            params = self._query(location)
+            self.assertEqual(params['redirect_uri'], ['https://opensourcebox.com/auth/github/callback'])
+            self.assertEqual(params['client_id'], ['gh-opensourcebox'])
+            self.assertNotIn('gh-opensourcebox-secret', location)
+            self.assertNotIn(b'gh-opensourcebox-secret', body)
+            status, pairs, body = self._req(
+                'GET', '/auth/github?next=/', headers=self._forwarded('esp32lab.duckdns.org'),
+            )
+            params = self._query(_header(pairs, 'location'))
+            self.assertEqual(params['redirect_uri'], ['https://esp32lab.duckdns.org/auth/github/callback'])
+            self.assertEqual(params['client_id'], ['github-client'])
+            status, pairs, body = self._req('GET', '/auth/google?next=/', headers=self._forwarded('evil.example'))
+            params = self._query(_header(pairs, 'location'))
+            self.assertEqual(params['redirect_uri'], ['https://esp32lab.duckdns.org/auth/google/callback'])
+            self.assertNotIn('evil.example', _header(pairs, 'location'))
+            hidden = json.loads(self._req(
+                'GET', '/auth/session', headers=self._forwarded('opensourcebox.com'),
+            )[2])
+            self.assertEqual(hidden['providers']['github'], True)
+            self.assertEqual(hidden['auth_origin'], 'https://opensourcebox.com')
+        finally:
+            self._enable()
+            https.apply_env({})
+
+    def test_allowed_origin_must_match_the_host_and_a_spoof_falls_back(self):
+        base = 'http://127.0.0.1:%d' % self.port
+        local = 'http://localhost:%d' % self.port
+        local_secret = 'local-github-secret-do-not-leak'
+        self._enable(
+            AUTH_ALLOWED_ORIGINS='%s, %s' % (base, local),
+            GITHUB_CLIENT_ID__LOCALHOST='gh-local',
+            GITHUB_CLIENT_SECRET__LOCALHOST=local_secret,
+        )
+        https.apply_env({'TRUSTED_PROXY_IPS': '127.0.0.1'})
+        host = 'localhost:%d' % self.port
+        self.assertFalse(auth.cross_site(self._scope(host=host, origin=local)))
+        self.assertFalse(auth.cross_site(self._scope(host=host, referer=local + '/lab')))
+        self.assertTrue(auth.cross_site(self._scope(host=host, origin=base)))
+        self.assertTrue(auth.cross_site(self._scope(host=host, origin='https://evil.example')))
+        self.assertTrue(auth.cross_site(self._scope(host=host, origin='null')))
+        self.assertFalse(auth.cross_site(self._scope(host=host)))
+        # A forwarded host that is not on the list falls back, and a malformed one
+        # does not fall through to an allowlisted Host header.
+        spoiled = self._scope(host=host, forwarded_host='evil.example', origin=local)
+        self.assertEqual(auth.request_base(spoiled), base)
+        self.assertTrue(auth.cross_site(spoiled))
+        bad_forwarded = self._scope(
+            host=host, forwarded_host='localhost:%d,evil.example' % self.port, origin=local,
+        )
+        self.assertEqual(auth.request_base(bad_forwarded), base)
+        self.assertTrue(auth.cross_site(bad_forwarded))
+        self.assertFalse(auth.cross_site(self._scope(host='evil.example', origin=base)))
+        self.assertEqual(auth._parse_host_header('evil.example'), ('evil.example', None))
+        self.assertEqual(auth.request_base(self._scope(host='evil.example')), base)
+        for bad in (
+            'localhost:%d@evil.example' % self.port, 'opensourcebox.com/auth',
+            'a.example,b.example', 'localhost:%d\r\nX: 1' % self.port, '[::1', ' ',
+        ):
+            self.assertIsNone(auth._parse_host_header(bad), bad)
+            self.assertEqual(auth.request_base(self._scope(host=bad)), base, bad)
+        jar, _old, _landed, _body = self._finish('google', '/')
+        view, _ = self._session(jar)
+        def posted(path, host_header, origin, referer=None):
+            headers = {
+                'Host': host_header,
+                'Cookie': self._jar_header(jar),
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': view['csrf'],
+            }
+            if origin:
+                headers['Origin'] = origin
+            if referer:
+                headers['Referer'] = referer
+            return self._req('POST', path, headers=headers, body=json.dumps({
+                'csrf': view['csrf'], 'projects': [],
+            }).encode())
+        def got(path, host_header, origin):
+            return self._req('GET', path, headers={
+                'Host': host_header, 'Cookie': self._jar_header(jar), 'Origin': origin,
+            })
+        status, _pairs, body = got('/auth/projects', host, base)
+        self.assertEqual(status, 403, body)
+        self.assertEqual(json.loads(body)['message'], 'That request was refused.')
+        status, _pairs, body = got('/auth/projects/lamp', host, 'https://evil.example')
+        self.assertEqual(status, 403, body)
+        status, _pairs, body = posted('/auth/projects/import', host, base)
+        self.assertEqual(status, 403, body)
+        status, _pairs, body = got('/auth/projects', 'evil.example', 'http://evil.example')
+        self.assertEqual(status, 403, body)
+        status, _pairs, body = got('/auth/projects', host, local)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)['projects'], [])
+        status, _pairs, body = got('/auth/projects/lamp', host, local)
+        self.assertEqual(status, 404, body)
+        # Completing sign-in on the second host uses that host's GitHub secret.
+        self.idp.github_secret = local_secret
+        try:
+            status, pairs, body = self._req('GET', '/auth/github?next=/', headers={'Host': host})
+            self.assertEqual(status, 302, body)
+            location = _header(pairs, 'location')
+            self.assertEqual(self._query(location)['redirect_uri'], [local + '/auth/github/callback'])
+            name, value, _flags, _attrs = self._cookie(pairs)
+            callback = self._authorize(location)
+            self.assertTrue(callback.startswith(local + '/auth/github/callback'), callback)
+            status, pairs, body = self._callback(callback, {name: value})
+            self.assertEqual(status, 302, body)
+            self.assertTrue(self.idp.last_token['secret_ok'])
+            self.assertEqual(self.idp.last_token['redirect_uri'], local + '/auth/github/callback')
+            self.assertNotIn(local_secret.encode(), body)
+            self.assertTrue(all(local_secret not in line for line in self.logs))
+        finally:
+            self.idp.github_secret = GITHUB_SECRET
+        still, _ = self._session(jar)
+        self.assertTrue(still['signed_in'])
+        status, _pairs, body = posted('/auth/logout', 'evil.example', base)
+        self.assertEqual(status, 200, body)
+        gone, _ = self._session(jar)
+        self.assertFalse(gone['signed_in'])
+
+    def test_opensourcebox_refuses_the_test_identity_provider(self):
+        self.logs.clear()
+        auth.apply_env(self._config(
+            AUTH_BASE_URL='https://opensourcebox.com',
+            AUTH_TEST_IDP=self.idp.origin,
+        ))
+        self.assertEqual(auth.TEST_IDP, '')
+        self.assertTrue(any('live host' in line for line in self.logs))
+        self.logs.clear()
+        auth.apply_env(self._config(
+            AUTH_ALLOWED_ORIGINS='https://opensourcebox.com',
+            AUTH_TEST_IDP=self.idp.origin,
+        ))
+        self.assertEqual(auth.TEST_IDP, '')
+        self.assertEqual(auth.ALLOWED_ORIGINS, ('https://opensourcebox.com',))
+        self.assertTrue(any('live host' in line for line in self.logs))
+        self.logs.clear()
+        auth.apply_env(self._config(AUTH_ALLOWED_ORIGINS='not a url, http://user:pass@evil'))
+        self.assertEqual(auth.ALLOWED_ORIGINS, ())
+        self.assertEqual(auth.TEST_IDP, self.idp.origin)
+        self.assertTrue(any('unusable' in line for line in self.logs))
+        self.logs.clear()
+        auth.apply_env(self._config(
+            AUTH_ALLOWED_ORIGINS='http://127.0.0.1:%d,http://localhost:%d' % (self.port, self.port),
+            GITHUB_CLIENT_ID__LOCALHOST='gh-local-only',
+        ))
+        self.assertNotIn('localhost', auth.GITHUB_BY_HOST)
+        self.assertTrue(any('incomplete' in line for line in self.logs))
+        self.assertTrue(all('gh-local-only' not in line for line in self.logs))
+
+    def test_env_file_loads_the_allowlist_and_host_github_credentials(self):
+        secret = 'host-github-secret-do-not-log'
+        path = os.path.join(self.tmp, 'hosts.env')
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write(
+                'AUTH_ALLOWED_ORIGINS=https://esp32lab.duckdns.org,https://opensourcebox.com\n'
+                'GITHUB_CLIENT_ID__OPENSOURCEBOX_COM=gh-opensourcebox\n'
+                'GITHUB_CLIENT_SECRET__OPENSOURCEBOX_COM=%s\n'
+                'GITHUB_CLIENT_ID_OPENSOURCEBOX=not-a-host-key\n'
+                % secret
+            )
+        os.chmod(path, 0o600)
+        keys = (
+            'AUTH_ALLOWED_ORIGINS', 'GITHUB_CLIENT_ID__OPENSOURCEBOX_COM',
+            'GITHUB_CLIENT_SECRET__OPENSOURCEBOX_COM', 'GITHUB_CLIENT_ID_OPENSOURCEBOX',
+        )
+        for key in keys:
+            os.environ.pop(key, None)
+        self.logs.clear()
+        try:
+            auth.load_env_file(path)
+            self.assertEqual(
+                os.environ.get('AUTH_ALLOWED_ORIGINS'),
+                'https://esp32lab.duckdns.org,https://opensourcebox.com',
+            )
+            self.assertEqual(os.environ.get('GITHUB_CLIENT_ID__OPENSOURCEBOX_COM'), 'gh-opensourcebox')
+            self.assertEqual(os.environ.get('GITHUB_CLIENT_SECRET__OPENSOURCEBOX_COM'), secret)
+            self.assertNotIn('GITHUB_CLIENT_ID_OPENSOURCEBOX', os.environ)
+            self.assertTrue(all(secret not in line for line in self.logs))
+            auth.apply_env(self._config(
+                AUTH_BASE_URL='https://esp32lab.duckdns.org',
+                AUTH_ALLOWED_ORIGINS=os.environ['AUTH_ALLOWED_ORIGINS'],
+                GITHUB_CLIENT_ID__OPENSOURCEBOX_COM=os.environ['GITHUB_CLIENT_ID__OPENSOURCEBOX_COM'],
+                GITHUB_CLIENT_SECRET__OPENSOURCEBOX_COM=secret,
+                GITHUB_CLIENT_ID__NOT_A_HOST='ignored',
+                GITHUB_CLIENT_SECRET__NOT_A_HOST='ignored-secret',
+            ))
+            self.assertEqual(set(auth.GITHUB_BY_HOST), {'opensourcebox.com'})
+            self.assertEqual(auth.GITHUB_BY_HOST['opensourcebox.com'][0], 'gh-opensourcebox')
+            self.assertTrue(all('ignored-secret' not in line and secret not in line for line in self.logs))
+        finally:
+            for key in keys:
+                os.environ.pop(key, None)
+            self._enable()
+
 
 if __name__ == '__main__':
     unittest.main()

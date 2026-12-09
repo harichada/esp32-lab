@@ -1,6 +1,6 @@
 # ESP32 Circuit Lab help
 
-ESP32 Circuit Lab is a free website at https://esp32lab.duckdns.org where you build electronics on a virtual breadboard, write code, and run it, all in your browser. Nothing is installed and no real board is needed. This help is for beginners and students first, and for hobbyists who want a quick place to try an idea.
+ESP32 Circuit Lab is a free website where you build electronics on a virtual breadboard, write code, and run it, all in your browser. Nothing is installed and no real board is needed. This help is for beginners and students first, and for hobbyists who want a quick place to try an idea.
 
 ## What the site is
 

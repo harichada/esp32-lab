@@ -9,7 +9,7 @@ There are four ways to open an example:
 - the **Examples (n)** button in the top bar;
 - the list on the Workbench start page;
 - the command palette (Ctrl+K), by typing part of the name;
-- a direct address, `https://esp32lab.duckdns.org/?ex=<id>#workbench`.
+- a direct address, `/?ex=<id>#workbench`.
 
 Examples open read-only. Click **Make a copy**, or simply start editing, and the lab copies the example into My Projects.
 

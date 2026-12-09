@@ -30,6 +30,9 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       so every visitor gets the column schematic. Any other value leaves index.html unchanged,
       and ?schmatch= on that page is then free to choose.
       Sign-in (off unless set): AUTH_ENABLED, AUTH_GOOGLE, AUTH_GITHUB, AUTH_BASE_URL.
+      AUTH_ALLOWED_ORIGINS (optional, comma-separated) is off when unset: every
+      callback, origin check, and sign-in email stays on AUTH_BASE_URL. When
+      set, a request may use one listed origin if its host matches. See auth.py.
       GUEST_PARTS_LIMIT defaults on when AUTH_ENABLED=1 and off otherwise.
       0/false/no/off turns the guest starter-part limit off while sign-in stays
       on. GUEST_PARTS is an optional comma list of part type ids that replaces
@@ -37,7 +40,11 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       potentiometer, buzzer, plus the schematic symbols ground, vcc33,
       vcc5, and label). AUTH_ENABLED=0 leaves the lab fully open.
       Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID,
-      GITHUB_CLIENT_SECRET, from the environment or --env-file. See auth.py.
+      GITHUB_CLIENT_SECRET, from the environment or --env-file. A second GitHub
+      OAuth app for one allowlisted host is GITHUB_CLIENT_ID__HOST and
+      GITHUB_CLIENT_SECRET__HOST (dots and hyphens in the hostname become
+      underscores, suffix uppercase). Those are ignored while
+      AUTH_ALLOWED_ORIGINS is unset. See auth.py.
       Live keeps AUTH_GOOGLE=0 until the Google consent screen is published.
       Account data is <SIM_PROJECT_DIR>/accounts/ (directory 0700, files 0600).
       TRUSTED_PROXY_IPS is a comma-separated list of exact IPs. Empty trusts

@@ -4,13 +4,19 @@ The site with the flag unset is the same site as before: this middleware
 does not register routes, does not set a cookie, and does not add a header.
 A request under /auth is the static 404, including a POST, which would
 otherwise be 405.
-Provider URLs are fixed from AUTH_BASE_URL. The request's Host and forwarded
-headers are never copied into redirect_uri. The client address used for the
-rate limit is https.client_ip: the TCP peer, or, when that peer is in
-TRUSTED_PROXY_IPS, the rightmost X-Forwarded-For address that is not itself
-a trusted proxy. X-Forwarded-Proto is honored only from that same peer, and
-https from it marks cl_session Secure. A provider whose flag is off
-has no button and every /auth/<provider> path is 404. Google's scope is
+Provider URLs are fixed from AUTH_BASE_URL unless AUTH_ALLOWED_ORIGINS is set.
+With that list unset, the request's Host and forwarded headers are never
+copied into redirect_uri. With it set, a request may use one listed origin
+when the host it came in on matches that origin. The host is the Host header,
+or, only when the TCP peer is in TRUSTED_PROXY_IPS, X-Forwarded-Host together
+with X-Forwarded-Proto. Anything else, including a host that is not on the
+list, keeps AUTH_BASE_URL. The client address used for the rate limit is
+https.client_ip: the TCP peer, or, when that peer is in TRUSTED_PROXY_IPS,
+the rightmost X-Forwarded-For address that is not itself a trusted proxy.
+X-Forwarded-Proto is honored only from that same peer, and https from it
+marks cl_session Secure. A provider whose flag is off has no button and
+every /auth/<provider> path is 404. On a host that has no GitHub credentials
+of its own, the GitHub button is hidden the same way. Google's scope is
 exactly "openid email profile". GitHub's scope is exactly "read:user user:email".
 
 No access token or refresh token is written down. The session row keeps an
@@ -28,13 +34,13 @@ Secrets are read from the environment, including an --env-file. They are not
 logged and not copied into a response. RS256 is checked with hashlib and
 modular exponentiation, so this module adds no package.
 """
-import base64, hashlib, hmac, json, os, re, secrets, smtplib, sqlite3, ssl, stat, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, contextvars, hashlib, hmac, ipaddress, json, os, re, secrets, smtplib, sqlite3, ssl, stat, threading, time, urllib.error, urllib.parse, urllib.request
 from email.message import EmailMessage
 from pathlib import Path
 
 import https
 
-LIVE_HOST = 'esp32lab.duckdns.org'
+LIVE_HOSTS = frozenset({'esp32lab.duckdns.org', 'opensourcebox.com'})
 COOKIE = 'cl_session'
 PENDING_S = 15 * 60
 DEFAULT_SESSION_DAYS = 30
@@ -58,12 +64,16 @@ GOOGLE_SCOPE = 'openid email profile'
 GITHUB_SCOPE = 'read:user user:email'
 SHA256_PREFIX = bytes.fromhex('3031300d060960864801650304020105000420')
 _ENV_KEYS = frozenset({
-    'AUTH_ENABLED', 'AUTH_GOOGLE', 'AUTH_GITHUB', 'AUTH_BASE_URL', 'AUTH_SESSION_DAYS',
+    'AUTH_ENABLED', 'AUTH_GOOGLE', 'AUTH_GITHUB', 'AUTH_BASE_URL', 'AUTH_ALLOWED_ORIGINS',
+    'AUTH_SESSION_DAYS',
     'AUTH_RATE_MAX', 'AUTH_RATE_WINDOW_S', 'AUTH_HTTP_TIMEOUT_S', 'AUTH_DB', 'AUTH_TEST_IDP',
     'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET',
     'SIM_PROJECT_DIR', 'AUTH_EMAIL', 'AUTH_SMTP_HOST', 'AUTH_SMTP_PORT',
     'AUTH_SMTP_USER', 'AUTH_SMTP_PASSWORD', 'AUTH_SMTP_FROM', 'AUTH_SMTP_SECURITY',
 })
+# GITHUB_CLIENT_ID__OPENSOURCEBOX_COM for host opensourcebox.com. Dots and hyphens
+# in the hostname become underscores, and the suffix is uppercase.
+_GITHUB_HOST_KEY = re.compile(r'^GITHUB_CLIENT_(ID|SECRET)__([A-Z0-9](?:[A-Z0-9_]{0,79}))$')
 _CODE_RE = re.compile(r'[A-Za-z0-9._~/-]{1,%d}' % CODE_MAX)
 _STATE_RE = re.compile(r'[A-Za-z0-9_-]{32,128}')
 _ID_RE = re.compile(r'[A-Za-z0-9_-]{1,255}')
@@ -80,6 +90,9 @@ SMTP_PASSWORD = ''
 SMTP_FROM = ''
 SMTP_SECURITY = 'starttls'
 BASE = ''
+ALLOWED_ORIGINS = ()
+GITHUB_BY_HOST = {}
+_active_base = contextvars.ContextVar('auth_active_base', default=None)
 SESSION_S = DEFAULT_SESSION_DAYS * 86400
 RATE_MAX = DEFAULT_RATE_MAX
 RATE_WINDOW = DEFAULT_RATE_WINDOW
@@ -188,17 +201,22 @@ def _base_host(base):
         return ''
 
 
-def _test_idp(env, base):
-    """Loopback stand-in for the provider. Refused for the live host, and refused
-    unless AUTH_BASE_URL is itself a loopback origin. Production cannot point
-    the token request at this."""
+def _is_live_host(base):
+    return _base_host(base) in LIVE_HOSTS
+
+
+def _test_idp(env, base, allowed=()):
+    """Loopback stand-in for the provider. Refused for a live host, and refused
+    unless every configured origin is itself a loopback origin. Production cannot
+    point the token request at this."""
     raw = str(env.get('AUTH_TEST_IDP', '') or '').strip()
     if not raw:
         return ''
-    if _base_host(base) == LIVE_HOST:
+    hosts = [base] + list(allowed or ())
+    if any(_is_live_host(item) for item in hosts):
         _log('auth test idp refused: AUTH_BASE_URL is the live host')
         return ''
-    if not base or _base_host(base) not in ('127.0.0.1', 'localhost'):
+    if not base or any(_base_host(item) not in ('127.0.0.1', 'localhost') for item in hosts):
         _log('auth test idp refused: AUTH_BASE_URL is not a loopback origin')
         return ''
     origin = _loopback_origin(raw, False)
@@ -206,6 +224,95 @@ def _test_idp(env, base):
         _log('auth test idp refused: not a loopback origin')
         return ''
     return origin
+
+
+def _host_suffix(host):
+    """OPENSOURCEBOX_COM for opensourcebox.com. Dots and hyphens become underscores."""
+    return (host or '').replace('.', '_').replace('-', '_').upper()
+
+
+def _clean_client_value(value):
+    text = str(value or '').strip()
+    if not text or len(text) > 512 or any(ord(ch) < 33 or ord(ch) == 127 for ch in text):
+        return ''
+    return text
+
+
+def _parse_allowed(env, base):
+    """Allowlisted bases. Empty when AUTH_ALLOWED_ORIGINS is unset or unusable.
+
+    An empty result is the off path: sign-in keeps using AUTH_BASE_URL only.
+    """
+    raw = env.get('AUTH_ALLOWED_ORIGINS', None)
+    if raw is None:
+        return ()
+    text = str(raw).strip()
+    if not text:
+        return ()
+    if not base:
+        _log('auth AUTH_ALLOWED_ORIGINS ignored; AUTH_BASE_URL is empty')
+        return ()
+    items = []
+    seen = set()
+    bad = False
+    for part in text.split(','):
+        token = part.strip()
+        if not token:
+            bad = True
+            continue
+        parsed = _parse_base(token)
+        origin = _origin_value(parsed) if parsed else ''
+        if not parsed or not origin:
+            bad = True
+            continue
+        if origin in seen:
+            continue
+        seen.add(origin)
+        items.append(parsed)
+    if bad:
+        _log('auth AUTH_ALLOWED_ORIGINS ignored unusable entries')
+    if not items:
+        _log('auth AUTH_ALLOWED_ORIGINS rejected; sign-in stays on AUTH_BASE_URL')
+        return ()
+    return tuple(items)
+
+
+def _github_by_host(env, allowed, base):
+    """Per-host GitHub apps. Ignored entirely when the allowlist is off."""
+    if not allowed:
+        return {}
+    wanted = {}
+    ambiguous = set()
+    for item in [base] + list(allowed):
+        host = _base_host(item)
+        suffix = _host_suffix(host)
+        if not host or not suffix:
+            continue
+        previous = wanted.get(suffix)
+        if previous is not None and previous != host:
+            ambiguous.add(suffix)
+            continue
+        wanted[suffix] = host
+    for suffix in ambiguous:
+        wanted.pop(suffix, None)
+        _log('auth github host credentials were ambiguous and were ignored')
+    found = {}
+    for key, value in env.items():
+        match = _GITHUB_HOST_KEY.fullmatch(str(key))
+        if not match:
+            continue
+        host = wanted.get(match.group(2))
+        if not host:
+            continue
+        slot = found.setdefault(host, {'ID': '', 'SECRET': ''})
+        slot[match.group(1)] = _clean_client_value(value)
+    ready = {}
+    for host, slot in found.items():
+        if slot['ID'] and slot['SECRET']:
+            ready[host] = (slot['ID'], slot['SECRET'])
+        elif slot['ID'] or slot['SECRET']:
+            _log('auth github host credentials were incomplete and were ignored')
+    return ready
 
 
 def _close_db():
@@ -257,6 +364,7 @@ def apply_env(env=None):
     global ENABLED, GOOGLE, GITHUB, BASE, SESSION_S, RATE_MAX, RATE_WINDOW, TIMEOUT
     global DB_PATH, PROJECTS_DIR, TEST_IDP, GOOGLE_ID, GOOGLE_SECRET, GITHUB_ID, GITHUB_SECRET
     global EMAIL, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_SECURITY
+    global ALLOWED_ORIGINS, GITHUB_BY_HOST
     env = os.environ if env is None else env
     ENABLED = _flag(env, 'AUTH_ENABLED')
     GOOGLE = _flag(env, 'AUTH_GOOGLE')
@@ -266,6 +374,10 @@ def apply_env(env=None):
         _log('auth AUTH_BASE_URL rejected; sign-in cannot build a callback')
     elif ENABLED and not BASE:
         _log('auth AUTH_BASE_URL is empty; sign-in cannot build a callback')
+    ALLOWED_ORIGINS = _parse_allowed(env, BASE)
+    GITHUB_BY_HOST = _github_by_host(env, ALLOWED_ORIGINS, BASE)
+    if ALLOWED_ORIGINS:
+        _log('auth allowed origins: %d' % len(ALLOWED_ORIGINS))
     SESSION_S = _int_env(env, 'AUTH_SESSION_DAYS', DEFAULT_SESSION_DAYS, 1, 365) * 86400
     RATE_MAX = _int_env(env, 'AUTH_RATE_MAX', DEFAULT_RATE_MAX, 1, 1000)
     RATE_WINDOW = _int_env(env, 'AUTH_RATE_WINDOW_S', DEFAULT_RATE_WINDOW, 1, 3600)
@@ -286,7 +398,7 @@ def apply_env(env=None):
     if EMAIL and not (SMTP_HOST and SMTP_FROM and SMTP_SECURITY in ('ssl', 'starttls')
                       and bool(SMTP_USER) == bool(SMTP_PASSWORD)):
         _log('auth email delivery is not configured; email sign-in is unavailable')
-    TEST_IDP = _test_idp(env, BASE) if ENABLED else ''
+    TEST_IDP = _test_idp(env, BASE, ALLOWED_ORIGINS) if ENABLED else ''
     PROJECTS_DIR = str(projects_dir(env))
     DB_PATH = account_db_path(env)
     with _jwks_lock:
@@ -315,7 +427,7 @@ def load_env_file(path):
             continue
         key, value = stripped.split('=', 1)
         key = key.strip()
-        if key not in _ENV_KEYS:
+        if key not in _ENV_KEYS and _GITHUB_HOST_KEY.fullmatch(key) is None:
             continue
         if len(value) >= 2 and value[0] == value[-1] and value[0] in '"\'':
             value = value[1:-1]
@@ -339,74 +451,136 @@ def set_provider_gate(fn):
     _provider_gate = fn
 
 
-def provider_on(name):
+def _root(base=None):
+    """The base URL for the current request, or AUTH_BASE_URL outside one.
+
+    With AUTH_ALLOWED_ORIGINS unset this is always AUTH_BASE_URL, including
+    inside a request. The context value is not read on that path.
+    """
+    if base is not None:
+        return base
+    if ALLOWED_ORIGINS:
+        pinned = _active_base.get()
+        if pinned:
+            return pinned
+    return BASE
+
+
+def _github_credentials(base):
+    """(client_id, client_secret) for this base.
+
+    The allowlist-off path is the default pair. With the allowlist on, a host
+    uses GITHUB_CLIENT_ID__HOST / GITHUB_CLIENT_SECRET__HOST when both are set.
+    The AUTH_BASE_URL host otherwise uses the default pair. Any other host does
+    not borrow that pair: a GitHub OAuth app has one callback URL, so the button
+    stays hidden until that host has its own app.
+    """
+    if not ALLOWED_ORIGINS:
+        return GITHUB_ID, GITHUB_SECRET
+    host = _base_host(base)
+    pair = GITHUB_BY_HOST.get(host) if host else None
+    if pair:
+        return pair
+    if host and host == _base_host(BASE):
+        return GITHUB_ID, GITHUB_SECRET
+    return '', ''
+
+
+def _github_ready(base):
+    client_id, secret = _github_credentials(base)
+    return bool(client_id) and bool(secret)
+
+
+def provider_on(name, base=None):
     if _provider_gate is not None and not _provider_gate(name):
         return False
-    return provider_configured(name)
+    return provider_configured(name, base)
 
 
-def provider_configured(name):
-    """True when this server's settings make the sign-in method usable, whatever the admin switches say."""
+def provider_configured(name, base=None):
+    """True when this server's settings make the sign-in method usable, whatever the admin switches say.
+
+    Inside a request, GitHub is judged for that request's host. Outside one,
+    GitHub is usable when the default host or any allowlisted host has credentials.
+    With the allowlist unset, that is the default pair only.
+    """
     if not ENABLED or not BASE:
         return False
     if name == 'google':
-        return GOOGLE and bool(GOOGLE_ID) and bool(GOOGLE_SECRET)
+        root = _root(base)
+        return bool(root) and GOOGLE and bool(GOOGLE_ID) and bool(GOOGLE_SECRET)
     if name == 'github':
-        return GITHUB and bool(GITHUB_ID) and bool(GITHUB_SECRET)
+        if not GITHUB:
+            return False
+        if base is not None or (ALLOWED_ORIGINS and _active_base.get()):
+            return _github_ready(_root(base))
+        if _github_ready(BASE):
+            return True
+        return any(_github_ready(item) for item in ALLOWED_ORIGINS)
     if name == 'email':
         return bool(EMAIL and SMTP_HOST and SMTP_FROM and SMTP_SECURITY in ('ssl', 'starttls')
                     and bool(SMTP_USER) == bool(SMTP_PASSWORD))
     return False
 
 
-def _providers():
-    result = {'google': provider_on('google'), 'github': provider_on('github')}
+def _providers(base=None):
+    root = _root(base)
+    result = {'google': provider_on('google', root), 'github': provider_on('github', root)}
     if EMAIL:
-        result['email'] = provider_on('email')
+        result['email'] = provider_on('email', root)
     return result
 
 
-def redirect_uri(provider):
-    """Callback URL. AUTH_BASE_URL only. Request headers are not an input."""
-    if provider not in ('google', 'github') or not BASE:
+def redirect_uri(provider, base=None):
+    """Callback URL for this provider.
+
+    AUTH_BASE_URL only, unless AUTH_ALLOWED_ORIGINS is set and this request's
+    host is on that list. Request headers are not an input on the off path.
+    """
+    if provider not in ('google', 'github'):
         return ''
-    return BASE + '/auth/' + provider + '/callback'
+    root = _root(base)
+    if not root:
+        return ''
+    return root + '/auth/' + provider + '/callback'
 
 
-def cookie_path():
-    path = urllib.parse.urlparse(BASE).path if BASE else ''
+def cookie_path(base=None):
+    root = _root(base)
+    path = urllib.parse.urlparse(root).path if root else ''
     if not path or path == '/':
         return '/'
     return path
 
 
-def mount_path():
-    """Path prefix of AUTH_BASE_URL, or '' when sign-in is mounted at the origin."""
-    path = urllib.parse.urlparse(BASE).path if BASE else ''
+def mount_path(base=None):
+    """Path prefix of the active base, or '' when sign-in is mounted at the origin."""
+    root = _root(base)
+    path = urllib.parse.urlparse(root).path if root else ''
     if not path or path == '/':
         return ''
     return path.rstrip('/')
 
 
-def public_href(path):
-    """A root-relative URL under the AUTH_BASE_URL path.
+def public_href(path, base=None):
+    """A root-relative URL under the active base path.
 
     ``/auth/google`` on a staging mount is ``/staging/auth/google``. A path
     that already starts with the mount is left alone. With no mount this is
     the path unchanged, so a lab at the origin keeps today's links.
     """
-    base = mount_path()
+    prefix = mount_path(base)
     if not isinstance(path, str) or not path:
         path = '/'
     if not path.startswith('/'):
         path = '/' + path
-    if not base:
+    if not prefix:
         return path
-    if path == base or path.startswith(base + '/') or path.startswith(base + '?'):
+    if path == prefix or path.startswith(prefix + '/') or path.startswith(prefix + '?'):
         return path
     if path == '/':
-        return base + '/'
-    return base + path
+        return prefix + '/'
+    return prefix + path
 
 
 def _urls():
@@ -662,13 +836,13 @@ def _clean_name(value, fallback):
     return fallback or 'Signed-in user'
 
 
-def _exchange_google(code, verifier, nonce):
+def _exchange_google(code, verifier, nonce, base=None):
     form = urllib.parse.urlencode({
         'grant_type': 'authorization_code',
         'code': code,
         'client_id': GOOGLE_ID,
         'client_secret': GOOGLE_SECRET,
-        'redirect_uri': redirect_uri('google'),
+        'redirect_uri': redirect_uri('google', base),
         'code_verifier': verifier,
     }).encode('ascii')
     status, raw = _http(
@@ -709,13 +883,14 @@ def _github_email(payload):
     return primary or other
 
 
-def _exchange_github(code, verifier):
+def _exchange_github(code, verifier, base=None):
+    client_id, client_secret = _github_credentials(_root(base))
     form = urllib.parse.urlencode({
         'grant_type': 'authorization_code',
         'code': code,
-        'client_id': GITHUB_ID,
-        'client_secret': GITHUB_SECRET,
-        'redirect_uri': redirect_uri('github'),
+        'client_id': client_id,
+        'client_secret': client_secret,
+        'redirect_uri': redirect_uri('github', base),
         'code_verifier': verifier,
     }).encode('ascii')
     status, raw = _http(
@@ -875,6 +1050,9 @@ def _user_public(conn, user_id):
 
 
 def session_view(sid):
+    root = _root()
+    providers = _providers(root)
+
     def run(conn):
         row = _session_row(conn, sid)
         user = _user_public(conn, row['user_id']) if row and row['user_id'] else None
@@ -883,17 +1061,17 @@ def session_view(sid):
             'display_name': user['display_name'] if user else '',
             'provider': user['provider'] if user else '',
             'csrf': row['csrf'] if row else '',
-            'providers': _providers(),
+            'providers': providers,
             'limits': {'import_batch': IMPORT_BATCH, 'import_bytes': IMPORT_CAP, 'project_bytes': PROJECT_CAP},
-            'auth_origin': BASE,
+            'auth_origin': root,
             'https_origin': '',
         }
     found = _db_call(run)
     if found is None:
         return {
             'signed_in': False, 'display_name': '', 'provider': '', 'csrf': '',
-            'providers': {provider: False for provider in _providers()},
-            'auth_origin': BASE, 'https_origin': '', 'unavailable': True,
+            'providers': {provider: False for provider in providers},
+            'auth_origin': root, 'https_origin': '', 'unavailable': True,
             'message': 'The account service is unavailable. Try again.',
         }
     return found
@@ -921,15 +1099,19 @@ def token_matches(expected, given):
     return bool(expected) and _ct_eq(expected, given or '')
 
 
-def begin_login(provider, nxt, sid):
+def begin_login(provider, nxt, sid, base=None):
     """Bind state, PKCE, and (for Google) nonce to the pre-login session."""
+    root = _root(base)
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     nonce = secrets.token_urlsafe(32)
-    pending = json.dumps({
+    payload = {
         'provider': provider, 'state': state, 'verifier': verifier, 'nonce': nonce,
         'next': nxt, 'exp': int(time.time()) + PENDING_S,
-    }, separators=(',', ':'))
+    }
+    if ALLOWED_ORIGINS:
+        payload['origin'] = _origin_value(root)
+    pending = json.dumps(payload, separators=(',', ':'))
 
     def run(conn):
         row = _session_row(conn, sid)
@@ -949,7 +1131,7 @@ def begin_login(provider, nxt, sid):
     new_sid, life = created
     params = {
         'response_type': 'code',
-        'redirect_uri': redirect_uri(provider),
+        'redirect_uri': redirect_uri(provider, root),
         'state': state,
         'code_challenge': _challenge(verifier),
         'code_challenge_method': 'S256',
@@ -963,8 +1145,9 @@ def begin_login(provider, nxt, sid):
         })
         url = urls['google_auth'] + '?' + urllib.parse.urlencode(params)
     else:
+        client_id, _secret = _github_credentials(root)
         params.update({
-            'client_id': GITHUB_ID,
+            'client_id': client_id,
             'scope': GITHUB_SCOPE,
         })
         url = urls['github_auth'] + '?' + urllib.parse.urlencode(params)
@@ -1035,7 +1218,7 @@ def _send_email_code(address, code):
         'Your ESP32 Circuit Lab sign-in code is: %s\n\n'
         'It expires in 10 minutes and can be used once in the browser that requested it.\n'
         'Enter it at %s. Never share this code.\n'
-        'If you did not request it, you can ignore this message.\n' % (code, BASE)
+        'If you did not request it, you can ignore this message.\n' % (code, _root())
     )
     context = ssl.create_default_context()
     if SMTP_SECURITY == 'ssl':
@@ -1340,15 +1523,180 @@ def _declared_origin(scope):
     return _origin_value(referer) or 'invalid'
 
 
-def cross_site(scope):
-    """True when Origin or Referer names a site other than AUTH_BASE_URL.
+def _header_values(scope, name):
+    want = name.lower().encode('ascii')
+    found = []
+    for key, value in scope.get('headers') or []:
+        if key.lower() == want:
+            try:
+                found.append(value.decode('latin1'))
+            except AttributeError:
+                found.append(str(value))
+    return found
 
-    A request with neither header is not judged here. The CSRF token still is.
+
+def _parse_host_header(value):
+    """(hostname, port or None) for one host[:port]. None when it is not one host."""
+    if not isinstance(value, str) or not value or len(value) > 262:
+        return None
+    if value != value.strip() or any(ch in value for ch in ' \t\r\n,/@\\?#%'):
+        return None
+    port = None
+    if value.startswith('['):
+        end = value.find(']')
+        if end < 2:
+            return None
+        host = value[1:end]
+        rest = value[end + 1:]
+        if rest:
+            if not rest.startswith(':') or not rest[1:].isdigit():
+                return None
+            port = int(rest[1:])
+        try:
+            host = str(ipaddress.ip_address(host))
+        except ValueError:
+            return None
+    else:
+        if value.count(':') > 1:
+            return None
+        host, sep, port_s = value.partition(':')
+        if sep:
+            if not port_s.isdigit():
+                return None
+            port = int(port_s)
+        if (not host or len(host) > 253 or host.startswith('.') or host.endswith('.')
+                or '..' in host or not re.fullmatch(r'[A-Za-z0-9.-]+', host)):
+            return None
+        labels = host.split('.')
+        if any(not label or len(label) > 63 or label.startswith('-') or label.endswith('-') for label in labels):
+            return None
+        try:
+            host = str(ipaddress.ip_address(host))
+        except ValueError:
+            host = host.lower()
+    if port is not None and not (1 <= port <= 65535):
+        return None
+    return host, port
+
+
+def _peer_trusted(scope):
+    peer = https._peer_ip(scope)
+    return bool(peer) and peer in https.PROXY_IPS
+
+
+def _forwarded_host(scope):
+    """'missing', 'bad', or (hostname, port or None).
+
+    X-Forwarded-Host counts only from a trusted proxy, and only as one host.
+    A list, a repeat, or a value that is not a host is 'bad': the Host header
+    is not used in its place.
+    """
+    if not _peer_trusted(scope):
+        return 'missing'
+    values = https._forwarded_values(scope, b'x-forwarded-host')
+    if not values:
+        return 'missing'
+    if len(values) != 1:
+        return 'bad'
+    parsed = _parse_host_header(values[0])
+    if not parsed:
+        return 'bad'
+    return parsed
+
+
+def _request_scheme(scope):
+    """http or https for this request. Forwarded proto only from a trusted proxy.
+
+    A direct https connection stays https. Any other forwarded value leaves the
+    connection's own scheme in place.
+    """
+    scheme = (scope.get('scheme') or '').lower()
+    if scheme in ('https', 'wss'):
+        return 'https'
+    if scheme not in ('http', 'ws'):
+        return ''
+    if not _peer_trusted(scope):
+        return 'http'
+    values = https._forwarded_values(scope, b'x-forwarded-proto')
+    if len(values) != 1:
+        return 'http'
+    text = values[0]
+    if text != text.strip() or not text or any(ch in text for ch in ', \t\r\n'):
+        return 'http'
+    lowered = text.lower()
+    if lowered == 'https':
+        return 'https'
+    if lowered == 'http':
+        return 'http'
+    return 'http'
+
+
+def _request_endpoint(scope):
+    """(scheme, hostname, port or None) the request came in on, or ('', '', None)."""
+    forwarded = _forwarded_host(scope)
+    if forwarded == 'bad':
+        return '', '', None
+    if forwarded == 'missing':
+        hosts = _header_values(scope, 'host')
+        if len(hosts) != 1:
+            return '', '', None
+        parsed = _parse_host_header(hosts[0])
+        if not parsed:
+            return '', '', None
+        host, port = parsed
+    else:
+        host, port = forwarded
+    scheme = _request_scheme(scope)
+    if scheme not in ('http', 'https'):
+        return '', '', None
+    return scheme, host, port
+
+
+def _endpoint_origin(scheme, host, port):
+    if scheme not in ('http', 'https') or not host:
+        return ''
+    default = 443 if scheme == 'https' else 80
+    if port is None or port == default:
+        return '%s://%s' % (scheme, host)
+    return '%s://%s:%d' % (scheme, host, port)
+
+
+def request_base(scope):
+    """Base URL for this request.
+
+    AUTH_ALLOWED_ORIGINS unset: AUTH_BASE_URL, and the headers are not read.
+    Set: the allowlisted origin whose scheme and host match the request, or
+    AUTH_BASE_URL when the request's host is not on the list. A request whose
+    origin is AUTH_BASE_URL keeps that value, including its path.
+    """
+    if not ALLOWED_ORIGINS:
+        return BASE
+    if not scope:
+        return BASE
+    scheme, host, port = _request_endpoint(scope)
+    origin = _endpoint_origin(scheme, host, port)
+    if not origin:
+        return BASE
+    if BASE and _ct_eq(origin, _origin_value(BASE)):
+        return BASE
+    for item in ALLOWED_ORIGINS:
+        if _ct_eq(origin, _origin_value(item)):
+            return item
+    return BASE
+
+
+def cross_site(scope):
+    """True when Origin or Referer names a site other than this request's base.
+
+    With AUTH_ALLOWED_ORIGINS unset, that base is AUTH_BASE_URL. With it set,
+    an allowlisted origin is accepted only when it is the host this request
+    came in on. A request with neither header is not judged here. The CSRF
+    token still is.
     """
     declared = _declared_origin(scope)
     if not declared:
         return False
-    expected = _origin_value(BASE)
+    expected = _origin_value(request_base(scope))
     if not expected:
         return True
     return not _ct_eq(declared, expected)
@@ -1570,15 +1918,23 @@ def _handle_callback(provider, scope):
             'Sign-in could not be confirmed. Your work is still on this device.',
             link_href=_again(provider, '/'),
         )
+    base = request_base(scope)
+    if ALLOWED_ORIGINS:
+        bound = str(pending.get('origin') or '')
+        if not bound or not _ct_eq(bound, _origin_value(base)):
+            return _page(
+                'Sign-in could not be confirmed. Your work is still on this device.',
+                link_href=_again(provider, pending.get('next') or '/'),
+            )
     if not _CODE_RE.fullmatch(code or ''):
         return _page(
             'Sign-in could not be confirmed. Your work is still on this device.',
             link_href=_again(provider, pending.get('next') or '/'),
         )
     if provider == 'google':
-        ident, reason = _exchange_google(code, pending.get('verifier') or '', pending.get('nonce') or '')
+        ident, reason = _exchange_google(code, pending.get('verifier') or '', pending.get('nonce') or '', base)
     else:
-        ident, reason = _exchange_github(code, pending.get('verifier') or '')
+        ident, reason = _exchange_github(code, pending.get('verifier') or '', base)
     if not ident:
         _log('auth provider=%s result=error reason=%s' % (provider, reason or 'token'))
         sentence = 'The sign-in service did not respond. Your work is still on this device.'
@@ -1884,6 +2240,15 @@ class AuthMiddleware:
                 scope['method'] = 'GET'
             await self.app(scope, receive, send)
             return
+        pinned = _active_base.set(request_base(scope)) if ALLOWED_ORIGINS else None
+        try:
+            await self._handle(scope, receive, send)
+        finally:
+            if pinned is not None:
+                _active_base.reset(pinned)
+
+    async def _handle(self, scope, receive, send):
+        path = scope.get('path') or ''
         wait = rate_limit(scope)
         if wait:
             _log(https.rate_limit_log(scope))

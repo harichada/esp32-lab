@@ -17,6 +17,7 @@ from starlette.responses import PlainTextResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
 import auth
+import https
 
 
 class AuthEmailTests(unittest.IsolatedAsyncioTestCase):
@@ -390,6 +391,115 @@ class AuthEmailTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_existing_github_callback_still_rotates_and_authenticates(self):
         await self.oauth_flow('github')
+
+    async def _mailed(self, client, address):
+        sent = {}
+
+        class Transport:
+            def __init__(self, host, port, **kwargs):
+                sent['host'] = host
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def ehlo(self):
+                return None
+
+            def starttls(self, context):
+                sent['tls'] = True
+
+            def login(self, username, password):
+                return None
+
+            def send_message(self, message):
+                sent['body'] = message.get_content()
+                sent['to'] = message['To']
+                return {}
+
+        with patch.object(auth.smtplib, 'SMTP', Transport):
+            response = await client.post('/auth/email/start', json={
+                'email': address, 'next': '/',
+            })
+        return response, sent
+
+    async def test_sign_in_email_names_the_host_only_when_the_allowlist_is_set(self):
+        self.mail.stop()
+        other = 'https://opensourcebox.com'
+        try:
+            # Flag off. A foreign host, even a trusted-looking one, stays on AUTH_BASE_URL.
+            https.apply_env({'TRUSTED_PROXY_IPS': '127.0.0.1'})
+            off = self.new_client(headers={
+                'Origin': self.base,
+                'Host': 'opensourcebox.com',
+                'X-Forwarded-Host': 'opensourcebox.com',
+                'X-Forwarded-Proto': 'https',
+            })
+            response, sent = await self._mailed(off, 'off@example.test')
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertIn('Enter it at %s' % self.base, sent['body'])
+            self.assertNotIn('opensourcebox.com', sent['body'])
+            await off.aclose()
+
+            auth.apply_env(self.config(
+                AUTH_ALLOWED_ORIGINS='%s,%s' % (self.base, other),
+            ))
+            primary, sent = await self._mailed(self.client, 'primary@example.test')
+            self.assertEqual(primary.status_code, 200, primary.text)
+            self.assertIn('Enter it at %s' % self.base, sent['body'])
+            self.assertNotIn('opensourcebox.com', sent['body'])
+
+            opened = self.new_client(headers={
+                'Origin': other,
+                'Host': 'app.internal',
+                'X-Forwarded-Host': 'opensourcebox.com',
+                'X-Forwarded-Proto': 'https',
+            })
+            response, sent = await self._mailed(opened, 'opened@example.test')
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertIn('Enter it at %s' % other, sent['body'])
+            self.assertNotIn(self.base, sent['body'])
+            self.assertEqual(sent['to'], 'opened@example.test')
+            await opened.aclose()
+
+            # The other allowlisted origin is not this request's host.
+            crossed = self.new_client(headers={
+                'Origin': self.base,
+                'Host': 'app.internal',
+                'X-Forwarded-Host': 'opensourcebox.com',
+                'X-Forwarded-Proto': 'https',
+            })
+            refused = await crossed.post('/auth/email/start', json={
+                'email': 'crossed@example.test', 'next': '/',
+            })
+            self.assertEqual(refused.status_code, 403, refused.text)
+            self.assertEqual(refused.json()['message'], 'That request was refused.')
+            await crossed.aclose()
+
+            # A spoofed Host is not on the list, so the mail and the check use AUTH_BASE_URL.
+            https.apply_env({})
+            spoofed = self.new_client(headers={
+                'Origin': self.base,
+                'Host': 'evil.example',
+                'X-Forwarded-Host': other.replace('https://', ''),
+                'X-Forwarded-Proto': 'https',
+            })
+            response, sent = await self._mailed(spoofed, 'spoofed@example.test')
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertIn('Enter it at %s' % self.base, sent['body'])
+            self.assertNotIn('evil.example', sent['body'])
+            self.assertNotIn('opensourcebox.com', sent['body'])
+            denied = await spoofed.post('/auth/email/start', headers={'Origin': 'https://evil.example'}, json={
+                'email': 'spoofed-evil@example.test', 'next': '/',
+            })
+            self.assertEqual(denied.status_code, 403, denied.text)
+            await spoofed.aclose()
+        finally:
+            https.apply_env({})
+            auth.apply_env(self.config())
+            self.mail.start()
 
 
 if __name__ == '__main__':

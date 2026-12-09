@@ -34,6 +34,16 @@ test('the lab links to the help from the More menu, the footer, the phone sheet 
   assert.match(ui, /root\.open\('help\/index\.html', '_blank', 'noopener'\)/);
 });
 
+test('help links to the lab stay on whichever host served the page', () => {
+  const sources = fs.readdirSync(DOCS).filter((f) => /^\d\d-.*\.md$/.test(f));
+  for (const md of sources) {
+    const markdown = fs.readFileSync(path.join(DOCS, md), 'utf8');
+    const html = fs.readFileSync(path.join(WEB, 'help', pageOf(md)), 'utf8');
+    assert.ok(!markdown.includes('esp32lab.duckdns.org'), md + ' does not name one public host');
+    assert.ok(!html.includes('esp32lab.duckdns.org'), pageOf(md) + ' does not name one public host');
+  }
+});
+
 test('the Glass HUD bar has a Help button that opens the help', () => {
   const shell = fs.readFileSync(path.join(WEB, 'js', 'hud', 'shell.js'), 'utf8');
   assert.match(shell, /id="hudHelp" class="hud-btn hud-icon" aria-label="Help \(opens in a new tab\)"/);
