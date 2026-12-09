@@ -52,11 +52,13 @@
   }
 
   // ---------------- markup ----------------
+  /** @param {string} name a menu item's drawing, decoration beside its label */
+  const navIcon = (name) => (root.NavIcons ? root.NavIcons.svg(name, 'home-nav-ic') : '');
   function barHtml() {
     return '<header class="home-bar"><a class="home-brand" href="#home" data-home="top" aria-label="Open Source Box home"><span class="home-logo">' + BOLT + '</span><span>Open Source Box</span></a>' +
-      '<nav class="home-nav" aria-label="Home"><button type="button" data-home="examples">Examples</button>' +
-      '<a href="#home" data-home="top" aria-current="page">Home</a><button type="button" data-home="projects">Projects</button>' +
-      '<div class="home-more"><button type="button" id="homeMore" aria-haspopup="true" aria-expanded="false" aria-controls="homeMoreMenu" data-home="more">More</button>' +
+      '<nav class="home-nav" aria-label="Home"><button type="button" data-home="examples">' + navIcon('examples') + '<span>Examples</span></button>' +
+      '<a href="#home" data-home="top" aria-current="page">' + navIcon('home') + '<span>Home</span></a><button type="button" data-home="projects">' + navIcon('projects') + '<span>Projects</span></button>' +
+      '<div class="home-more"><button type="button" id="homeMore" aria-haspopup="true" aria-expanded="false" aria-controls="homeMoreMenu" data-home="more">' + navIcon('more') + '<span>More</span></button>' +
       '<div id="homeMoreMenu" class="home-menu" role="group" aria-label="More" hidden>' +
       '<button type="button" data-home="search">Command search <kbd>Ctrl K</kbd></button>' +
       '<button type="button" data-home="keys">Keyboard shortcuts</button>' +
