@@ -74,6 +74,7 @@
       svg.classList.remove('sch-placing');
       setHint(null);
       ghost();
+      if (api.notify) api.notify();
     }
     /** @param {string} type */
     function arm(type) {
@@ -85,6 +86,8 @@
       svg.classList.add('sch-placing');
       setHint('Click the sheet to place the ' + label(type) + ' · Esc cancels');
       ghost();
+      if (api.tell) api.tell(label(type) + ' in hand. Click or tap the sheet to place it. Escape cancels.');
+      if (api.notify) api.notify();
     }
 
     /** Add a part with its symbol centred on a point of the sheet. @param {string} type @param {{ x: number, y: number }} at @returns {string | null} its id */
@@ -144,7 +147,7 @@
       const ids = api.selection();
       if (!ids.length) return false;
       const n = api.edit((/** @type {any} */ proj) => PartOps.removeParts(proj, ids), 'parts');
-      if (n) api.select([], null);
+      if (n) { api.select([], null); if (api.tell) api.tell(n === 1 ? 'Deleted ' + ids[0] + '.' : 'Deleted ' + n + ' parts.'); }
       return true;
     }
     /** @param {string[]} ids @param {number} [step] how many grid offsets from the originals */
@@ -154,7 +157,7 @@
       for (const id of live) { const p = app.proj.parts.find((/** @type {any} */ q) => q.id === id); if (p && locked(p.type)) return; }
       /** @type {string[]} */ let made = [];
       api.edit((/** @type {any} */ proj) => { made = PartOps.duplicate(proj, live, step); return made.length; }, 'parts');
-      if (made.length) api.select(made, made[made.length - 1]);
+      if (made.length) { api.select(made, made[made.length - 1]); if (api.tell) api.tell(made.length === 1 ? 'Duplicated as ' + made[0] + '.' : 'Duplicated ' + made.length + ' parts.'); }
       if (made.length < live.length && !app.readOnly) api.say('Copied ' + made.length + ' of ' + live.length + ': ' + PartOps.MOST.parts + ' parts is the most a project can hold.');
     }
 
@@ -205,7 +208,7 @@
     });
 
     function painted() { if (!api.editable()) disarm(); else if (armed) ghost(); }
-    return { pointer: pointer, key: key, chord: chord, painted: painted, reset: disarm, arm: arm, place: place, duplicate: duplicate, state: () => ({ armed: armed }) };
+    return { pointer: pointer, key: key, chord: chord, painted: painted, reset: disarm, arm: arm, place: place, duplicate: duplicate, remove: removeSelected, state: () => ({ armed: armed }) };
   }
 
   root.SchEditAdd = { attach: attach };

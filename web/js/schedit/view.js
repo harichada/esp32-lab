@@ -18,7 +18,7 @@
   function say(msg) {
     const doc = root.document;
     const t = doc.createElement('div');
-    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    t.className = 'toast sch-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
     doc.body.appendChild(t);
     root.setTimeout(() => t.remove(), 2600);
   }
@@ -40,7 +40,10 @@
 
     function syncClasses() {
       view.svg.querySelectorAll('.sch-sym').forEach((/** @type {any} */ g) => g.classList.toggle('sel', sel.has(g.dataset.pid)));
+      if (hooks.notify) hooks.notify();
     }
+    /** Set by js/schedit/access.js: called when the selection or what is in hand changes. @type {{ notify: (() => void) | null }} */
+    const hooks = { notify: null };
     /** @param {Iterable<string>} ids @param {string | null} [lead] the one the Inspector shows */
     function setSel(ids, lead) {
       sel = new Set(ids);
@@ -108,7 +111,7 @@
 
     /** @param {any} e @param {string} pid */
     function pressSymbol(e, pid) {
-      if (e.shiftKey) {                       // add to, or take out of, the selection; no drag
+      if (e.shiftKey || /** @type {any} */ (api).more) {   // add to, or take out of, the selection; no drag ("Select more" is the touch way)
         const next = new Set(sel);
         if (next.has(pid)) next.delete(pid); else next.add(pid);
         setSel(next, next.has(pid) ? pid : null);
@@ -251,14 +254,18 @@
       for (const p of plugins) if (p.chord && p.chord(e)) return true;
       return false;
     }
-    const api = { chord: chord, key: key, on: on, editable: editable, selection: () => [...sel], select: setSel, sync: syncChrome, edit: edit, say: say, sheetAt: sheetAt };
+    const api = { notify: () => { if (hooks.notify) hooks.notify(); }, onChange: (/** @type {() => void} */ fn) => { hooks.notify = fn; }, primary: () => primary, more: false, tell: (/** @type {string} */ msg) => { void msg; },
+      chord: chord, key: key, on: on, editable: editable, selection: () => [...sel], select: setSel, sync: syncChrome, edit: edit, say: say, sheetAt: sheetAt };
     view._schedit = api;
     app.schedit = api;
     // A part in hand comes first: its click places the part, whatever is under the pointer.
     const wirePlugin = root.SchEditWire ? root.SchEditWire.attach(app, view, api) : null;
     /** @type {any} */ (api).wire = wirePlugin;
-    if (root.SchEditAdd) plugins.push(root.SchEditAdd.attach(app, view, api));
+    const addPlugin = root.SchEditAdd ? root.SchEditAdd.attach(app, view, api) : null;
+    /** @type {any} */ (api).parts = addPlugin;
+    if (addPlugin) plugins.push(addPlugin);
     if (wirePlugin) plugins.push(wirePlugin);
+    if (root.SchEditAccess) plugins.push(root.SchEditAccess.attach(app, view, api));   // last: it labels what the others drew
     syncChrome();
     return api;
   }

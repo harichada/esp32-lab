@@ -12,7 +12,7 @@
   const root = /** @type {any} */ (globalRoot);
   const Ops = root.SchEditOps, Model = root.SchEditModel;
   const NS = 'http://www.w3.org/2000/svg';
-  const DRAG_PX = 4, PIN_R = 7;
+  const DRAG_PX = 4, PIN_R = 7, PIN_R_TOUCH = 13, NEAR_PX = 22, NEAR_BODY_PX = 12;
   const HINT = 'Click a pin to connect · click the sheet for a corner · Del takes the wires off this pin · Esc cancels';
 
   /**
@@ -51,15 +51,27 @@
     // ---- drawing ----
     /** Pin targets big enough to hit, inside each symbol so the hover note still names the pin. */
     function addPinTargets() {
+      let coarse = false;
+      try { coarse = !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || !!(doc.body && doc.body.classList.contains('m')); } catch (err) { coarse = false; }
+      const base = coarse ? PIN_R_TOUCH : PIN_R;                // a finger needs a bigger target than a mouse
       const groups = new Map();                                   // by id, compared as text: a part id is never put in a selector
       svg.querySelectorAll('.sch-sym[data-pid]').forEach((/** @type {any} */ el) => { if (!groups.has(el.dataset.pid)) groups.set(el.dataset.pid, el); });
       for (const sym of view.model ? view.model.symbols : []) {
         const g = groups.get(String(sym.id));
         if (!g) continue;
+        // Never wider than half the way to the next pin, so each target has its own ground on a chip's edge.
+        // Pins that are close are neighbours along an edge, so sorting and comparing neighbours finds the pitch.
+        let gap = Infinity;
+        for (const axis of ['x', 'y']) {
+          const other = axis === 'x' ? 'y' : 'x';
+          const line = sym.terms.slice().sort((/** @type {any} */ a, /** @type {any} */ b) => (a[other] - b[other]) || (a[axis] - b[axis]));
+          for (let i = 1; i < line.length; i++) { const d = Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y); if (d > 0) gap = Math.min(gap, d); }
+        }
+        const radius = String(Math.max(3, Math.min(base, isFinite(gap) ? gap / 2 : base)));
         for (const t of sym.terms) {
           const c = doc.createElementNS(NS, 'circle');
           c.setAttribute('class', 'sch-pinhit');
-          c.setAttribute('cx', String(t.x)); c.setAttribute('cy', String(t.y)); c.setAttribute('r', String(PIN_R));
+          c.setAttribute('cx', String(t.x)); c.setAttribute('cy', String(t.y)); c.setAttribute('r', radius);
           c.setAttribute('data-pid', sym.id); c.setAttribute('data-pin', t.name);
           g.appendChild(c);
         }
@@ -108,6 +120,8 @@
       svg.addEventListener('pointermove', follow);
       setHint(HINT);
       markTargets(); drawBand();
+      if (api.tell) api.tell('Wire started from pin ' + at.pin + ' of ' + at.pid + '. Choose another pin to connect. Escape cancels.');
+      if (api.notify) api.notify();
     }
     function cancel() {
       if (!wiring) return;
@@ -115,6 +129,7 @@
       svg.removeEventListener('pointermove', follow);
       setHint(null);
       markTargets(); drawBand();
+      if (api.notify) api.notify();
     }
     /** @param {{ pid: string, pin: string }} at */
     function finish(at) {
@@ -124,6 +139,7 @@
       cancel();
       const made = api.edit((/** @type {any} */ proj) => (Ops.connect(proj, a, at) ? 1 : 0), true);
       if (!made && !app.readOnly) api.say('That connection could not be made.');   // a read-only example has already asked to make a copy
+      if (made && api.tell) api.tell('Connected pin ' + a.pin + ' of ' + a.pid + ' to pin ' + at.pin + ' of ' + at.pid + '.');
     }
 
     /** A press that is a click unless the pointer travels: then it pans the sheet, as a press on the empty sheet does.
@@ -152,11 +168,26 @@
       svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', stop);
     }
 
+    /** The pin a finger meant: the nearest one within reach of the touch. Over a part's body the reach is short,
+     * so the middle of the part still selects and drags it; with a wire in hand the full reach applies everywhere.
+     * @param {any} e @returns {{ pid: string, pin: string } | null} */
+    function nearPin(e) {
+      if (e.pointerType !== 'touch') return null;
+      const body = !wiring && !!(e.target && e.target.closest && e.target.closest('.sch-sym, .sch-hitnet'));   // a tap on a part or a drawn wire is theirs unless it is right at a pin
+      const p = api.sheetAt(e), reach = (body ? NEAR_BODY_PX : NEAR_PX) / (view.view.s || 1);
+      let best = null, bd = reach;
+      for (const sym of view.model ? view.model.symbols : []) for (const t of sym.terms) {
+        const d = Math.hypot(t.x - p.x, t.y - p.y);
+        if (d <= bd) { bd = d; best = { pid: String(sym.id), pin: String(t.name) }; }
+      }
+      return best;
+    }
+
     /** @param {any} e @returns {boolean} whether the press was taken */
     function pointer(e) {
       if (view._pinchLock) return false;                          // two fingers zoom the sheet; they never start a wire
       const pin = e.target && e.target.closest && e.target.closest('.sch-pinhit');
-      const at = pin ? { pid: pin.dataset.pid, pin: pin.dataset.pin } : null;
+      const at = pin ? { pid: pin.dataset.pid, pin: pin.dataset.pin } : nearPin(e);
       if (wiring) {
         if (at) { finish(at); return true; }
         if (e.target && e.target.closest && e.target.closest('.sch-sym')) return true;      // a part's body: neither a corner nor a move
@@ -167,10 +198,10 @@
       const line = e.target && e.target.closest && e.target.closest('.sch-hitnet[data-net]');
       if (line) {
         const net = Number(line.dataset.net);
-        clickOrPan(e, () => { api.select([], null); netSel = net; netPin = Ops.netPins(view.model, net)[0] || null; markNet(); });
+        clickOrPan(e, () => { api.select([], null); netSel = net; netPin = Ops.netPins(view.model, net)[0] || null; markNet(); if (api.notify) api.notify(); });
         return true;
       }
-      if (netSel !== null) { netSel = null; markNet(); }
+      if (netSel !== null) { netSel = null; markNet(); if (api.notify) api.notify(); }
       return false;
     }
 
@@ -178,7 +209,7 @@
     function key(e) {
       if (e.key === 'Escape') {
         if (wiring) { cancel(); return true; }
-        if (netSel !== null) { netSel = null; markNet(); return true; }
+        if (netSel !== null) { netSel = null; markNet(); if (api.notify) api.notify(); return true; }
         return false;
       }
       if (e.key !== 'Delete' && e.key !== 'Backspace') return false;
@@ -187,12 +218,13 @@
         cancel();
         if (!Ops.wiresAt(app.proj, at).length) { api.say('No wire ends on that pin. A joint made by a breadboard row is changed in the breadboard view.'); return true; }
         const n = api.edit((/** @type {any} */ proj) => Ops.disconnectPin(proj, at), true);
-        if (n) api.say(n === 1 ? '1 wire taken off the pin' : n + ' wires taken off the pin');
+        if (n) { const msg = n === 1 ? '1 wire taken off the pin' : n + ' wires taken off the pin'; api.say(msg); if (api.tell) api.tell(msg + ' ' + at.pin + ' of ' + at.pid + '.'); }
         return true;
       }
       if (netSel !== null) {
         const net = netSel;
         netSel = null;
+        if (api.notify) api.notify();
         if (!Ops.netWires(app.proj, view.model, net).length) { markNet(); api.say('These pins share a breadboard row. Move one of them in the breadboard view to separate them.'); return true; }
         let out = { removed: 0, stillJoined: false };
         api.edit((/** @type {any} */ proj) => { out = Ops.deleteNet(proj, view.model, net); return out.removed; }, true);
@@ -210,8 +242,12 @@
       markTargets(); drawBand(); markNet();
     }
     function reset() { cancel(); netSel = null; }
+    /** What a press on a pin does, for the keyboard: start a wire there, or end the one in hand. @param {{ pid: string, pin: string }} at */
+    function activate(at) { if (!termAt(at)) return; if (wiring) finish(at); else begin(at); }
+    /** Take the wires off a pin without starting a wire first. @param {{ pid: string, pin: string }} at */
+    function disconnect(at) { if (!termAt(at)) return; if (!wiring || wiring.a.pid !== at.pid || wiring.a.pin !== at.pin) { cancel(); wiring = { a: at, pts: [], at: null }; } key({ key: 'Delete' }); }
 
-    return { pointer: pointer, key: key, painted: painted, reset: reset, state: () => ({ wiring: wiring ? { a: wiring.a, pts: wiring.pts.slice() } : null, net: netSel }) };
+    return { pointer: pointer, key: key, painted: painted, reset: reset, activate: activate, disconnect: disconnect, state: () => ({ wiring: wiring ? { a: wiring.a, pts: wiring.pts.slice() } : null, net: netSel }) };
   }
 
   root.SchEditWire = { attach: attach, HINT: HINT };

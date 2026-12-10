@@ -709,3 +709,268 @@ test('on: a part in hand is placed even when the click lands on a pin, picking a
   expect(await wiring(page)).toBe(false);
   await expect(page.locator('#stageSch')).not.toHaveClass(/\bsch-placing\b/);
 });
+
+// ---- phase 4: keyboard, screen reader, touch ----
+const symEl = (page: Page, id: string) => page.locator(`#stageSch .sch-sym[data-pid="${id}"]`);
+const focused = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el) return '';
+  const pin = el.closest('.sch-pinhit') as HTMLElement | null;
+  if (pin) return pin.dataset.pid + ':' + pin.dataset.pin;
+  const sym = el.closest('.sch-sym') as HTMLElement | null;
+  return sym ? String(sym.dataset.pid) : el.tagName;
+});
+const selection = (page: Page) => page.evaluate(() => (window as unknown as Lab).app.schedit.selection() as string[]);
+
+test('on, keyboard only: select, move, turn, disconnect and connect without a pointer; focus stays put through redraws', async ({ page }) => {
+  const { errors } = await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  // Every symbol is a named Tab stop; pins are named buttons.
+  const names = await page.evaluate(() => [...document.querySelectorAll('#stageSch .sch-sym')].map((g) => [g.getAttribute('tabindex'), g.getAttribute('role'), g.getAttribute('aria-label') || '']));
+  expect(names.length).toBeGreaterThan(2);
+  for (const [tab, role, name] of names) { expect(tab).toBe('0'); expect(role).toBe('group'); expect(name.length).toBeGreaterThan(0); }
+  await expect(pinHit(page, R1A)).toHaveAttribute('role', 'button');
+  await expect(pinHit(page, R1A)).toHaveAttribute('aria-label', 'Pin 1 of R1, connected');
+  await expect(pinHit(page, R1A)).toHaveAttribute('tabindex', '-1');          // not a Tab stop until its part is selected
+
+  await symEl(page, 'R1').focus();
+  await page.keyboard.press('Enter');
+  expect(await selection(page)).toEqual(['R1']);
+  await expect(page.locator('#schEditLive')).toContainText('R1 selected');
+  await expect(pinHit(page, R1A)).toHaveAttribute('tabindex', '0');
+  const was = byId(await symbols(page), 'R1');
+  await page.keyboard.press('ArrowDown');
+  await frames(page);
+  expect(byId(await symbols(page), 'R1').y).toBe(was.y + 10);
+  expect(await focused(page)).toBe('R1');                                      // the sheet was redrawn; focus is back on the part
+  await page.keyboard.press('r');
+  await frames(page);
+  expect(byId(await symbols(page), 'R1').rot).toBe(1);
+  expect(await focused(page)).toBe('R1');
+
+  // Tab reaches the selected part's pins, with a visible ring.
+  await page.keyboard.press('Tab');
+  const first = await focused(page);
+  expect(first).toMatch(/^R1:[12]$/);
+  const ring = await page.evaluate(() => { const cs = getComputedStyle(document.activeElement as Element); return { w: parseFloat(cs.strokeWidth), stroke: cs.stroke }; });
+  expect(ring.w).toBeGreaterThanOrEqual(2);
+  expect(ring.stroke).not.toBe('none');
+
+  // Delete on a pin takes its wires off; Enter starts a wire; Enter on another pin connects.
+  await pinHit(page, R1A).focus();
+  const n0 = await wires(page);
+  await page.keyboard.press('Delete');
+  await frames(page);
+  expect(await wires(page)).toBe(n0 - 1);
+  expect(await netOf(page, D2)).not.toBe(await netOf(page, R1A));
+  expect(await focused(page)).toBe('R1:1');
+  await page.keyboard.press('Enter');
+  expect(await wiring(page)).toBe(true);
+  await expect(page.locator('#schEditLive')).toContainText('Wire started from pin 1 of R1');
+  await expect(pinHit(page, D2)).toHaveAttribute('tabindex', '0');           // a pin the wire may end on is now a Tab stop
+  await page.keyboard.press('Escape');
+  expect(await wiring(page)).toBe(false);
+  await page.keyboard.press('Enter');
+  await pinHit(page, D2).focus();
+  await page.keyboard.press('Enter');
+  await frames(page);
+  expect(await wiring(page)).toBe(false);
+  expect(await netOf(page, D2)).toBe(await netOf(page, R1A));
+  await expect(page.locator('#schEditLive')).toContainText('Connected pin 1 of R1 to pin D2 of esp');
+  expect(await focused(page)).toBe('esp:D2');
+
+  // Shift+Enter adds a part to the selection.
+  await symEl(page, 'R1').focus();
+  await page.keyboard.press('Enter');
+  await symEl(page, 'LED1').focus();
+  await page.keyboard.press('Shift+Enter');
+  expect((await selection(page)).sort()).toEqual(['LED1', 'R1']);
+  expect(errors).toEqual([]);
+});
+
+test('on: the action bar offers what the keys do, and the sheet passes the accessibility scan with it open and with a wire in hand', async ({ page }) => {
+  await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  const bar = page.locator('#schEditBar');
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute('role', 'toolbar');
+  expect(await bar.locator('.sch-act:visible').allTextContents()).toEqual(['Turn', 'Duplicate', 'Delete', 'Multi-select']);
+  let scan = await new AxeBuilder({ page }).include('#stageSch').include('#schEditBar').analyze();
+  expect(scan.violations.map((v) => v.id + ': ' + v.nodes.map((n) => n.target.join(' ')).join(', '))).toEqual([]);
+
+  await bar.locator('[data-act="turn"]').click();
+  await frames(page);
+  expect(byId(await symbols(page), 'R1').rot).toBe(1);
+  const had = await partIds(page);
+  await bar.locator('[data-act="dup"]').click();
+  await frames(page);
+  expect((await partIds(page)).length).toBe(had.length + 1);
+  await bar.locator('[data-act="del"]').click();
+  await frames(page);
+  expect(await partIds(page)).toEqual(had);
+  await expect(bar).toBeHidden();
+
+  await pressPin(page, R1A);
+  expect(await bar.locator('.sch-act:visible').allTextContents()).toEqual(['Disconnect', 'Cancel']);
+  scan = await new AxeBuilder({ page }).include('#stageSch').include('#schEditBar').analyze();
+  expect(scan.violations.map((v) => v.id + ': ' + v.nodes.map((n) => n.target.join(' ')).join(', '))).toEqual([]);
+  await bar.locator('[data-act="cancel"]').focus();
+  await page.keyboard.press('Enter');
+  expect(await wiring(page)).toBe(false);
+  await expect(bar).toBeHidden();
+  expect(await focused(page), 'focus went back to the sheet when the button went away').toMatch(/^(R1|LED1|esp)(:.+)?$/);
+  // Each button's name is the words on it (voice control says what it sees).
+  await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+  for (const b of await bar.locator('.sch-act').all()) expect(await b.getAttribute('aria-label')).toBeNull();
+  // Deleting the focused part moves focus to one that is still there, and says so.
+  await symEl(page, 'R1').focus();
+  await page.keyboard.press('Delete');
+  await frames(page);
+  await expect(page.locator('#schEditLive')).toContainText('Deleted R1');
+  expect(await focused(page)).toMatch(/^(LED1|esp)$/);
+});
+
+test('off: symbols are not Tab stops and there is no action bar or live region', async ({ page }) => {
+  await open(page, ON);
+  await schematic(page);
+  expect(await page.locator('#stageSch .sch-sym[tabindex="0"]').count()).toBe(0);      // fully labelled symbols are not Tab stops, as before
+  expect(await page.locator('#schEditBar:visible').count()).toBe(0);
+  expect(await page.locator('.hint').filter({ hasText: 'click a pin' }).count()).toBe(0);
+});
+
+test.describe('phone, 360 px, touch', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  const PHONE = { width: 360, height: 740 };
+  async function phoneSchematic(page: Page, url = ON) {
+    const out = await open(page, url, { switches: 'schedit=1', size: PHONE });
+    await page.evaluate(() => (window as unknown as Lab).app.cmd.viewSch());
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#stageSch .sch-pinhit').length)).toBeGreaterThan(4);
+    await frames(page);
+    await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
+    return out;
+  }
+  /** A finger down and up on the sheet at a page point. */
+  async function tap(page: Page, x: number, y: number) {
+    const o = { button: 0, pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, clientX: x, clientY: y };
+    await page.evaluate(([px, py, ev]) => {
+      // The app's own messages ("your change is in a copy") sit over the middle of a phone screen for a few seconds.
+      document.querySelectorAll('.toast:not(.sch-toast)').forEach((t) => t.remove());
+      const el = document.elementFromPoint(px as number, py as number)!;
+      el.dispatchEvent(new PointerEvent('pointerdown', ev as PointerEventInit));
+      document.querySelector('#stageSch')!.dispatchEvent(new PointerEvent('pointerup', ev as PointerEventInit));
+    }, [x, y, o] as const);
+    await frames(page);
+  }
+  const pinAt = async (page: Page, at: Pin) => { const b = (await pinHit(page, at).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+
+  test('the hint speaks of taps, nothing overflows, and the action bar fits with full-size buttons clear of the toolbar', async ({ page }) => {
+    const { errors } = await phoneSchematic(page);
+    await expect(page.locator('.hint').filter({ hasText: 'Tap a pin, then another pin' }).first()).toBeAttached();
+    await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+    await frames(page);
+    const m = await page.evaluate(() => {
+      const bar = document.querySelector('#schEditBar') as HTMLElement, r = bar.getBoundingClientRect();
+      const btns = [...bar.querySelectorAll<HTMLElement>('.sch-act')].filter((b) => !b.hidden).map((b) => {
+        const q = b.getBoundingClientRect(), top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+        return { text: b.textContent, w: q.width, h: q.height, left: q.left, right: q.right, clear: top === b, cut: b.scrollWidth > b.clientWidth + 1 };
+      });
+      return { bar: { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, btns, page: document.documentElement.scrollWidth, vw: innerWidth, vh: innerHeight };
+    });
+    expect(m.page).toBeLessThanOrEqual(m.vw);
+    expect(m.bar.left).toBeGreaterThanOrEqual(0);
+    expect(m.bar.right).toBeLessThanOrEqual(m.vw);
+    expect(m.bar.bottom).toBeLessThanOrEqual(m.vh);
+    expect(m.btns.map((b) => b.text)).toEqual(['Turn', 'Duplicate', 'Delete', 'Multi-select']);
+    for (const b of m.btns) {
+      expect(b.h, b.text!).toBeGreaterThanOrEqual(44);
+      expect(b.w, b.text!).toBeGreaterThanOrEqual(44);
+      expect(b.clear, b.text + ' is not covered').toBe(true);
+      expect(b.cut, b.text + ' is not cut off').toBe(false);
+    }
+    await shot(page, 'schedit-phone-selected-360');
+    expect(errors).toEqual([]);
+  });
+
+  test('tap a pin, tap another pin: connected; a tap beside a pin still finds it; Disconnect and Cancel are buttons', async ({ page }) => {
+    await phoneSchematic(page);
+    const bar = page.locator('#schEditBar');
+    // Take the wire off R1's first pin with the bar.
+    const r = await pinAt(page, R1A);
+    await tap(page, r.x, r.y);
+    expect(await wiring(page)).toBe(true);
+    expect(await bar.locator('.sch-act:visible').allTextContents()).toEqual(['Disconnect', 'Cancel']);
+    const n0 = await wires(page);
+    await bar.locator('[data-act="off"]').tap();
+    await frames(page);
+    expect(await wires(page)).toBe(n0 - 1);
+    expect(await wiring(page)).toBe(false);
+    // Connect again: a tap a few pixels off the pin, on the empty sheet, then a tap on the board pin.
+    const r2 = await pinAt(page, R1A);
+    const beside = { x: r2.x + 8, y: r2.y - 5 };                    // a finger is rarely dead centre
+    await tap(page, beside!.x, beside!.y);
+    expect(await wiring(page)).toBe(true);
+    const d = await pinAt(page, D2);
+    await tap(page, d.x, d.y);
+    await frames(page);
+    expect(await wiring(page)).toBe(false);
+    expect(await wires(page)).toBe(n0);
+    expect(await netOf(page, D2)).toBe(await netOf(page, R1A));
+    // Cancel is a button too.
+    await tap(page, r2.x, r2.y);
+    expect(await wiring(page)).toBe(true);
+    await bar.locator('[data-act="cancel"]').tap();
+    expect(await wiring(page)).toBe(false);
+    await shot(page, 'schedit-phone-wired-360');
+  });
+
+  test('a finger drags a part, Multi-select adds a second one, Turn and Delete work, and a part is placed with a tap', async ({ page }) => {
+    await phoneSchematic(page);
+    const bar = page.locator('#schEditBar');
+    const c = await centre(page, 'R1'), s = await scale(page), was = byId(await symbols(page), 'R1');
+    await page.evaluate(([x, y, dx]) => {
+      const o = (cx: number, cy: number): PointerEventInit => ({ button: 0, pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, clientX: cx, clientY: cy });
+      const svg = document.querySelector('#stageSch')!;
+      document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent('pointerdown', o(x, y)));
+      for (let i = 1; i <= 4; i++) svg.dispatchEvent(new PointerEvent('pointermove', o(x + (dx * i) / 4, y - (dx * i) / 4)));
+      svg.dispatchEvent(new PointerEvent('pointerup', o(x + dx, y - dx)));
+    }, [c.x, c.y, 40 * s] as const);
+    await frames(page);
+    const now = byId(await symbols(page), 'R1');
+    expect([now.x - was.x, now.y - was.y]).toEqual([40, -40]);
+    expect(await selection(page)).toEqual(['R1']);
+
+    await bar.locator('[data-act="more"]').tap();
+    await expect(bar.locator('[data-act="more"]')).toHaveAttribute('aria-pressed', 'true');
+    const l = await centre(page, 'LED1');
+    await tap(page, l.x, l.y);
+    expect((await selection(page)).sort()).toEqual(['LED1', 'R1']);
+    await bar.locator('[data-act="turn"]').tap();
+    await frames(page);
+    const syms = await symbols(page);
+    expect([byId(syms, 'R1').rot, byId(syms, 'LED1').rot]).toEqual([1, 1]);
+    const had = await partIds(page);
+    await bar.locator('[data-act="del"]').tap();
+    await frames(page);
+    expect((await partIds(page)).sort()).toEqual(had.filter((id) => id !== 'R1' && id !== 'LED1').sort());
+    await expect(bar).toBeHidden();
+
+    // Place a part: pick it in the parts list, then tap the sheet.
+    await pick(page, 'led');
+    await expect(page.locator('#stageSch')).toHaveClass(/\bsch-placing\b/);
+    expect(await bar.locator('.sch-act:visible').allTextContents()).toEqual(['Cancel']);
+    const box = (await page.locator('#stageSch').boundingBox())!;
+    const free = await page.evaluate(([x0, y0, w, h]) => {
+      for (let y = y0 + 40; y < y0 + h - 40; y += 24) for (let x = x0 + 24; x < x0 + w - 24; x += 24) {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.id === 'stageSch') return { x, y };
+      }
+      return null;
+    }, [box.x, box.y, box.width, box.height] as const);
+    expect(free).not.toBeNull();
+    await tap(page, free!.x, free!.y);
+    expect((await partIds(page)).length).toBe(had.length - 1);
+    await expect(page.locator('#stageSch')).not.toHaveClass(/\bsch-placing\b/);
+  });
+});
