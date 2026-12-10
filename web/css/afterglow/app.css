@@ -154,3 +154,10 @@ html[data-skin="afterglow"]:root:root:root:root :is(#hudBar,#hudBoards,#_ag) .hu
 html[data-skin="afterglow"]:root:root:root:root #exBrowser .exb-box{background:var(--ag-glass-strong);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);border:1px solid var(--ag-line2);border-radius:var(--ag-r-s);box-shadow:0 40px 120px -40px rgba(0,0,0,.9)}
 @media (max-width:720px){html[data-skin="afterglow"]:root:root:root:root #exBrowser .exb-box{border:0;border-radius:0}}
 html[data-skin="afterglow"]:root:root:root:root #exBrowser .exb-box :is(h1,h2){font-family:var(--ag-sans);font-weight:300;letter-spacing:-.015em}
+/* the bar and the staging banner overlay other rows: keep them near-opaque so nothing shows through */
+html[data-skin="afterglow"]:root:root:root:root #hudBar{background:linear-gradient(180deg,rgba(7,9,14,.97),rgba(7,9,14,.9))}
+html[data-skin="afterglow"]:root:root:root:root #stageBanner{background:rgba(10,13,20,.97)}
+@media (max-width:720px){
+  html[data-skin="afterglow"]:root:root:root:root #hudBar{background:rgba(7,9,14,.98)}
+  html[data-skin="afterglow"]:root:root:root:root #stageBanner{border-radius:0;border-width:0 0 1px;box-shadow:0 8px 24px -12px rgba(0,0,0,.8)}
+}
