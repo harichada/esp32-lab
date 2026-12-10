@@ -65,6 +65,10 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       SIM_UI6 (default 0). 1, true, yes, or on puts <meta name="ui6" content="1"> on the lab page so
       the client loads the Glass HUD (css/hud.css, js/lab/, js/lab3d/, js/hud/). ?ui=6 forces it for one
       visit; ?ui=0, 1, 2, 3, or 4 wins over the tag. Off, the page is served unchanged.
+      SIM_THEME (default unset). afterglow puts <meta name="skin" content="afterglow">, the Afterglow
+      stylesheet (css/afterglow/afterglow.css) and its loader (js/afterglow/skin.js) on the lab page,
+      and the same stylesheet on the help pages, the notices page and the 404 page. ?skin=off turns it
+      off for one visit. Unset, off, or any other value serves every page unchanged.
       SIM_PICO (default on). Unset, empty, 1, true, yes, or on leaves the lab page without a pico
       tag; the client then loads the Raspberry Pi Pico. 0, false, no, or off is the kill switch and
       puts <meta name="pico" content="0"> on the page so the client skips that script. ?pico=0 forces
@@ -3001,6 +3005,32 @@ _NOT_FOUND_PAGE = (
     '<a href="/">Go to Open Source Box</a>'
     '</main></body></html>\n'
 )
+# The same page in the Afterglow skin (SIM_THEME=afterglow): same words, same link, same CSP.
+_NOT_FOUND_AFTERGLOW = (
+    '<!doctype html>\n'
+    '<html lang="en" data-skin="afterglow"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    '<title>Page not found — Open Source Box</title>'
+    '<style>html,body{margin:0;background:#06080d;color:#eef1f6;'
+    "font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}"
+    'body{background:radial-gradient(120% 80% at 70% 30%,#111827 0%,#06080d 60%)}'
+    'main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;'
+    'text-align:center;padding:24px;box-sizing:border-box}'
+    '.k{font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a6afbd;margin:0 0 14px}'
+    '.k b{color:#ffb24a;font-weight:600}'
+    'h1{font-size:34px;font-weight:300;letter-spacing:-.02em;margin:0 0 10px}'
+    'p{margin:0 0 22px;line-height:1.5;color:#c0c8d4}'
+    'a{display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px;padding:0 20px;'
+    'border-radius:999px;background:#eef1f6;color:#07090e;font-weight:600;text-decoration:none}'
+    'a:hover{box-shadow:0 0 0 6px rgba(255,178,74,.16),0 0 40px rgba(255,178,74,.35)}'
+    'a:focus-visible{outline:2px solid #ffb24a;outline-offset:3px}'
+    '</style></head><body><main>'
+    '<p class="k"><b>404</b> · signal lost</p>'
+    '<h1>Page not found</h1>'
+    "<p>That page isn't part of Open Source Box.</p>"
+    '<a href="/">Go to Open Source Box</a>'
+    '</main></body></html>\n'
+)
 _NOT_FOUND_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'"
 
 @app.exception_handler(404)
@@ -3008,7 +3038,7 @@ async def page_not_found(request: Request, exc):
     path = request.url.path or '/'
     if path == '/api' or path.startswith('/api/'):
         return JSONResponse({'error': 'not found'}, status_code=404)
-    resp = HTMLResponse(_NOT_FOUND_PAGE, status_code=404)
+    resp = HTMLResponse(_NOT_FOUND_AFTERGLOW if theme_skin() == 'afterglow' else _NOT_FOUND_PAGE, status_code=404)
     resp.headers['Content-Security-Policy'] = _NOT_FOUND_CSP
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     return resp
@@ -3064,6 +3094,29 @@ def ui6_enabled(env=None):
     """True only when SIM_UI6 is an explicit on value. Default off."""
     env = features.overlay_env() if env is None else env
     return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
+# Afterglow skin (SIM_THEME=afterglow). Off by default; off serves every page byte-for-byte unchanged.
+SKINS = ('afterglow',)
+SKIN_CSS_VERSION = '1'
+def theme_skin(env=None):
+    """The skin name when SIM_THEME names a known skin, else ''. Default ''."""
+    env = os.environ if env is None else env
+    raw = str(env.get('SIM_THEME', '') or '').strip().lower()
+    return raw if raw in SKINS else ''
+def skin_meta(skin):
+    return b'<meta name="skin" content="' + skin.encode() + b'">'
+def skin_head_tail(skin, prefix=''):
+    """Stylesheet and loader that go last in <head>, after every other stylesheet."""
+    v = SKIN_CSS_VERSION.encode()
+    s = skin.encode()
+    pre = prefix.encode()
+    return (b'<link rel="stylesheet" data-skin-css="' + s + b'" href="' + pre + b'css/' + s + b'/' + s + b'.css?v=' + v + b'">\n'
+            b'<script src="' + pre + b'js/' + s + b'/skin.js?v=' + v + b'"></script>\n')
+def skin_page(raw, skin, prefix=''):
+    """A static HTML page with the skin meta first in <head> and its stylesheet last. Unchanged when skin is ''."""
+    if not skin or b'<head>' not in raw or b'</head>' not in raw or b'name="skin"' in raw:
+        return raw
+    body = raw.replace(b'<head>', b'<head>\n' + skin_meta(skin), 1)
+    return body.replace(b'</head>', skin_head_tail(skin, prefix) + b'</head>', 1)
 def pico_enabled(env=None):
     """True unless SIM_PICO is an explicit kill switch (0, false, no, off)."""
     env = features.overlay_env() if env is None else env
@@ -3146,8 +3199,13 @@ def lab_page(env=None):
     switches = features.client_meta_if_changed(env)
     if switches and b'<meta name="features"' not in body:
         head.append(b'<meta name="features" content="' + switches + b'">')
+    skin = theme_skin(env)
+    if skin and b'<meta name="skin"' not in body:
+        head.append(skin_meta(skin))
     if head:
         body = body.replace(b'<head>', b'<head>\n' + b'\n'.join(head), 1)
+    if skin and b'data-skin-css=' not in body and b'</head>' in body:
+        body = body.replace(b'</head>', skin_head_tail(skin) + b'</head>', 1)
     scripts = []
     if guest_meta and b'js/guestparts.js' not in body:
         scripts.append(GUEST_PARTS_SCRIPT)
@@ -3250,6 +3308,29 @@ def index():
         'ETag': etag,
         'Last-Modified': formatdate(stat.st_mtime, usegmt=True),
     })
+_SITE_STATIC = StaticFiles(directory=str(SITE))
+_SKIN_PAGE_HEADERS = {'Cache-Control': 'no-cache'}
+async def _skinned_static(request: Request, rel: str, prefix: str, page_rel: str = ''):
+    """A static page, with the skin added when SIM_THEME names one. Off: exactly what the static mount sends."""
+    skin = theme_skin()
+    path = SITE / (page_rel or rel)
+    if skin and rel.endswith('.html') and '..' not in rel and path.is_file():
+        try:
+            path.resolve().relative_to(SITE.resolve())
+            body = skin_page(path.read_bytes(), skin, prefix)
+        except (OSError, ValueError):
+            body = None
+        if body is not None:
+            return HTMLResponse(body, headers=_SKIN_PAGE_HEADERS)
+    return await _SITE_STATIC.get_response(rel, request.scope)
+@app.api_route('/help/{page:path}', methods=['GET', 'HEAD'])
+async def help_page(request: Request, page: str):
+    rel = 'help/' + page
+    page_rel = rel + 'index.html' if rel.endswith('/') else rel
+    return await _skinned_static(request, rel, '../', page_rel)
+@app.api_route('/notices.html', methods=['GET', 'HEAD'])
+async def notices_page(request: Request):
+    return await _skinned_static(request, 'notices.html', '')
 app.mount('/', StaticFiles(directory=str(SITE)), name='site')
 auth.set_logger(print)
 https.set_logger(print)

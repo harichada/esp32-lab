@@ -1,0 +1,44 @@
+/* Afterglow skin: per-screen fixes that tokens cannot do. One commented block per screen of the plan.
+   Never: wire colours, LED or part artwork, breadboard art, 3D scene materials, code syntax colours. */
+
+/* 4. Workbench 2D editor: only the canvas backdrop. The dot grid reads from --canvas/--grid. */
+html[data-skin="afterglow"]:root:root:root:root :is(#stage,#stageWrap,.stage-wrap){background:var(--canvas)}
+
+/* 5. Schematic: keep symbols readable on the dark sheet; the Tidy layout stays the default (no layout rule here). */
+html[data-skin="afterglow"]:root:root:root:root #stageSch{background:#0c1018}
+
+/* 6. 3D view: overlay buttons only; the scene is drawn by three.js and is left alone. */
+html[data-skin="afterglow"]:root:root:root:root :is(#stage3d) .v3d-exit,html[data-skin="afterglow"]:root:root:root:root :is(#stage3d) .v3d-loading{background:var(--ag-glass);color:var(--ag-ink);border:1px solid var(--ag-line2)}
+
+/* 10. Parts panel and 17. Parts list use the --x-* tokens; search box glass. */
+html[data-skin="afterglow"]:root:root:root:root #palette.plib input[type="search"]{background:#0b0f16}
+
+/* 12-18. Dock tabs: frames only. Serial, network log and build output stay plain high-contrast text areas. */
+html[data-skin="afterglow"]:root:root:root:root :is(#tab-serial,#tab-build,#tab-net) :is(pre,textarea,.log,.out){background:#05070b;color:#e6eaf0;border-color:var(--ag-line)}
+/* 16. Scope keeps its own dark canvas; give it a hairline frame. */
+html[data-skin="afterglow"]:root:root:root:root #tab-scope canvas{border:1px solid var(--ag-line)}
+
+/* 16. Scope channel cards: channels that are off were dimmed with opacity, which made their labels unreadable on the
+   dark panel. Keep full opacity, lift the label, and mark "off" with a dashed edge instead. */
+html[data-skin="afterglow"]:root:root:root:root .ich{opacity:1}
+html[data-skin="afterglow"]:root:root:root:root .ich-src{color:#c0c8d4}
+html[data-skin="afterglow"]:root:root:root:root .ich:not(.on){border-style:dashed}
+html[data-skin="afterglow"]:root:root:root:root .ich:not(.on) .ich-src{color:#a6afbd}
+
+/* 18. Compile hints: errors as a soft red panel with light text. */
+html[data-skin="afterglow"]:root:root:root:root :is(.chint,.compile-hint,#compileHint){background:#2a1416;color:#ffd9d3;border-color:#5a2a2c}
+
+/* 19. About tab and legal footer */
+html[data-skin="afterglow"]:root:root:root:root #legalFoot{background:transparent;color:var(--ag-dim)}
+html[data-skin="afterglow"]:root:root:root:root #legalFoot a{color:var(--ag-mist)}
+
+/* 21. Examples dialog: glass sheet over a dim backdrop. Card art keeps its light paper (--x-art). */
+html[data-skin="afterglow"]:root:root:root:root #exBrowser{background:rgba(3,5,9,.7);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+
+/* 33. Storage-full alert: its style is added by JavaScript with dark colours; align it with the skin. */
+html[data-skin="afterglow"]:root:root:root:root #storageFull{background:rgba(10,13,20,.96)!important;color:var(--ag-ink)!important;border:1px solid var(--ag-line2)!important}
+
+/* 34. Staging banner keeps its own amber style on purpose: it marks the test copy. */
+
+/* 35. Phone: dock and sheets as glass; 44px touch targets unchanged. */
+html[data-skin="afterglow"]:root:root:root:root body.m :is(#mDial,#mMore,#mPartMenu,#mSel){background:rgba(10,13,20,.95);color:var(--ag-ink);border-color:var(--ag-line2)}

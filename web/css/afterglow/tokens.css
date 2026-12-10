@@ -1,0 +1,63 @@
+/* Afterglow skin: tokens. Loaded only when the server sets SIM_THEME=afterglow (css/afterglow/afterglow.css),
+   and every rule is scoped to html[data-skin="afterglow"], so with the flag off nothing here can apply.
+   Look: a misty blue-black space, one amber accent, big light type, a mono HUD, dark glass panels.
+   The existing token families point at Afterglow colours: --bench-*, --hud-*, --h-* (home), --x-* (examples, parts).
+   Circuit artwork (wires, LEDs, parts, breadboard), wire colours and the code syntax colours are not remapped. */
+@font-face{font-family:"Hanken Grotesk";src:url("../../fonts/HankenGrotesk-var.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("../../fonts/JetBrainsMono-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("../../fonts/JetBrainsMono-500.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("../../fonts/JetBrainsMono-600.woff2") format("woff2");font-weight:600 800;font-display:swap}
+
+html[data-skin="afterglow"]:root:root:root:root,html[data-skin="afterglow"]:root:root:root:root[data-theme],html[data-skin="afterglow"]:root:root:root:root[data-ui]{
+  --ag-bg:#06080d;--ag-deep:#0a0d14;--ag-raised:#10141c;--ag-low:#161b25;--ag-hover:#1b212c;
+  --ag-ink:#eef1f6;--ag-mist:#c0c8d4;--ag-dim:#a6afbd;
+  --ag-rule:#262d3a;--ag-rule2:#3b4456;--ag-line:rgba(196,210,230,.14);--ag-line2:rgba(196,210,230,.26);
+  --ag-acc:#ffb24a;--ag-acc2:#ffc874;--ag-acc-soft:#2a2115;--ag-acc-glow:rgba(255,178,74,.35);--ag-on-acc:#07090e;
+  --ag-glass:rgba(10,13,20,.74);--ag-glass-solid:#0c1018;--ag-blur:16px;
+  --ag-ok:#8fe0b0;--ag-warn:#ffc874;--ag-err:#ff9d90;
+  --ag-sans:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ag-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ag-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 50px -20px rgba(0,0,0,.8);
+
+  /* shared workbench tokens (css/workbench.css) */
+  --bench-paper:var(--ag-deep);--bench-raised:var(--ag-raised);--bench-low:var(--ag-low);--bench-hover:var(--ag-hover);
+  --bench-ink:var(--ag-ink);--bench-secondary:var(--ag-mist);--bench-muted:var(--ag-dim);
+  --bench-rule:var(--ag-rule);--bench-strong-rule:var(--ag-rule2);
+  --bench-teal:var(--ag-acc);--bench-teal-ink:var(--ag-acc);--bench-teal-soft:var(--ag-acc-soft);
+  --bench-sans:var(--ag-sans);--bench-serif:var(--ag-sans);--bench-mono:var(--ag-mono);
+  --bench-shadow:var(--ag-shadow);--bench-dialog-shadow:0 30px 80px -24px rgba(0,0,0,.9),0 0 0 1px var(--ag-line);
+  --canvas:#0c1018;--grid:#222937;--grid2:#2b3343;
+  --ok:var(--ag-ok);--warn:var(--ag-warn);--err:var(--ag-err);
+  --signal-bg:#16271f;--fault-bg:#33191a;--hair:rgba(196,210,230,.08);
+  color-scheme:dark;scrollbar-color:var(--ag-rule2) transparent;
+
+  /* Glass HUD tokens (css/hud/tokens.css) */
+  --hud-canvas:var(--ag-bg);--hud-grid:#222937;
+  --hud-panel:var(--ag-glass);--hud-panel-solid:var(--ag-glass-solid);
+  --hud-border:var(--ag-line);--hud-border-strong:rgba(196,210,230,.45);
+  --hud-text:var(--ag-ink);--hud-muted:var(--ag-dim);--hud-accent:var(--ag-acc);
+  --hud-tint:rgba(255,178,74,.10);--hud-tint-strong:rgba(255,178,74,.18);
+  --hud-ink:var(--ag-mist);--hud-emerald:var(--ag-ok);--hud-amber:var(--ag-acc2);--hud-crimson:var(--ag-err);
+  --hud-on-accent:var(--ag-on-acc);--hud-radius:10px;--hud-radius-s:6px;--hud-blur:var(--ag-blur);
+  --hud-sans:var(--ag-sans);--hud-mono:var(--ag-mono);
+  --hud-shadow:0 18px 50px -18px rgba(0,0,0,.85);
+}
+/* Home page tokens (css/home.css, scoped to #home) */
+html[data-skin="afterglow"] #home,html[data-skin="afterglow"] #home[data-tone]{
+  --h-paper:transparent;--h-raised:rgba(12,16,24,.72);--h-low:rgba(22,27,37,.8);--h-ink:#eef1f6;--h-second:#c0c8d4;--h-muted:#a6afbd;
+  --h-rule:rgba(196,210,230,.16);--h-teal:#ffb24a;--h-teal-ink:#ffc874;--h-teal-soft:rgba(255,178,74,.14);--h-on-ink:#07090e;
+  --h-sans:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--h-serif:var(--h-sans);
+  --h-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+/* Examples dialog and Parts library / Parts list tokens (css/examples-browser.css, css/parts.css).
+   --x-art and --x-well stay as they are: they sit behind circuit artwork. */
+html[data-skin="afterglow"] #exBrowser,html[data-skin="afterglow"] #exBrowser[data-tone]{
+  --x-paper:#0c1018;--x-raised:#121722;--x-low:#181e2a;--x-ink:#eef1f6;--x-second:#c0c8d4;--x-muted:#a6afbd;--x-rule:#283041;
+  --x-teal:#ffb24a;--x-teal-ink:#ffc874;--x-teal-soft:#2a2115;--x-warn:#ff9d90;
+  --x-sans:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html[data-skin="afterglow"]:root #palette.plib,html[data-skin="afterglow"]:root .bom-x-tab{
+  --x-paper:#0c1018;--x-raised:#121722;--x-low:#181e2a;--x-ink:#eef1f6;--x-second:#c0c8d4;--x-muted:#a6afbd;--x-rule:#283041;
+  --x-teal:#ffb24a;--x-teal-ink:#ffc874;--x-teal-soft:#2a2115;--x-on-teal:#07090e;
+  --x-sans:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
