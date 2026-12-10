@@ -186,7 +186,74 @@
     return { removed: gone.size, stillJoined: stillJoined };
   }
 
-  const api = { key: key, nodes: nodes, whole: whole, partOf: partOf, pinsOf: pinsOf, pointOf: pointOf, canConnect: canConnect, connect: connect, colorFor: colorFor, wiresAt: wiresAt, disconnectPin: disconnectPin, netPins: netPins, netWires: netWires, deleteNet: deleteNet };
+  /**
+   * Wires that lead nowhere: one end is on the circuit, and past it there is no pin of any part. A jumper left
+   * in an empty breadboard row when its part was removed is one; so is every wire of a chain hanging off it.
+   * Each group is one loose branch: `at` is the point of the pin it hangs from (a pin in the same row first, else
+   * any pin it is connected to), or null when nothing it touches has a pin at all (`adrift`).
+   * @param {any} proj @returns {{ wires: any[], at: { x: number, y: number } | null, adrift: boolean }[]}
+   */
+  function loose(proj) {
+    const P = parts(), find = nodes(proj, false), all = nodes(proj);
+    /** @type {Map<string, { x: number, y: number }>} */ const pinAt = new Map(), pinNear = new Map();
+    for (const part of (proj && proj.parts) || []) {
+      const d = part && part.type !== 'breadboard' && P.T[part.type];
+      if (!d || !d.pins) continue;
+      let pins = [];
+      try { pins = d.pins(part) || []; } catch (err) { continue; }
+      for (const pin of pins) {
+        const w = P.pinWorld(part, pin), k = key(w.x, w.y), here = { x: w.x, y: w.y };
+        if (!pinAt.has(find(k))) pinAt.set(find(k), here);
+        if (!pinNear.has(all(k))) pinNear.set(all(k), here);
+      }
+    }
+    const edges = whole(proj).map((/** @type {any} */ w) => ({ w: w, a: find(key(w.a.x, w.a.y)), b: find(key(w.b.x, w.b.y)), loose: false })).filter((e) => e.a !== e.b);
+    /** @type {Map<string, any[]>} */ const by = new Map();
+    /** @type {Map<string, number>} */ const deg = new Map();
+    for (const e of edges) for (const r of [e.a, e.b]) { if (!by.has(r)) by.set(r, []); /** @type {any[]} */ (by.get(r)).push(e); deg.set(r, (deg.get(r) || 0) + 1); }
+    // A place with no pin and one wire is a dead end: that wire is loose, which may make the place at its other end a dead end too.
+    const dead = (/** @type {string} */ r) => !pinAt.has(r) && deg.get(r) === 1;
+    const todo = [...by.keys()].filter(dead);
+    while (todo.length) {
+      const r = /** @type {string} */ (todo.pop());
+      if (!dead(r)) continue;
+      const e = /** @type {any[]} */ (by.get(r)).find((x) => !x.loose);
+      if (!e) continue;
+      e.loose = true;
+      for (const q of [e.a, e.b]) { deg.set(q, (deg.get(q) || 1) - 1); if (dead(q)) todo.push(q); }
+    }
+    // Loose wires that meet at a place with nothing else on it are one branch.
+    const out = [], seen = new Set();
+    const empty = (/** @type {string} */ r) => !pinAt.has(r) && !deg.get(r);
+    for (const first of edges) {
+      if (!first.loose || seen.has(first)) continue;
+      const group = [], stack = [first];
+      /** @type {string | null} */ let hold = null;
+      seen.add(first);
+      while (stack.length) {
+        const e = /** @type {any} */ (stack.pop());
+        group.push(e.w);
+        for (const r of [e.a, e.b]) {
+          if (!empty(r)) { hold = r; continue; }
+          for (const n of /** @type {any[]} */ (by.get(r))) if (n.loose && !seen.has(n)) { seen.add(n); stack.push(n); }
+        }
+      }
+      const at = hold === null ? null : pinAt.get(hold) || pinNear.get(all(hold)) || null;
+      out.push({ wires: group, at: at ? { x: at.x, y: at.y } : null, adrift: hold === null });
+    }
+    return out;
+  }
+  /** Remove the loose branch a wire belongs to. @param {any} proj @param {any} wire the wire itself, or its id @returns {number} how many wires were removed */
+  function removeLoose(proj, wire) {
+    const mine = wire && typeof wire === 'object' ? (/** @type {any} */ w) => w === wire : (/** @type {any} */ w) => String(w.id) === String(wire);   // ids in a file may be numbers, or repeated
+    const branch = loose(proj).find((b) => b.wires.some(mine));
+    if (!branch) return 0;
+    const gone = new Set(branch.wires);
+    proj.wires = proj.wires.filter((/** @type {any} */ w) => !gone.has(w));
+    return gone.size;
+  }
+
+  const api = { loose: loose, removeLoose: removeLoose, key: key, nodes: nodes, whole: whole, partOf: partOf, pinsOf: pinsOf, pointOf: pointOf, canConnect: canConnect, connect: connect, colorFor: colorFor, wiresAt: wiresAt, disconnectPin: disconnectPin, netPins: netPins, netWires: netWires, deleteNet: deleteNet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SchEditOps = api;
 })(typeof window !== 'undefined' ? window : globalThis);

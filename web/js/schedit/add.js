@@ -146,8 +146,16 @@
     function removeSelected() {
       const ids = api.selection();
       if (!ids.length) return false;
-      const n = api.edit((/** @type {any} */ proj) => PartOps.removeParts(proj, ids), 'parts');
-      if (n) { api.select([], null); if (api.tell) api.tell(n === 1 ? 'Deleted ' + ids[0] + '.' : 'Deleted ' + n + ' parts.'); }
+      const hanging = (/** @type {any} */ proj) => root.SchEditOps.loose(proj).filter((/** @type {any} */ b) => !b.adrift).length;
+      let left = 0;
+      const n = api.edit((/** @type {any} */ proj) => { const was = hanging(proj), done = PartOps.removeParts(proj, ids); left = Math.max(0, hanging(proj) - was); return done; }, 'parts');
+      if (n) {
+        api.select([], null);
+        const what = n === 1 ? 'Deleted ' + ids[0] : 'Deleted ' + n + ' parts';
+        const loose = left ? (left === 1 ? '1 wire is now loose' : left + ' wires are now loose') + ', shown in red' : '';
+        if (loose) api.say(what + ' · ' + loose);              // the wires stay, as on a real board: say so
+        if (api.tell) api.tell(what + '.' + (loose ? ' ' + loose + '.' : ''));
+      }
       return true;
     }
     /** @param {string[]} ids @param {number} [step] how many grid offsets from the originals */

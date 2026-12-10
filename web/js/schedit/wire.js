@@ -21,7 +21,8 @@
    */
   function attach(app, view, api) {
     const doc = root.document, svg = view.svg;
-    /** @type {{ a: { pid: string, pin: string }, pts: { x: number, y: number }[], at: { x: number, y: number } | null } | null} */
+    /** `takes` is a loose wire this one replaces when it is finished (js/schedit/loose.js).
+     * @type {{ a: { pid: string, pin: string }, pts: { x: number, y: number }[], at: { x: number, y: number } | null, takes?: any } | null} */
     let wiring = null;
     /** @type {number | null} */ let netSel = null;
     /** A pin on the selected net. Net numbers change when the circuit does, so the net is found again from this pin on every paint.
@@ -112,11 +113,12 @@
       wiring.at = t ? { x: t.x, y: t.y } : { x: Model.snap(p.x), y: Model.snap(p.y) };
       drawBand();
     };
-    /** @param {{ pid: string, pin: string }} at */
-    function begin(at) {
+    /** @param {{ pid: string, pin: string }} at @param {any} [takes] a loose wire the new one replaces */
+    function begin(at, takes) {
+      if (!termAt(at)) return;
       netSel = null; markNet();
       api.select([], null);
-      wiring = { a: at, pts: [], at: null };
+      wiring = { a: at, pts: [], at: null, takes: takes || null };
       svg.addEventListener('pointermove', follow);
       setHint(HINT);
       markTargets(); drawBand();
@@ -134,12 +136,13 @@
     /** @param {{ pid: string, pin: string }} at */
     function finish(at) {
       if (!wiring) return;
-      const a = wiring.a, corners = wiring.pts.slice(), verdict = Ops.canConnect(app.proj, view.model, a, at);
+      const a = wiring.a, corners = wiring.pts.slice(), takes = wiring.takes || null, verdict = Ops.canConnect(app.proj, view.model, a, at);
       if (!verdict.ok) { api.say(verdict.why); return; }
       cancel();
       const made = api.edit((/** @type {any} */ proj) => {
         const wire = Ops.connect(proj, a, at);
         if (wire && corners.length && root.SchEditRoute) root.SchEditRoute.setCorners(wire, corners);   // the wire is drawn through the corners that were clicked
+        if (wire && takes) Ops.removeLoose(proj, takes);          // the loose wire's free end has been carried to this pin
         return wire ? 1 : 0;
       }, true);
       if (!made && !app.readOnly) api.say('That connection could not be made.');   // a read-only example has already asked to make a copy
@@ -177,7 +180,7 @@
      * @param {any} e @returns {{ pid: string, pin: string } | null} */
     function nearPin(e) {
       if (e.pointerType !== 'touch') return null;
-      const body = !wiring && !!(e.target && e.target.closest && e.target.closest('.sch-sym, .sch-hitnet'));   // a tap on a part or a drawn wire is theirs unless it is right at a pin
+      const body = !wiring && !!(e.target && e.target.closest && e.target.closest('.sch-sym, .sch-hitnet, .sch-loose'));   // a tap on a part or a drawn wire is theirs unless it is right at a pin
       const p = api.sheetAt(e), reach = (body ? NEAR_BODY_PX : NEAR_PX) / (view.view.s || 1);
       let best = null, bd = reach;
       for (const sym of view.model ? view.model.symbols : []) for (const t of sym.terms) {
@@ -245,13 +248,13 @@
       if (netSel !== null) { const t = netPin ? termAt(netPin) : null; netSel = t && t.net !== undefined ? t.net : null; if (netSel === null) netPin = null; }
       markTargets(); drawBand(); markNet();
     }
-    function reset() { cancel(); netSel = null; }
+    function reset() { cancel(); if (netSel !== null) { netSel = null; markNet(); } }
     /** What a press on a pin does, for the keyboard: start a wire there, or end the one in hand. @param {{ pid: string, pin: string }} at */
     function activate(at) { if (!termAt(at)) return; if (wiring) finish(at); else begin(at); }
     /** Take the wires off a pin without starting a wire first. @param {{ pid: string, pin: string }} at */
     function disconnect(at) { if (!termAt(at)) return; if (!wiring || wiring.a.pid !== at.pid || wiring.a.pin !== at.pin) { cancel(); wiring = { a: at, pts: [], at: null }; } key({ key: 'Delete' }); }
 
-    return { pointer: pointer, key: key, painted: painted, reset: reset, activate: activate, disconnect: disconnect, state: () => ({ wiring: wiring ? { a: wiring.a, pts: wiring.pts.slice() } : null, net: netSel }) };
+    return { pointer: pointer, key: key, painted: painted, reset: reset, activate: activate, begin: begin, disconnect: disconnect, state: () => ({ wiring: wiring ? { a: wiring.a, pts: wiring.pts.slice() } : null, net: netSel }) };
   }
 
   root.SchEditWire = { attach: attach, HINT: HINT };

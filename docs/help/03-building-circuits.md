@@ -106,12 +106,14 @@ Editing works in the **Tidy** arrangement.
 | Duplicate | Ctrl+D (Cmd+D on a Mac) | Tap **Duplicate** |
 | Delete a part | Select it and press Delete | Select it and tap **Delete** |
 | Change a value | Select the part and use the **Inspector** | The same |
+| Fix a loose wire (shown in red) | Click it, then press Delete. Or click it, press C (or choose **Connect**), then click the pin it should go to | Tap it, then **Delete wire** or **Connect** |
 | Undo or redo | Ctrl+Z, Ctrl+Y | The undo and redo buttons |
 
 Things to know:
 
 - A part you add in the schematic also appears in the breadboard view, in a free spot where it touches nothing. It is connected only by the wires you draw.
 - A connection you make is an ordinary wire. You will see it in the breadboard view too.
+- When you delete a part, its wires stay, as jumpers do on a real board. A wire that now leads nowhere is drawn as a short dashed red line with a ring at its end, on the pin it still hangs from. It does no harm on its own, but the next part placed where its free end sits would be connected to it. Delete it, or connect it to the pin you meant.
 - Parts that share a breadboard row are connected by the row, not by a wire. To separate them, move one of them in the breadboard view.
 - Turning a symbol changes the drawing only. Boards and chips stay upright so their pin names are readable.
 - Once you move something, the schematic keeps your arrangement and saves it with the project. **Re-tidy**, next to **Fit all**, puts every part back in the neat arrangement. You can undo it.

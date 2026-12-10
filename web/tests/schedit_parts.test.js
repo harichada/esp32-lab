@@ -67,7 +67,7 @@ test('a type with no symbol is not added from the schematic, and an unknown type
   assert.equal(proj.parts.length, n);
 });
 
-test('removing a part takes the wires that would lead nowhere, and leaves the ones that still reach something', () => {
+test('removing a part leaves its wires hanging from the pins they still reach, as the breadboard view does', () => {
   const proj = example('blink');
   const r = PartOps.addPart(proj, 'resistor'), led = PartOps.addPart(proj, 'led');
   // Seat them off the board so their wires end on bare pins.
@@ -76,24 +76,27 @@ test('removing a part takes the wires that would lead nowhere, and leaves the on
   Ops.connect(proj, { pid: r.id, pin: '2' }, { pid: led.id, pin: 'A' });
   Ops.connect(proj, { pid: 'esp', pin: 'D4' }, { pid: r.id, pin: '1' });
   const n = proj.wires.length;
+  assert.equal(Ops.loose(proj).length, 0);
   assert.equal(PartOps.removeParts(proj, [r.id]), 1);
-  assert.equal(proj.wires.length, n - 2, 'both wires had an end on the removed resistor');
+  assert.equal(proj.wires.length, n, 'both wires stay: one hangs from the LED, one from D4');
+  assert.equal(Ops.loose(proj).length, 2);
   assert.equal(PartOps.removeParts(proj, [r.id, 'ghost']), 0);
-  // The Blink resistor sits in breadboard rows. The jumper from D2 reached only its first leg: it goes.
-  // The ground jumpers reach the LED and the board: they stay.
+  // The Blink resistor sits in breadboard rows. The jumper from D2 reached only its first leg: it is now loose.
   const held = proj.wires.length;
   assert.equal(PartOps.removeParts(proj, ['R1']), 1);
-  assert.equal(proj.wires.length, held - 1);
+  assert.equal(proj.wires.length, held);
+  assert.equal(Ops.loose(proj).length, 3);
   m = settle(proj);
   assert.equal(term(m, 'LED1', 'C').net, 0, 'the LED is still grounded');
-  // A second LED leg in the same row keeps the jumper: removing one of two parts in a row leaves the wire for the other.
+  assert.equal(sym(m, 'R1'), undefined);
+  assert.notEqual(term(m, 'esp', 'D2').net, term(m, 'LED1', 'A').net, 'the LED is no longer driven');
+  // A second part in the same rows keeps the jumper in use: nothing is loose.
   const two = example('blink'), twin = clone(two.parts.find((p) => p.id === 'R1'));
   twin.id = 'R7'; two.parts.push(twin);                           // same holes as R1
   const n2 = two.wires.length;
   assert.equal(PartOps.removeParts(two, ['R1']), 1);
-  assert.equal(two.wires.length, n2, 'R7 still uses the jumper');
-  assert.equal(sym(m, 'R1'), undefined);
-  assert.notEqual(term(m, 'esp', 'D2').net, term(m, 'LED1', 'A').net, 'the LED is no longer driven');
+  assert.equal(two.wires.length, n2);
+  assert.equal(Ops.loose(two).length, 0, 'R7 still uses the jumper');
 });
 
 test('duplicating wired parts copies the wire between the copies and connects nothing to the originals', () => {
@@ -175,17 +178,32 @@ test('the copy limit is the import limit', () => {
   assert.deepEqual([Number(m[1]), Number(m[2])], [PartOps.MOST.parts, PartOps.MOST.wires]);
 });
 
-test('a chain of jumpers that only served the removed part goes with it; a second paste lands further on', () => {
+test('a chain of jumpers left by a removed part is one loose branch; wires left touching no pin go; a second paste lands further on', () => {
   const proj = { name: 'Chain', mode: 'js', code: '', parts: [clone(example('blink').parts.find((p) => p.type === 'esp32'))], wires: [] };
-  const r = PartOps.addPart(proj, 'resistor');
+  const r = PartOps.addPart(proj, 'resistor'), r2 = PartOps.addPart(proj, 'resistor');
   const at = Ops.pointOf(proj, { pid: r.id, pin: '1' }), d2 = Ops.pointOf(proj, { pid: 'esp', pin: 'D2' });
-  // resistor leg - J - K - board pin D2: with the resistor gone, each wire in turn leads nowhere, so the chain goes.
+  // resistor leg - a - b - c - board pin D2
   proj.wires.push({ id: 'a', a: { ...at }, b: { x: 2000, y: 2000 }, pts: [], color: 'green' });
   proj.wires.push({ id: 'b', a: { x: 2000, y: 2000 }, b: { x: 2100, y: 2000 }, pts: [], color: 'green' });
   proj.wires.push({ id: 'c', a: { x: 2100, y: 2000 }, b: { ...d2 }, pts: [], color: 'green' });
   proj.wires.push({ id: 'keep', a: Ops.pointOf(proj, { pid: 'esp', pin: 'D4' }), b: Ops.pointOf(proj, { pid: 'esp', pin: 'D5' }), pts: [], color: 'green' });
+  // the two resistors' other legs joined by one wire, and a jumper between two empty places that was there all along
+  proj.wires.push({ id: 'pair', a: Ops.pointOf(proj, { pid: r.id, pin: '2' }), b: Ops.pointOf(proj, { pid: r2.id, pin: '2' }), pts: [], color: 'green' });
+  proj.wires.push({ id: 'old', a: { x: 3000, y: 3000 }, b: { x: 3100, y: 3000 }, pts: [], color: 'green' });
+  assert.deepEqual(Ops.loose(proj).map((b) => [b.wires.map((w) => w.id), b.adrift]), [[['old'], true]]);
   assert.equal(PartOps.removeParts(proj, [r.id]), 1);
-  assert.deepEqual(proj.wires.map((w) => w.id), ['keep']);
+  assert.deepEqual(proj.wires.map((w) => w.id), ['a', 'b', 'c', 'keep', 'pair', 'old']);
+  const hang = Ops.loose(proj).filter((b) => !b.adrift);
+  assert.deepEqual(hang.map((b) => b.wires.map((w) => w.id).sort()), [['a', 'b', 'c'], ['pair']]);
+  assert.deepEqual(hang[0].at, d2, 'the chain hangs from D2');
+  assert.deepEqual(hang[1].at, Ops.pointOf(proj, { pid: r2.id, pin: '2' }));
+  // Removing the other resistor leaves "pair" touching no pin: it goes. "old" was like that before and stays.
+  assert.equal(PartOps.removeParts(proj, [r2.id]), 1);
+  assert.deepEqual(proj.wires.map((w) => w.id), ['a', 'b', 'c', 'keep', 'old']);
+  // Removing a loose branch takes all of it, by any of its wires, and nothing else.
+  assert.equal(Ops.removeLoose(proj, 'keep'), 0);
+  assert.equal(Ops.removeLoose(proj, 'b'), 3);
+  assert.deepEqual(proj.wires.map((w) => w.id), ['keep', 'old']);
 
   const two = example('blink');
   Model.pinAll(two, settle(two));
