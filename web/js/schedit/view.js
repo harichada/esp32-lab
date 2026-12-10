@@ -51,11 +51,12 @@
     }
 
     /** Other parts of schematic editing (wiring) that take presses and keys before selecting and moving do.
-     * @type {{ pointer?: (e: any) => boolean, key?: (e: any) => boolean, painted?: () => void, reset?: () => void }[]} */
+     * @type {{ pointer?: (e: any) => boolean, key?: (e: any) => boolean, chord?: (e: any) => boolean, painted?: () => void, reset?: () => void }[]} */
     const plugins = [];
 
     /** One undoable change to the project. @param {(proj: any) => number} change
-     * @param {boolean} [topo] the change joins or separates pins @returns {number} what it changed */
+     * @param {boolean | 'parts'} [topo] the change joins or separates pins; 'parts' when it adds or removes parts
+     * @returns {number} what it changed */
     function edit(change, topo) {
       const ed = app.editor;
       if (ed.hooks.beforeEdit && ed.hooks.beforeEdit() === false) return 0;   // a read-only example that was not copied
@@ -67,7 +68,8 @@
       const pinned = Model.pinAll(proj, view.model);
       const n = change(proj);
       if (!pinned && !n) { ed.undoS.pop(); ed.redoS = redo; return 0; }      // nothing changed: no undo step, no save
-      if (topo && typeof ed.renderWires === 'function') ed.renderWires();    // the breadboard view draws the same wires
+      if (topo === 'parts' && typeof ed.render === 'function') { if (typeof ed._growBoard === 'function') ed._growBoard(); ed.render(); }   // the breadboard view shows the same parts
+      else if (topo && typeof ed.renderWires === 'function') ed.renderWires();    // and the same wires
       ed.hooks.changed(!!topo);
       view.rebuild(false);                                                    // the next key press reads this layout
       return n;
@@ -243,10 +245,20 @@
       view.svg.classList.toggle('sch-edit', editable());
     }
 
-    const api = { key: key, on: on, editable: editable, selection: () => [...sel], select: setSel, sync: syncChrome, edit: edit, say: say, sheetAt: sheetAt };
+    /** Ctrl/Cmd shortcuts (copy, paste, duplicate, select all) while the schematic is being edited. @param {any} e */
+    function chord(e) {
+      if (!editable() || !(e.ctrlKey || e.metaKey) || e.altKey) return false;
+      for (const p of plugins) if (p.chord && p.chord(e)) return true;
+      return false;
+    }
+    const api = { chord: chord, key: key, on: on, editable: editable, selection: () => [...sel], select: setSel, sync: syncChrome, edit: edit, say: say, sheetAt: sheetAt };
     view._schedit = api;
     app.schedit = api;
-    if (root.SchEditWire) plugins.push(root.SchEditWire.attach(app, view, api));
+    // A part in hand comes first: its click places the part, whatever is under the pointer.
+    const wirePlugin = root.SchEditWire ? root.SchEditWire.attach(app, view, api) : null;
+    /** @type {any} */ (api).wire = wirePlugin;
+    if (root.SchEditAdd) plugins.push(root.SchEditAdd.attach(app, view, api));
+    if (wirePlugin) plugins.push(wirePlugin);
     syncChrome();
     return api;
   }

@@ -19,3 +19,9 @@
 #stageSch .sch-rubber{fill:none;stroke:var(--acc,#3b82f6);stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none}
 #stageSch.sch-edit .sch-hitnet{cursor:pointer}
 #stageSch.sch-edit .sch-hitnet.sel{stroke:var(--acc,#3b82f6);stroke-opacity:.38}
+
+/* Adding a part (js/schedit/add.js): the outline that follows the pointer until the sheet is clicked. */
+#stageSch.sch-placing{cursor:copy}
+#stageSch .sch-ghost{pointer-events:none}
+#stageSch .sch-ghost rect{fill:var(--acc-bg,rgba(80,160,255,.12));stroke:var(--acc,#3b82f6);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+#stageSch .sch-ghost text{fill:var(--txt,currentColor);font-size:9px}

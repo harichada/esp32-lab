@@ -33,12 +33,12 @@ async function open(page: Page, url: string, o: { switches?: string; size?: { wi
   return { errors };
 }
 /** Open the schematic in its Tidy arrangement and wait until it is drawn. */
-async function schematic(page: Page) {
+async function schematic(page: Page, least = 2) {
   const hud = await page.evaluate(() => document.documentElement.getAttribute('data-ui') === '6');
   if (hud) await page.locator('#hudViewSwitch [data-hview="sch"]').click();
   else await page.locator('#bViewSch').click();
   await expect(page.locator('body')).toHaveClass(/\bviewsch\b/);
-  await expect.poll(() => page.evaluate(() => ((window as unknown as Lab).app.schematic?.model?.symbols || []).length)).toBeGreaterThan(1);
+  await expect.poll(() => page.evaluate(() => ((window as unknown as Lab).app.schematic?.model?.symbols || []).length)).toBeGreaterThanOrEqual(least);
   await frames(page);
 }
 const frames = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
@@ -491,4 +491,221 @@ test('breadboard view, switch on: two wired parts dragged together keep their wi
   expect(out.warnings).toBe(0);
   expect(out.a).toEqual(out.wantA);
   expect(out.b).toEqual(out.wantB);
+});
+
+// ---- phase 3: parts ----
+const BLANK = '/?ui=6&ex=blank&resume=0#workbench';
+const JS_BLINK = 'function setup(){ pinMode(2, OUTPUT); }\nfunction loop(){ digitalWrite(2, HIGH); delay(300); digitalWrite(2, LOW); delay(300); }';
+/** A point of the page over the empty sheet, a number of sheet units right of and below a symbol's corner. */
+async function sheetPoint(page: Page, id: string, dx: number, dy: number) {
+  const b = (await hit(page, id).boundingBox())!, s = await scale(page);
+  return { x: b.x + b.width + dx * s, y: b.y + dy * s };
+}
+/** Click the sheet itself: the Inspector can lie over it, so the press and release go to the drawing. */
+async function clickSheet(page: Page, at: { x: number; y: number }) {
+  const o = { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true, clientX: at.x, clientY: at.y };
+  await page.locator('#stageSch').dispatchEvent('pointerdown', o);
+  await page.locator('#stageSch').dispatchEvent('pointerup', o);
+  await frames(page);
+}
+const partIds = (page: Page) => page.evaluate(() => ((window as unknown as Lab).app.proj.parts as any[]).map((p) => p.id as string));
+/** Pick a part in the parts list, as a click on its row does. */
+const pick = (page: Page, type: string) => page.evaluate((t) => (document.querySelector('.pitem[data-type="' + t + '"]') as HTMLElement).click(), type);
+const pressKey = async (page: Page, key: string) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.keyboard.press(key); await frames(page); };
+const circuit = (page: Page) => page.evaluate(() => {
+  const m = (window as unknown as Lab).app.schematic.model, nets = new Map<number, string[]>();
+  for (const s of m.symbols) for (const t of s.terms) { if (!nets.has(t.net)) nets.set(t.net, []); nets.get(t.net)!.push(s.id + ':' + t.name); }
+  return [...nets.values()].filter((g) => g.length > 1).map((g) => g.sort().join(' ')).sort();
+});
+
+test('on: Blink built entirely in the schematic runs, the LED toggles, and it is the same circuit after save and reopen', async ({ page }) => {
+  test.setTimeout(90_000);
+  const { errors } = await open(page, BLANK, { switches: 'schedit=1' });
+  await schematic(page, 1);
+  // A JavaScript sketch, so the run needs no compiler.
+  await page.evaluate((code) => {
+    const mode = document.querySelector('#selMode') as HTMLSelectElement;
+    mode.value = 'js'; mode.dispatchEvent(new Event('change', { bubbles: true }));
+    const box = document.querySelector('#code') as HTMLTextAreaElement;
+    box.value = code; box.dispatchEvent(new Event('input', { bubbles: true }));
+  }, JS_BLINK);
+  expect(await page.evaluate(() => (window as unknown as Lab).app.proj.mode)).toBe('js');
+  const had = await partIds(page);
+
+  // Click-to-place: pick the resistor in the parts list, then click the sheet.
+  await pick(page, 'resistor');
+  await expect(page.locator('#stageSch')).toHaveClass(/\bsch-placing\b/);
+  await expect(page.locator('.hint').filter({ hasText: 'Click the sheet to place' }).first()).toBeVisible();
+  expect(await partIds(page)).toEqual(had);                         // nothing is added until the sheet is clicked
+  await clickSheet(page, await sheetPoint(page, 'esp', 80, 40));
+  const rid = (await partIds(page)).find((id) => !had.includes(id))!;
+  expect(rid).toBeTruthy();
+  await expect(page.locator('#stageSch')).not.toHaveClass(/\bsch-placing\b/);
+  expect(await page.evaluate(() => (window as unknown as Lab).app.schedit.selection())).toEqual([rid]);
+
+  // Drag-to-place: the LED is dropped on the sheet from the parts list.
+  const drop = await sheetPoint(page, 'esp', 200, 40);
+  await page.evaluate((at) => {
+    const dt = new DataTransfer(); dt.setData('text/x-part', 'led');
+    const svg = document.querySelector('#stageSch')!;
+    const over = new DragEvent('dragover', { dataTransfer: dt, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true });
+    svg.dispatchEvent(over);
+    if (!over.defaultPrevented) throw new Error('the sheet did not accept the drag');
+    svg.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
+  }, drop);
+  await frames(page);
+  const lid = (await partIds(page)).find((id) => !had.includes(id) && id !== rid)!;
+  expect(lid).toBeTruthy();
+  // Both are real parts in the breadboard view, connected to nothing, and drawn where they were put.
+  await expect(page.locator(`#stage .part[data-id="${rid}"]`)).toHaveCount(1);
+  await expect(page.locator(`#stage .part[data-id="${lid}"]`)).toHaveCount(1);
+  for (const g of await circuit(page)) { expect(g).not.toContain(rid + ':'); expect(g).not.toContain(lid + ':'); }
+  const syms = await symbols(page);
+  expect(byId(syms, lid).x).toBeGreaterThan(byId(syms, rid).x);
+
+  // Wire it: D2 - resistor - LED - GND.
+  for (const [a, b] of [[{ pid: 'esp', pin: 'D2' }, { pid: rid, pin: '1' }], [{ pid: rid, pin: '2' }, { pid: lid, pin: 'A' }], [{ pid: lid, pin: 'C' }, { pid: 'esp', pin: 'GND.1' }]] as Pin[][]) {
+    await pressPin(page, a);
+    await expect(pinHit(page, b)).toHaveClass(/\bok\b/);
+    await pressPin(page, b);
+    expect(await netOf(page, a)).toBe(await netOf(page, b));
+  }
+  expect(await netOf(page, { pid: lid, pin: 'C' })).toBe(0);
+  await shot(page, 'schedit-blink-built-1440');
+
+  // Run it: the LED's current goes on, off, and on again.
+  const lit = () => page.evaluate((id) => {
+    const app = (window as unknown as Lab).app;
+    return app.sim.partState(app.proj.parts.find((p: any) => p.id === id)).i > 0.003;
+  }, lid);
+  await page.evaluate(() => (window as unknown as Lab).app.cmd.run());
+  await expect.poll(lit, { timeout: 15_000, intervals: [50] }).toBe(true);
+  await expect.poll(lit, { timeout: 15_000, intervals: [50] }).toBe(false);
+  await expect.poll(lit, { timeout: 15_000, intervals: [50] }).toBe(true);
+  await page.evaluate(() => (window as unknown as Lab).app.cmd.stop());
+
+  // Save, reopen: the same circuit, the same places.
+  const want = { circuit: await circuit(page), at: await positions(page), drawn: await symbols(page) };
+  expect(want.circuit).toContain(['esp:D2', rid + ':1'].sort().join(' '));
+  const id = await page.evaluate(() => { const lab = window as unknown as Lab; lab.app.flushAutosave(); return lab.app.proj.id as string; });
+  expect(id).toBeTruthy();
+  await page.goto('/?ui=6&schedit=1#workbench');
+  await expect.poll(() => page.evaluate(() => !!(window as any).app?.cmd)).toBe(true);
+  await page.evaluate((pid) => (window as unknown as Lab).app.openProject(pid), id);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Lab).app.proj?.id)).toBe(id);
+  await schematic(page);
+  expect(await circuit(page)).toEqual(want.circuit);
+  expect(await positions(page)).toEqual(want.at);
+  expect(await symbols(page)).toEqual(want.drawn);
+  expect(errors).toEqual([]);
+});
+
+test('on: Esc drops a part in hand; Delete removes the selected part and its hanging wires; Undo brings both back', async ({ page }) => {
+  await open(page, BLANK, { switches: 'schedit=1' });
+  await schematic(page, 1);
+  const had = await partIds(page);
+  await pick(page, 'led');
+  await expect(page.locator('#stageSch')).toHaveClass(/\bsch-placing\b/);
+  await pressKey(page, 'Escape');
+  await expect(page.locator('#stageSch')).not.toHaveClass(/\bsch-placing\b/);
+  await expect(page.locator('#stageSch .sch-ghost')).toHaveCount(0);
+  expect(await partIds(page)).toEqual(had);
+
+  await pick(page, 'resistor');
+  await clickSheet(page, await sheetPoint(page, 'esp', 80, 40));
+  const rid = (await partIds(page)).find((id) => !had.includes(id))!;
+  await pressPin(page, { pid: 'esp', pin: 'D4' });
+  await pressPin(page, { pid: rid, pin: '1' });
+  const n = await wires(page);
+  await page.evaluate((id) => (window as unknown as Lab).app.schedit.select([id], id), rid);
+  await pressKey(page, 'Delete');
+  expect(await partIds(page)).toEqual(had);
+  expect(await wires(page)).toBe(n - 1);
+  await expect(page.locator(`#stage .part[data-id="${rid}"]`)).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as Lab).app.schedit.selection())).toEqual([]);
+  await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
+  await frames(page);
+  expect(await partIds(page)).toContain(rid);
+  expect(await wires(page)).toBe(n);
+  expect(await netOf(page, { pid: 'esp', pin: 'D4' })).toBe(await netOf(page, { pid: rid, pin: '1' }));
+});
+
+test('on: Ctrl+D duplicates the selection beside it, Ctrl+C then Ctrl+V copies it, Ctrl+A selects every symbol', async ({ page }) => {
+  await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  const had = await partIds(page), before = await circuit(page);
+  await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+  await pressKey(page, 'Control+d');
+  const copy = (await partIds(page)).find((id) => !had.includes(id))!;
+  expect(copy).toBeTruthy();
+  expect(await page.evaluate(() => (window as unknown as Lab).app.schedit.selection())).toEqual([copy]);
+  const syms = await symbols(page);
+  expect([byId(syms, copy).x - byId(syms, 'R1').x, byId(syms, copy).y - byId(syms, 'R1').y]).toEqual([20, 20]);
+  expect(await circuit(page)).toEqual(before);                      // the copy is connected to nothing
+  const props = await page.evaluate((id) => { const ps = (window as unknown as Lab).app.proj.parts; return [ps.find((p: any) => p.id === 'R1').props, ps.find((p: any) => p.id === id).props]; }, copy);
+  expect(props[1]).toEqual(props[0]);
+
+  await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['LED1'], 'LED1'));
+  await pressKey(page, 'Control+c');
+  await pressKey(page, 'Control+v');
+  expect((await partIds(page)).length).toBe(had.length + 2);
+  await pressKey(page, 'Control+a');
+  expect((await page.evaluate(() => (window as unknown as Lab).app.schedit.selection())).length).toBe((await symbols(page)).length);
+  // One Undo per copy.
+  await page.evaluate(() => { const ed = (window as unknown as Lab).app.editor; ed.undo(); ed.undo(); });
+  await frames(page);
+  expect(await partIds(page)).toEqual(had);
+});
+
+test('on: the Inspector edits a part selected in the schematic, and the symbol shows the new value', async ({ page }) => {
+  await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+  await page.locator(`#stageSch .sch-sym[data-pid="R1"] .sch-hit`).dispatchEvent('pointerdown', { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true });
+  await page.locator('#stageSch').dispatchEvent('pointerup', { button: 0, pointerId: 1, pointerType: 'mouse', bubbles: true });
+  const field = page.locator('#insp [data-k="r"]').first();
+  await expect(field).toBeVisible();
+  await field.fill('4700');
+  await field.dispatchEvent('change');
+  await frames(page); await frames(page);
+  expect(await page.evaluate(() => String((window as unknown as Lab).app.proj.parts.find((p: any) => p.id === 'R1').props.r))).toBe('4700');
+  await expect(page.locator('#stageSch .sch-sym[data-pid="R1"]')).toContainText('4.7k');
+});
+
+test('off: picking a part in the parts list while the schematic is open adds it on the breadboard as before', async ({ page }) => {
+  await open(page, BLANK);
+  await schematic(page, 1);
+  const had = await partIds(page);
+  await pick(page, 'resistor');
+  await frames(page);
+  expect((await partIds(page)).length).toBe(had.length + 1);
+  await expect(page.locator('#stageSch')).not.toHaveClass(/\bsch-placing\b/);
+  expect(await page.evaluate(() => ((window as unknown as Lab).app.proj.parts as any[]).some((p) => p.sch))).toBe(false);
+});
+
+test('on: a part in hand is placed even when the click lands on a pin, picking a part drops a wire in progress, and the shortcuts leave an empty selection alone', async ({ page }) => {
+  await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  const had = await partIds(page);
+  // With nothing selected Ctrl+D does nothing here, so the browser keeps it (Ctrl+C and Ctrl+V go on to the breadboard editor, as before).
+  const kept = await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    return ['d'].map((key) => { const e = new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  });
+  expect(kept).toEqual([false]);
+  expect(await partIds(page)).toEqual(had);
+
+  await pressPin(page, R1A);
+  expect(await wiring(page)).toBe(true);
+  await pick(page, 'led');
+  expect(await wiring(page)).toBe(false);
+  await expect(page.locator('#stageSch')).toHaveClass(/\bsch-placing\b/);
+  const pin = (await pinHit(page, LEDA).boundingBox())!;
+  const o = { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true, clientX: pin.x + pin.width / 2, clientY: pin.y + pin.height / 2 };
+  await pinHit(page, LEDA).dispatchEvent('pointerdown', o);
+  await page.locator('#stageSch').dispatchEvent('pointerup', o);
+  await frames(page);
+  expect((await partIds(page)).length).toBe(had.length + 1);
+  expect(await wiring(page)).toBe(false);
+  await expect(page.locator('#stageSch')).not.toHaveClass(/\bsch-placing\b/);
 });

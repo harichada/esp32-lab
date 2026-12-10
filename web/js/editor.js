@@ -730,7 +730,7 @@
       });
       svg.addEventListener('drop', (ev) => {
         ev.preventDefault(); const t = ev.dataTransfer.getData('text/x-part'); this._clearGhost();
-        if (t && P.T[t]) { const w = this.toWorld(ev); const seat = ui2On() ? this.freeSeat(t, w.x, w.y) : ui3On() ? this._snapXY(w.x, w.y) : (P.placeDroppedPart ? P.placeDroppedPart(this.proj.parts, t, w.x, w.y, 0) : w); this.addPart(t, seat.x, seat.y); }
+        if (t && Object.prototype.hasOwnProperty.call(P.T, t)) { const w = this.toWorld(ev); const seat = ui2On() ? this.freeSeat(t, w.x, w.y) : ui3On() ? this._snapXY(w.x, w.y) : (P.placeDroppedPart ? P.placeDroppedPart(this.proj.parts, t, w.x, w.y, 0) : w); this.addPart(t, seat.x, seat.y); }
       });
       window.addEventListener('dragend', () => this._clearGhost());
       svg.addEventListener('pointerleave', () => this._emitHover(null));

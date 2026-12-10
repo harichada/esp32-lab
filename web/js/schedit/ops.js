@@ -186,7 +186,7 @@
     return { removed: gone.size, stillJoined: stillJoined };
   }
 
-  const api = { pinsOf: pinsOf, pointOf: pointOf, canConnect: canConnect, connect: connect, colorFor: colorFor, wiresAt: wiresAt, disconnectPin: disconnectPin, netPins: netPins, netWires: netWires, deleteNet: deleteNet };
+  const api = { key: key, nodes: nodes, whole: whole, partOf: partOf, pinsOf: pinsOf, pointOf: pointOf, canConnect: canConnect, connect: connect, colorFor: colorFor, wiresAt: wiresAt, disconnectPin: disconnectPin, netPins: netPins, netWires: netWires, deleteNet: deleteNet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SchEditOps = api;
 })(typeof window !== 'undefined' ? window : globalThis);
