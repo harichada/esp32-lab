@@ -7,3 +7,15 @@
 #stageSch .sch-marquee{fill:var(--acc-bg,rgba(80,160,255,.14));stroke:var(--acc,#3b82f6);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke;pointer-events:none}
 .sch-retidy{margin-left:6px}
 .sch-retidy:focus-visible{outline:2px solid var(--acc,#3b82f6);outline-offset:2px}
+
+/* Wiring (js/schedit/wire.js). Pin targets are invisible until a wire is being drawn; then the pins it may end
+   on are ringed and the others are left quiet. */
+#stageSch .sch-pinhit{fill:transparent;stroke:none;cursor:crosshair;pointer-events:all}
+#stageSch .sch-pinhit:hover{fill:var(--acc-bg,rgba(80,160,255,.2));stroke:var(--acc,#3b82f6);stroke-width:1.5;vector-effect:non-scaling-stroke}
+#stageSch.sch-wiring .sch-pinhit.ok{stroke:var(--acc,#3b82f6);stroke-width:1.5;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
+#stageSch.sch-wiring .sch-pinhit.from{fill:var(--acc,#3b82f6);fill-opacity:.35;stroke:var(--acc,#3b82f6);stroke-width:2;vector-effect:non-scaling-stroke}
+#stageSch.sch-wiring .sch-pinhit.no{cursor:not-allowed}
+#stageSch.sch-wiring .sch-pinhit.no:hover{fill:transparent;stroke:var(--txt2,#888);stroke-width:1;stroke-dasharray:none}
+#stageSch .sch-rubber{fill:none;stroke:var(--acc,#3b82f6);stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none}
+#stageSch.sch-edit .sch-hitnet{cursor:pointer}
+#stageSch.sch-edit .sch-hitnet.sel{stroke:var(--acc,#3b82f6);stroke-opacity:.38}
