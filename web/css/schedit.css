@@ -1,0 +1,9 @@
+/* Schematic editing (js/schedit/). Every rule needs a class or element that exists only while the "schedit"
+   switch is on, so with it off this file changes nothing. */
+#stageSch.sch-edit .sch-sym .sch-hit{cursor:grab}
+#stageSch.sch-moving .sch-sym .sch-hit{cursor:grabbing}
+/* While symbols are being dragged the wires still show the old routes; they are redrawn on release. */
+#stageSch.sch-moving :is(.sch-wire,.sch-dot,.sch-netlbl,.sch-rail,.sch-gnd,.sch-flag){opacity:.3}
+#stageSch .sch-marquee{fill:var(--acc-bg,rgba(80,160,255,.14));stroke:var(--acc,#3b82f6);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke;pointer-events:none}
+.sch-retidy{margin-left:6px}
+.sch-retidy:focus-visible{outline:2px solid var(--acc,#3b82f6);outline-offset:2px}

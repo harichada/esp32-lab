@@ -1983,6 +1983,7 @@ async function fetchRetry(u, o, n = 4) {
     if (chord === 'selectAll') { e.preventDefault(); app.editor.selectAll(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const kp = app.run ? keyPart(e.key) : null; if (kp) { e.preventDefault(); if (!e.repeat) press(kp, true); return; }   // labelled keys only act as buttons while running
+    if (viewMode === 'schematic' && app.schedit && app.schedit.key(e)) { e.preventDefault(); return; }
     if (e.key === 'Escape') { app.editor.cancelWire(); app.editor.select(null); if (app.schematic) app.schematic.select(null); }
     else if (viewMode === 'schematic' && (e.key === 'Delete' || e.key === 'Backspace' || e.key === 'r' || e.key === 'R')) { if (e.key === 'Delete' || e.key === 'Backspace') e.preventDefault(); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); app.editor.deleteSel(); }
@@ -2679,7 +2680,7 @@ async function fetchRetry(u, o, n = 4) {
       app.schematic.setProject(app.proj);
       app.schematic.setActive(true);
       syncExampleReady();
-      if (!quiet) toast('Schematic — view only · select a part to inspect · pan and zoom · edit in 2D');
+      if (!quiet) toast(app.schedit && app.schedit.editable() ? 'Schematic · drag a part to move it · R turns it · Re-tidy puts the sheet back' : 'Schematic — view only · select a part to inspect · pan and zoom · edit in 2D');
       return;
     }
     leaveSchematic();
@@ -2708,6 +2709,7 @@ async function fetchRetry(u, o, n = 4) {
       voltage: (p, name) => app.sim.pinVoltage(p, name),
       readout: (p) => app.sim.readout(p),
     });
+    if (window.SchEdit) SchEdit.attach(app, app.schematic);   // schematic editing; inert unless its switch is on
     if (app.proj) app.schematic.setProject(app.proj);
     return app.schematic;
   }
@@ -2769,7 +2771,7 @@ async function fetchRetry(u, o, n = 4) {
   }
   async function ensureSchematic() {
     if (app.schematic) return app.schematic;
-    const src = (window.__ui2Late && window.__ui2Late.schematic) || 'js/schematic.js?v=78';
+    const src = (window.__ui2Late && window.__ui2Late.schematic) || 'js/schematic.js?v=79';
     if (!window.Schematic) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); return null; } }
     return mountSchematic();
   }

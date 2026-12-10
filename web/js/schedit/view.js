@@ -1,0 +1,246 @@
+/* Schematic editing, on the page: select, move and turn symbols in the schematic view, and Re-tidy.
+ *
+ * It rides on the existing schematic view (js/schematic.js) through four small hooks: where to place symbols,
+ * who takes a press, what to do after a repaint, and what the hover note says. Every change goes through the
+ * breadboard editor's undo (app.editor.push) and its "changed" hook, so there is one circuit, one undo stack
+ * and one autosave. Positions are part.sch (js/schedit/model.js).
+ *
+ * Nothing here runs unless the "schedit" switch is on; with it off the schematic view is the view-only one. */
+(function (globalRoot) {
+  'use strict';
+  const root = /** @type {any} */ (globalRoot);
+  const Model = root.SchEditModel, Place = root.SchEditPlace;
+  const DRAG_PX = 4;
+  const NOTE = 'Drag to move · R turns it · Shift-click selects more';
+  const NS = 'http://www.w3.org/2000/svg';
+
+  /** @param {string} msg */
+  function say(msg) {
+    const doc = root.document;
+    const t = doc.createElement('div');
+    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    doc.body.appendChild(t);
+    root.setTimeout(() => t.remove(), 2600);
+  }
+
+  /**
+   * @param {any} app the lab's app object (app.editor, app.proj)
+   * @param {any} view the SchematicView
+   */
+  function attach(app, view) {
+    if (!Model || !Place || !view || view._schedit) return view && view._schedit;
+    const doc = root.document;
+    /** @type {Set<string>} */ let sel = new Set();
+    /** @type {string | null} */ let primary = null;
+    let quiet = false;           // true while this file is the one calling view.select
+
+    const on = () => Model.enabled();
+    /** Hand placement belongs to the Tidy sheet; "Like breadboard" seats symbols by the board. */
+    const editable = () => on() && !!view.proj && !view._useMatch();
+
+    function syncClasses() {
+      view.svg.querySelectorAll('.sch-sym').forEach((/** @type {any} */ g) => g.classList.toggle('sel', sel.has(g.dataset.pid)));
+    }
+    /** @param {Iterable<string>} ids @param {string | null} [lead] the one the Inspector shows */
+    function setSel(ids, lead) {
+      sel = new Set(ids);
+      primary = lead && sel.has(lead) ? lead : (sel.size ? [...sel][sel.size - 1] : null);
+      quiet = true;
+      try { view.select(primary); } finally { quiet = false; }
+      syncClasses();
+    }
+
+    /** One undoable change to the project. @param {(proj: any) => number} change @returns {number} what it changed */
+    function edit(change) {
+      const ed = app.editor;
+      if (ed.hooks.beforeEdit && ed.hooks.beforeEdit() === false) return 0;   // a read-only example that was not copied
+      const redo = ed.redoS;
+      ed.push();
+      const proj = app.proj;
+      // Every symbol gets the place it is drawn at before anything moves: on the first move so the rest of the
+      // sheet stays put, and later for parts added since.
+      const pinned = Model.pinAll(proj, view.model);
+      const n = change(proj);
+      if (!pinned && !n) { ed.undoS.pop(); ed.redoS = redo; return 0; }      // nothing changed: no undo step, no save
+      ed.hooks.changed(false);
+      view.rebuild(false);                                                    // the next key press reads this layout
+      return n;
+    }
+
+    // ---- hooks into the schematic view ----
+    const select0 = view.hooks.select;
+    view.hooks.select = (/** @type {string | null} */ id) => {
+      // The app echoes the Inspector's part back here; that must not shrink a selection of several.
+      if (!quiet) { if (id && sel.has(id)) primary = id; else { sel = new Set(id ? [id] : []); primary = id || null; } }
+      if (select0) select0(id);
+      if (!quiet && on()) syncClasses();
+    };
+    view.hooks.place = (/** @type {any} */ proj) => (on() ? Place.placer(proj) : null);
+    // Another project: its parts may share names with this one's, so the selection does not carry over.
+    const setProject0 = view.setProject.bind(view);
+    view.setProject = (/** @type {any} */ proj) => { sel = new Set(); primary = null; return setProject0(proj); };
+    view.hooks.tipNote = () => (editable() ? NOTE : '');
+    view.hooks.painted = () => {
+      if (!on()) return;
+      const have = new Set((view.model ? view.model.symbols : []).map((/** @type {any} */ s) => s.id));
+      for (const id of [...sel]) if (!have.has(id)) sel.delete(id);
+      if (primary && !sel.has(primary)) primary = sel.size ? [...sel][0] : null;
+      syncClasses();
+      syncChrome();
+    };
+
+    /** @param {any} e @returns {{ x: number, y: number }} sheet coordinates */
+    function sheetAt(e) {
+      const r = view.svg.getBoundingClientRect();
+      return { x: view.view.x + (e.clientX - r.left) / view.view.s, y: view.view.y + (e.clientY - r.top) / view.view.s };
+    }
+    /** @param {Set<string>} ids */
+    const groupsOf = (ids) => [...view.svg.querySelectorAll('.sch-sym')].filter((/** @type {any} */ g) => ids.has(g.dataset.pid));
+
+    /** @param {any} e @param {string} pid */
+    function pressSymbol(e, pid) {
+      if (e.shiftKey) {                       // add to, or take out of, the selection; no drag
+        const next = new Set(sel);
+        if (next.has(pid)) next.delete(pid); else next.add(pid);
+        setSel(next, next.has(pid) ? pid : null);
+        return;
+      }
+      if (!sel.has(pid)) setSel([pid], pid);
+      const moving = new Set(sel);
+      const start = { x: e.clientX, y: e.clientY };
+      let dragging = false, dx = 0, dy = 0;
+      const svg = view.svg;
+      if (svg.setPointerCapture) { try { svg.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ } }
+      const groups = groupsOf(moving);
+      const paint = () => { for (const g of groups) { if (dx || dy) g.setAttribute('transform', 'translate(' + dx + ' ' + dy + ')'); else g.removeAttribute('transform'); } };
+      const stop = () => {
+        svg.removeEventListener('pointermove', move); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', cancel);
+        svg.classList.remove('sch-moving');
+      };
+      /** @param {any} ev */
+      function move(ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        if (view._pinchLock) { cancel(); return; }
+        const px = ev.clientX - start.x, py = ev.clientY - start.y;
+        if (!dragging && Math.hypot(px, py) <= DRAG_PX) return;
+        dragging = true;
+        svg.classList.add('sch-moving');
+        dx = Model.snap(px / view.view.s); dy = Model.snap(py / view.view.s);
+        paint();
+      }
+      /** @param {any} ev */
+      function up(ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        stop();
+        if (view._pinchLock) { dx = dy = 0; paint(); return; }
+        if (!dragging) { setSel([pid], pid); return; }      // a plain click on one of several: just that one
+        if (!dx && !dy) { paint(); return; }
+        const n = edit((proj) => Model.moveBy(proj, moving, dx, dy));
+        if (!n) { dx = dy = 0; paint(); }
+      }
+      function cancel() { stop(); dx = dy = 0; paint(); }
+      svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', cancel);
+    }
+
+    /** Shift-drag on the empty sheet: a box that selects every symbol it touches. @param {any} e */
+    function pressBox(e) {
+      const svg = view.svg, a = sheetAt(e);
+      const host = svg.querySelector('#schRoot') || svg;
+      const box = doc.createElementNS(NS, 'rect');
+      box.setAttribute('class', 'sch-marquee');
+      let drawn = false;
+      if (svg.setPointerCapture) { try { svg.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ } }
+      /** @param {any} ev */
+      const rectOf = (ev) => { const b = sheetAt(ev); return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), x2: Math.max(a.x, b.x), y2: Math.max(a.y, b.y) }; };
+      const stop = () => { svg.removeEventListener('pointermove', move); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', stop); box.remove(); };
+      /** @param {any} ev */
+      function move(ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        if (view._pinchLock) { stop(); return; }
+        if (!drawn && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= DRAG_PX) return;
+        if (!drawn) { drawn = true; host.appendChild(box); }
+        const r = rectOf(ev);
+        box.setAttribute('x', String(r.x)); box.setAttribute('y', String(r.y));
+        box.setAttribute('width', String(r.x2 - r.x)); box.setAttribute('height', String(r.y2 - r.y));
+      }
+      /** @param {any} ev */
+      function up(ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        const r = rectOf(ev), was = drawn;
+        stop();
+        if (!was || view._pinchLock) return;
+        const hit = (view.model ? view.model.symbols : []).filter((/** @type {any} */ s) => s.x < r.x2 && s.x + s.w > r.x && s.y < r.y2 && s.y + s.h > r.y).map((/** @type {any} */ s) => s.id);
+        setSel(new Set([...sel, ...hit]), hit.length ? hit[hit.length - 1] : primary);
+      }
+      svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', stop);
+    }
+
+    view.hooks.pointer = (/** @type {any} */ e) => {
+      if (!editable()) return false;
+      const el = e.target && e.target.closest && e.target.closest('.sch-sym[data-pid]');
+      if (el) { pressSymbol(e, el.dataset.pid); return true; }
+      if (e.shiftKey) { pressBox(e); return true; }
+      return false;                            // the empty sheet: pan, and a click clears the selection, as before
+    };
+
+    // ---- keys (called from the app's key handler while the schematic is showing) ----
+    const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    /** @param {any} e @returns {boolean} whether the key was used */
+    function key(e) {
+      if (!editable() || e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (e.key === 'r' || e.key === 'R') {
+        if (!sel.size) return true;            // R never turns the physical part from the schematic
+        const turnable = (view.model ? view.model.symbols : []).some((/** @type {any} */ s) => sel.has(s.id) && Model.canTurn(s));
+        if (!turnable) { say('Boards and chips keep their pin names upright, so they are not turned here.'); return true; }
+        edit((proj) => Model.turn(proj, sel, view.model));
+        return true;
+      }
+      const step = ARROWS[/** @type {keyof typeof ARROWS} */ (e.key)];
+      if (step && sel.size) {
+        const k = (e.shiftKey ? 5 : 1) * Model.GRID;
+        edit((proj) => Model.moveBy(proj, sel, step[0] * k, step[1] * k));
+        return true;
+      }
+      return false;
+    }
+
+    // ---- Re-tidy ----
+    /** @type {any} */ let retidy = null;
+    function mountRetidy() {
+      if (retidy || !on()) return;
+      retidy = doc.createElement('button');
+      retidy.type = 'button'; retidy.id = 'schRetidy'; retidy.className = 'sch-fitall sch-retidy';
+      retidy.textContent = 'Re-tidy';
+      retidy.title = 'Put every part back where the Tidy layout draws it';
+      retidy.hidden = true;
+      retidy.addEventListener('click', () => {
+        if (!editable() || !Model.hasPositions(app.proj)) return;
+        const ed = app.editor;
+        if (ed.hooks.beforeEdit && ed.hooks.beforeEdit() === false) return;
+        ed.push();
+        Model.clearPositions(app.proj);
+        ed.hooks.changed(false);
+        view.rebuild(true);
+        say('Tidy layout restored · Undo brings your arrangement back');
+      });
+      const fit = doc.getElementById('schFitAll'), zoom = doc.querySelector('.zoom-tools');
+      if (fit && fit.parentElement) fit.insertAdjacentElement('afterend', retidy);
+      else if (zoom) zoom.appendChild(retidy);
+    }
+    function syncChrome() {
+      mountRetidy();
+      if (retidy) retidy.hidden = !(view.active && editable() && Model.hasPositions(view.proj));
+      view.svg.setAttribute('aria-label', editable() ? 'Electronic schematic. Drag a part to move it.' : 'Electronic schematic, view only');
+      view.svg.classList.toggle('sch-edit', editable());
+    }
+
+    const api = { key: key, on: on, editable: editable, selection: () => [...sel], select: setSel, sync: syncChrome };
+    view._schedit = api;
+    app.schedit = api;
+    syncChrome();
+    return api;
+  }
+
+  const api = { attach: attach, NOTE: NOTE };
+  root.SchEdit = api;
+})(typeof window !== 'undefined' ? window : globalThis);
