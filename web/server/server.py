@@ -3096,7 +3096,7 @@ def ui6_enabled(env=None):
     return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
 # Afterglow skin (SIM_THEME=afterglow). Off by default; off serves every page byte-for-byte unchanged.
 SKINS = ('afterglow',)
-SKIN_CSS_VERSION = '4'
+SKIN_CSS_VERSION = '5'
 def theme_skin(env=None):
     """The skin name when SIM_THEME names a known skin, else ''. Default ''."""
     env = os.environ if env is None else env
