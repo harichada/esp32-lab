@@ -337,9 +337,9 @@ void loop() {
     const vm = part('voltmeter', 470, 420, {}, 0, 'VM1');
     return { name: 'RC charging (scope)', mode: 'js', code: RC_JS, parts: [esp, r, c, g, p1, p2, vm], wires: [
       path('orange', pin(esp, 'D4'), pt(140, 400), pt(330, 400), pt(330, 420), pin(r, '1')),
-      wire(pin(p2, 'P'), pt(330, 400), 'orange'),
+      path('orange', pin(p2, 'P'), pt(330, 420), pin(r, '1')),          // a wire joins at its ends: the probe ends on the resistor's pin, not on the wire beside it
       wire(pin(r, '2'), pin(c, '+'), 'blue'),
-      path('blue', pin(p1, 'P'), pt(390, 420)),
+      path('blue', pin(p1, 'P'), pt(390, 420), pin(c, '+')),
       path('black', pin(c, '-'), pt(440, 420), pin(g, 'GND')),
       path('blue', pt(400, 420), pt(400, 440), pt(470, 440), pin(vm, '+')),
       path('black', pin(vm, '-'), pt(500, 460), pt(440, 460)),
