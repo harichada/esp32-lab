@@ -240,9 +240,10 @@ test('positions are saved with the project, come back on load, and an old projec
 
 test('the page loads the editing scripts with a version, and the schematic itself stays loaded on demand', () => {
   const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
-  for (const f of ['model', 'place', 'view']) assert.match(html, new RegExp('<script src="js/schedit/' + f + '\\.js\\?v=\\d+"></script>'));
+  for (const f of ['model', 'place', 'ops', 'wire', 'view']) assert.match(html, new RegExp('<script src="js/schedit/' + f + '\\.js\\?v=\\d+"></script>'));
   assert.match(html, /<link rel="stylesheet" href="css\/schedit\.css\?v=\d+">/);
   assert.ok(html.indexOf('js/schedit/model.js') < html.indexOf('js/schedit/place.js'));
   assert.ok(html.indexOf('js/schedit/place.js') < html.indexOf('js/schedit/view.js'));
+  assert.ok(html.indexOf('js/schedit/wire.js') < html.indexOf('js/schedit/view.js'), 'the wiring part registers before the view attaches it');
   assert.ok(html.indexOf('js/app.js') < html.indexOf('js/schedit/view.js'));
 });

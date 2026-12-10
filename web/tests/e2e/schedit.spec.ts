@@ -302,3 +302,193 @@ test('on: a duplicated part takes its own place beside the sheet, can be moved, 
   await page.evaluate(() => (window as unknown as Lab).app.cmd.loadExample('button'));
   await expect.poll(() => page.evaluate(() => (window as unknown as Lab).app.schedit.selection().length)).toBe(0);
 });
+
+// ---- phase 2: wiring ----
+type Pin = { pid: string; pin: string };
+const pinHit = (page: Page, at: Pin) => page.locator(`#stageSch .sch-pinhit[data-pid="${at.pid}"][data-pin="${at.pin}"]`);
+/** Press a schematic pin. The Inspector can lie over part of the sheet, so the press goes to the pin itself. */
+async function pressPin(page: Page, at: Pin) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());   // a real press on the sheet takes focus off the toolbar
+  await pinHit(page, at).dispatchEvent('pointerdown', { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true });
+  await frames(page);
+}
+const netOf = (page: Page, at: Pin) => page.evaluate((q) => {
+  const sym = (window as unknown as Lab).app.schematic.model.symbols.find((s: any) => s.id === q.pid);
+  return sym.terms.find((t: any) => t.name === q.pin).net as number;
+}, at);
+const wires = (page: Page) => page.evaluate(() => (window as unknown as Lab).app.proj.wires.length as number);
+const wiring = (page: Page) => page.evaluate(() => !!document.querySelector('#stageSch.sch-wiring'));
+const D2: Pin = { pid: 'esp', pin: 'D2' }, R1A: Pin = { pid: 'R1', pin: '1' }, R1B: Pin = { pid: 'R1', pin: '2' }, LEDA: Pin = { pid: 'LED1', pin: 'A' };
+
+test('off: the schematic has no pin targets and a press on a pin starts nothing', async ({ page }) => {
+  await open(page, ON);
+  await schematic(page);
+  expect(await page.locator('#stageSch .sch-pinhit').count()).toBe(0);
+  expect(await page.locator('#stageSch .sch-rubber').count()).toBe(0);
+  expect(await wiring(page)).toBe(false);
+});
+
+test('on: a pin starts a wire with a rubber band and ringed targets; Esc cancels and nothing is written', async ({ page }) => {
+  const { errors } = await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  const before = await board(page);
+  expect(await page.locator('#stageSch .sch-pinhit').count()).toBeGreaterThan(4);
+  await pressPin(page, R1A);
+  expect(await wiring(page)).toBe(true);
+  await expect(pinHit(page, R1A)).toHaveClass(/\bfrom\b/);
+  await expect(pinHit(page, D2)).toHaveClass(/\bno\b/);          // already on the same net
+  await expect(pinHit(page, LEDA)).toHaveClass(/\bok\b/);
+  await expect(page.locator('.hint').filter({ hasText: 'Esc cancels' }).first()).toContainText('Esc cancels');
+  // The band follows the pointer.
+  const box = (await page.locator('#stageSch').boundingBox())!;
+  await page.locator('#stageSch').dispatchEvent('pointermove', { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, pointerId: 1, bubbles: true });
+  await expect(page.locator('#stageSch .sch-rubber')).toHaveCount(1);
+  expect(await page.locator('#stageSch .sch-rubber').getAttribute('d')).toMatch(/^M[-\d. ]+ H[-\d.]+ V[-\d.]+/);
+  // A press on a pin that is already connected explains itself and keeps the wire in hand.
+  await pressPin(page, D2);
+  expect(await wiring(page)).toBe(true);
+  await page.keyboard.press('Escape');
+  expect(await wiring(page)).toBe(false);
+  await expect(page.locator('#stageSch .sch-rubber')).toHaveCount(0);
+  expect(await board(page)).toBe(before);
+  expect(await page.evaluate(() => document.body.classList.contains('viewsch'))).toBe(true);   // Esc did not leave the schematic
+  expect(errors).toEqual([]);
+});
+
+test('on: take the wires off a pin, connect it again pin to pin, undo and redo; the breadboard view and the netlist follow', async ({ page }) => {
+  const { errors } = await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  expect(await netOf(page, D2)).toBe(await netOf(page, R1A));
+  const n0 = await wires(page);
+
+  await pressPin(page, R1A);
+  await page.keyboard.press('Delete');
+  await frames(page);
+  expect(await wires(page)).toBe(n0 - 1);
+  expect(await netOf(page, D2)).not.toBe(await netOf(page, R1A));
+  expect(await netOf(page, R1B)).toBe(await netOf(page, LEDA));      // the row joint is untouched
+
+  await pressPin(page, D2);
+  await expect(pinHit(page, R1A)).toHaveClass(/\bok\b/);
+  await pressPin(page, R1A);
+  await frames(page);
+  expect(await wiring(page)).toBe(false);
+  expect(await wires(page)).toBe(n0);
+  expect(await netOf(page, D2)).toBe(await netOf(page, R1A));
+  // One model: the wire is a project wire on the two pins, drawn in the breadboard view, and in the stored netlist.
+  const made = await page.evaluate(() => {
+    const lab = window as unknown as Lab, proj = lab.app.proj, w = proj.wires[proj.wires.length - 1];
+    const net = (proj.netlist.nets as any[]).find((n) => n.pins.includes('esp:D2'));
+    return { id: w.id as string, drawn: !!document.querySelector('#stage .wire[data-wid="' + w.id + '"]'), together: !!net && net.pins.includes('R1:1') };
+  });
+  expect(made.drawn).toBe(true);
+  expect(made.together).toBe(true);
+  await shot(page, 'schedit-wired-1440');
+
+  await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
+  await frames(page);
+  expect(await wires(page)).toBe(n0 - 1);
+  expect(await netOf(page, D2)).not.toBe(await netOf(page, R1A));
+  await page.evaluate(() => (window as unknown as Lab).app.editor.redo());
+  await frames(page);
+  expect(await netOf(page, D2)).toBe(await netOf(page, R1A));
+  expect(errors).toEqual([]);
+});
+
+test('on: a click on a drawn wire selects its net, Delete removes its wires, Esc drops the selection', async ({ page }) => {
+  await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  const net = await netOf(page, D2);
+  const line = page.locator(`#stageSch .sch-hitnet[data-net="${net}"]`).first();
+  const press = async () => {
+    await line.dispatchEvent('pointerdown', { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true, clientX: 10, clientY: 10 });
+    await page.locator('#stageSch').dispatchEvent('pointerup', { button: 0, pointerId: 1, pointerType: 'mouse', bubbles: true, clientX: 10, clientY: 10 });
+  };
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await press();
+  await expect(line).toHaveClass(/\bsel\b/);
+  await page.keyboard.press('Escape');
+  await expect(line).not.toHaveClass(/\bsel\b/);
+  const n0 = await wires(page);
+  await press();
+  await page.keyboard.press('Delete');
+  await frames(page);
+  expect(await wires(page)).toBe(n0 - 1);
+  expect(await netOf(page, D2)).not.toBe(await netOf(page, R1A));
+  await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
+  await frames(page);
+  expect(await wires(page)).toBe(n0);
+});
+
+for (const on of [true, false]) {
+  test(`breadboard view, switch ${on ? 'on' : 'off'}: a wire that ends on a loose part's pin ${on ? 'goes with the part' : 'stays where it was'} when the part is dragged`, async ({ page }) => {
+    await open(page, ON, on ? { switches: 'schedit=1' } : {});
+    // Lift the resistor off the breadboard and join its first leg to D2 with a wire that ends on the leg.
+    const start = await page.evaluate(() => {
+      const lab = window as unknown as Lab, app = lab.app, P = (window as any).Parts;
+      app.cmd.makeCopy();
+      const proj = app.proj, r = proj.parts.find((p: any) => p.id === 'R1'), y0 = r.y;
+      const holes = new Set<string>();
+      for (const q of proj.parts) if (q.type === 'breadboard') for (const pin of P.T.breadboard.pins(q)) { const w = P.pinWorld(q, pin); holes.add(w.x + ',' + w.y); }
+      for (const dy of [-260, -220, -180, 220, 260, 300]) {
+        r.y = y0 + dy;
+        const at = P.pinWorld(r, P.T.resistor.pins(r)[0]);
+        if (holes.has(at.x + ',' + at.y)) continue;
+        app.editor.setProject(proj);
+        const bb = document.querySelector('#stage .part[data-id="R1"]')!.getBoundingClientRect();
+        for (let i = 1; i < 8; i++) for (let j = 1; j < 4; j++) {
+          const x = bb.x + (bb.width * i) / 8, y = bb.y + (bb.height * j) / 4, top = document.elementFromPoint(x, y);
+          if (!top || !top.closest('#stage .part[data-id="R1"]') || y > innerHeight - 120) continue;
+          proj.wires.push({ id: 'wt', a: { x: 50, y: 150 }, b: { x: at.x, y: at.y }, pts: [], color: 'green' });
+          app.editor.setProject(proj);
+          return { x: at.x as number, y: at.y as number, gx: x, gy: y };
+        }
+      }
+      return null;
+    });
+    expect(start).not.toBeNull();
+    await frames(page);
+    const b = { x: start!.gx, y: start!.gy, width: 0, height: 0 };
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 30, b.y + b.height / 2 + 45, { steps: 6 });
+    await page.mouse.move(b.x + b.width / 2 + 60, b.y + b.height / 2 + 90, { steps: 6 });
+    await page.mouse.up();
+    await frames(page);
+    const end = await page.evaluate(() => {
+      const lab = window as unknown as Lab, proj = lab.app.proj, r = proj.parts.find((p: any) => p.id === 'R1');
+      const P = (window as any).Parts, at = P.pinWorld(r, P.T.resistor.pins(r)[0]);
+      const w = proj.wires.find((q: any) => q.id === 'wt');
+      return { pin: { x: at.x, y: at.y }, wire: w.b };
+    });
+    const was = { x: start!.x, y: start!.y };
+    expect(end.pin).not.toEqual(was);                   // the part did move
+    expect(end.wire).toEqual(on ? end.pin : was);
+  });
+}
+
+test('breadboard view, switch on: two wired parts dragged together keep their wire, and each end moves once', async ({ page }) => {
+  await open(page, ON, { switches: 'schedit=1' });
+  const out = await page.evaluate(() => {
+    const lab = window as unknown as Lab, app = lab.app, P = (window as any).Parts, ed = app.editor;
+    app.cmd.makeCopy();
+    const proj = app.proj, a = proj.parts.find((p: any) => p.id === 'R1');
+    // Two resistors in a line off the board, one pitch apart end to end, joined A.2 - B.1; B.2 also wired to a fixed point.
+    a.x = 400; a.y = -300;
+    const pinsA = P.T.resistor.pins(a).map((pin: any) => P.pinWorld(a, pin));
+    const step = pinsA[1].x - pinsA[0].x;
+    const b = { id: 'R9', type: 'resistor', x: a.x + step + 10, y: a.y, rot: 0, props: { ...a.props } };
+    proj.parts.push(b);
+    const at = (p: any, i: number) => { const w = P.pinWorld(p, P.T.resistor.pins(p)[i]); return { x: w.x, y: w.y }; };
+    proj.wires.push({ id: 'wab', a: at(a, 1), b: at(b, 0), pts: [], color: 'green' });
+    ed.setProject(proj);
+    const before = [a, b].map((p) => ({ part: p, pins: ed._pinWorlds(p) }));
+    a.x += 10; b.x += 10;                                   // A's second leg is now where B's first leg was
+    const warnings = ed._followGroup(before);
+    const w = proj.wires.find((q: any) => q.id === 'wab');
+    return { warnings: warnings.length, a: w.a, b: w.b, wantA: at(a, 1), wantB: at(b, 0) };
+  });
+  expect(out.warnings).toBe(0);
+  expect(out.a).toEqual(out.wantA);
+  expect(out.b).toEqual(out.wantB);
+});

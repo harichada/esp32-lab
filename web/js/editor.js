@@ -5,6 +5,10 @@
   const snap = (v) => Math.round(v / G) * G;
   // Workbench (ui2) is off unless the page set data-ui="2". Every branch below
   // keeps the previous editor when that attribute is absent.
+  /** Is schematic editing on (js/schedit/model.js)? Off, a dragged part leaves its wires where they are, as always. */
+  function schEditOn() {
+    try { return !!(root.SchEditModel && root.SchEditModel.enabled()); } catch (e) { return false; }
+  }
   function ui2On() {
     try {
       const doc = typeof document !== 'undefined' ? document : null;
@@ -313,6 +317,47 @@
     _setWarnings(list) {
       this.warnings = list || [];
       if (this.hooks.warnings) this.hooks.warnings(this.warnings);
+    }
+    // The same for several parts dragged together (schematic editing on). Every end is judged against where
+    // things were before the drag and moved once, so a part landing on another's old place moves nothing twice.
+    // before: [{ part, pins: its pins before the drag }]
+    _followGroup(before) {
+      const warnings = [], moved = new Set(before.map((b) => b.part.id));
+      const oldAt = new Map();
+      for (const b of before) {
+        const now = new Map(this._pinWorlds(b.part).map((pin) => [pin.name, pin]));
+        for (const pin of b.pins) {
+          const k = this._pinKey(pin.x, pin.y);
+          if (!oldAt.has(k)) oldAt.set(k, []);
+          oldAt.get(k).push({ who: b.part.id + '.' + pin.name, to: now.get(pin.name) });
+        }
+      }
+      const fixed = new Map();
+      for (const q of this.proj.parts) {
+        if (moved.has(q.id)) continue;
+        for (const pin of this._pinWorlds(q)) {
+          const k = this._pinKey(pin.x, pin.y);
+          if (!fixed.has(k)) fixed.set(k, []);
+          fixed.get(k).push(q.id + '.' + pin.name);
+        }
+      }
+      const jobs = [];
+      for (const w of this.proj.wires) {
+        if (!w || !w.a || !w.b) continue;
+        for (const end of ['a', 'b']) {
+          const k = this._pinKey(w[end].x, w[end].y), from = oldAt.get(k);
+          if (!from) continue;
+          const share = fixed.get(k) || [], tos = new Set(from.filter((f) => f.to).map((f) => this._pinKey(f.to.x, f.to.y)));
+          if (share.length || tos.size !== 1 || from.some((f) => !f.to)) {
+            const who = from.map((f) => f.who).join(', ');
+            warnings.push({ id: before[0].part.id, msg: share.length ? `wire ${w.id} cannot follow ${who} — that point also connects ${share.join(', ')}` : `wire ${w.id} cannot follow ${who} — those pins no longer share one point` });
+            continue;
+          }
+          jobs.push({ w, end, to: from[0].to });
+        }
+      }
+      for (const j of jobs) { j.w[j.end].x = j.to.x; j.w[j.end].y = j.to.y; }
+      return warnings;
     }
     // Move wire ends that sit on this part's pins to the pins' new positions.
     // An end that also meets another part cannot move without breaking that
@@ -939,6 +984,8 @@
           if (!m.moved) {
             this.push(); m.moved = true;
             m.group = (ui2On() && this.multi && this.multi.has(m.p.id)) ? [...this.multi] : [m.p.id];
+            // Schematic editing joins pins with wires that end on the pins themselves, so those ends go with the part.
+            if (schEditOn()) m.before = m.group.map((id) => this.part(id)).filter((q) => q && q.type !== 'breadboard').map((q) => ({ part: q, pins: this._pinWorlds(q) }));
           }
           const dx = nx - m.p.x, dy = ny - m.p.y;
           const ids = m.group || [m.p.id];
@@ -986,7 +1033,16 @@
         if (box && !ids.length) this.select(null);
         return;
       }
-      if (m.k === 'drag') { this.mode = null; this.highlight(null); if (m.moved) { this._growBoard(); this._paintBoard(); this.hooks.changed(true); } return; }
+      if (m.k === 'drag') {
+        this.mode = null; this.highlight(null);
+        if (m.moved) {
+          try {
+            if (m.before) { this._setWarnings(this._followGroup(m.before)); this.renderWires(); }   // an end that also sits on a breadboard hole or another pin stays
+          } catch (err) { console.warn('[editor] wires could not follow the part', err); }
+          finally { this._growBoard(); this._paintBoard(); this.hooks.changed(true); }
+        }
+        return;
+      }
       if (m.k === 'bend') { this.mode = null; if (m.moved) this.hooks.changed(false); else this.undoS.pop(); return; }
       if (m.k === 'end') { this.mode = null; if (m.moved) this.hooks.changed(true); else this.undoS.pop(); return; }
       if (m.k === 'arm') {

@@ -1,0 +1,218 @@
+/* Schematic editing, wiring on the page: click a pin, then another pin, to connect them.
+ *
+ * While a wire is being drawn a rubber-band line follows the pointer, the pins it may end on are ringed, a click
+ * on the empty sheet adds a corner to the line, and Esc cancels. Delete while a pin is picked takes the wires
+ * off that pin. A click on a drawn wire selects its net and Delete removes the net's wires.
+ *
+ * The connection itself is an ordinary project wire made by js/schedit/ops.js, through the same undo and
+ * "changed" path as every other edit (api.edit in js/schedit/view.js). The schematic draws its own routes, so
+ * the corners shape the line being drawn, not the finished one. */
+(function (globalRoot) {
+  'use strict';
+  const root = /** @type {any} */ (globalRoot);
+  const Ops = root.SchEditOps, Model = root.SchEditModel;
+  const NS = 'http://www.w3.org/2000/svg';
+  const DRAG_PX = 4, PIN_R = 7;
+  const HINT = 'Click a pin to connect · click the sheet for a corner · Del takes the wires off this pin · Esc cancels';
+
+  /**
+   * @param {any} app @param {any} view the SchematicView
+   * @param {any} api js/schedit/view.js: edit, say, sheetAt, select, editable
+   */
+  function attach(app, view, api) {
+    const doc = root.document, svg = view.svg;
+    /** @type {{ a: { pid: string, pin: string }, pts: { x: number, y: number }[], at: { x: number, y: number } | null } | null} */
+    let wiring = null;
+    /** @type {number | null} */ let netSel = null;
+    /** A pin on the selected net. Net numbers change when the circuit does, so the net is found again from this pin on every paint.
+     * @type {{ pid: string, pin: string } | null} */
+    let netPin = null;
+    /** @type {string | null} */ let hint0 = null;
+
+    /** @param {{ pid: string, pin: string }} at */
+    function termAt(at) {
+      const sym = (view.model ? view.model.symbols : []).find((/** @type {any} */ s) => s.id === at.pid);
+      return sym ? sym.terms.find((/** @type {any} */ t) => t.name === at.pin) || null : null;
+    }
+    function overlay() {
+      const host = svg.querySelector('#schRoot') || svg;
+      let g = host.querySelector('#schEditOv');
+      if (!g) { g = doc.createElementNS(NS, 'g'); g.setAttribute('id', 'schEditOv'); host.appendChild(g); }
+      return g;
+    }
+    /** @param {string | null} text */
+    function setHint(text) {
+      const el = view.host.querySelector('.hint');
+      if (!el) return;
+      if (text) { if (hint0 === null) hint0 = el.textContent || ''; el.textContent = text; }
+      else if (hint0 !== null) { el.textContent = hint0; hint0 = null; }
+    }
+
+    // ---- drawing ----
+    /** Pin targets big enough to hit, inside each symbol so the hover note still names the pin. */
+    function addPinTargets() {
+      const groups = new Map();                                   // by id, compared as text: a part id is never put in a selector
+      svg.querySelectorAll('.sch-sym[data-pid]').forEach((/** @type {any} */ el) => { if (!groups.has(el.dataset.pid)) groups.set(el.dataset.pid, el); });
+      for (const sym of view.model ? view.model.symbols : []) {
+        const g = groups.get(String(sym.id));
+        if (!g) continue;
+        for (const t of sym.terms) {
+          const c = doc.createElementNS(NS, 'circle');
+          c.setAttribute('class', 'sch-pinhit');
+          c.setAttribute('cx', String(t.x)); c.setAttribute('cy', String(t.y)); c.setAttribute('r', String(PIN_R));
+          c.setAttribute('data-pid', sym.id); c.setAttribute('data-pin', t.name);
+          g.appendChild(c);
+        }
+      }
+    }
+    function markTargets() {
+      svg.classList.toggle('sch-wiring', !!wiring);
+      svg.querySelectorAll('.sch-pinhit').forEach((/** @type {any} */ c) => {
+        c.classList.remove('ok', 'no', 'from');
+        if (!wiring) return;
+        const at = { pid: c.dataset.pid, pin: c.dataset.pin };
+        if (at.pid === wiring.a.pid && at.pin === wiring.a.pin) c.classList.add('from');
+        else c.classList.add(Ops.canConnect(app.proj, view.model, wiring.a, at).ok ? 'ok' : 'no');
+      });
+    }
+    function drawBand() {
+      const g = overlay();
+      let band = g.querySelector('.sch-rubber');
+      if (!wiring) { if (band) band.remove(); return; }
+      const from = termAt(wiring.a);
+      if (!from) { cancel(); return; }
+      if (!band) { band = doc.createElementNS(NS, 'path'); band.setAttribute('class', 'sch-rubber'); g.appendChild(band); }
+      let d = 'M' + from.x + ' ' + from.y;
+      for (const p of [...wiring.pts, ...(wiring.at ? [wiring.at] : [])]) d += ' H' + p.x + ' V' + p.y;   // square corners
+      band.setAttribute('d', d);
+    }
+    function markNet() {
+      svg.querySelectorAll('.sch-hitnet').forEach((/** @type {any} */ el) => el.classList.toggle('sel', netSel !== null && String(netSel) === el.dataset.net));
+    }
+
+    // ---- a wire in progress ----
+    /** @param {any} e */
+    const follow = (e) => {
+      if (!wiring) return;
+      const pin = e.target && e.target.closest && e.target.closest('.sch-pinhit');
+      const t = pin ? termAt({ pid: pin.dataset.pid, pin: pin.dataset.pin }) : null;
+      const p = api.sheetAt(e);
+      wiring.at = t ? { x: t.x, y: t.y } : { x: Model.snap(p.x), y: Model.snap(p.y) };
+      drawBand();
+    };
+    /** @param {{ pid: string, pin: string }} at */
+    function begin(at) {
+      netSel = null; markNet();
+      api.select([], null);
+      wiring = { a: at, pts: [], at: null };
+      svg.addEventListener('pointermove', follow);
+      setHint(HINT);
+      markTargets(); drawBand();
+    }
+    function cancel() {
+      if (!wiring) return;
+      wiring = null;
+      svg.removeEventListener('pointermove', follow);
+      setHint(null);
+      markTargets(); drawBand();
+    }
+    /** @param {{ pid: string, pin: string }} at */
+    function finish(at) {
+      if (!wiring) return;
+      const a = wiring.a, verdict = Ops.canConnect(app.proj, view.model, a, at);
+      if (!verdict.ok) { api.say(verdict.why); return; }
+      cancel();
+      const made = api.edit((/** @type {any} */ proj) => (Ops.connect(proj, a, at) ? 1 : 0), true);
+      if (!made && !app.readOnly) api.say('That connection could not be made.');   // a read-only example has already asked to make a copy
+    }
+
+    /** A press that is a click unless the pointer travels: then it pans the sheet, as a press on the empty sheet does.
+     * @param {any} e @param {(ev: any) => void} click */
+    function clickOrPan(e, click) {
+      const start = { x: e.clientX, y: e.clientY, vx: view.view.x, vy: view.view.y };
+      let moved = false;
+      if (svg.setPointerCapture) { try { svg.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ } }
+      const stop = () => { svg.removeEventListener('pointermove', move); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', stop); };
+      /** @param {any} ev */
+      function move(ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        if (view._pinchLock) { stop(); return; }
+        const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+        if (!moved && Math.hypot(dx, dy) <= DRAG_PX) return;
+        moved = true;
+        view.view.x = start.vx - dx / view.view.s; view.view.y = start.vy - dy / view.view.s;
+        view.apply();
+      }
+      /** @param {any} ev */
+      function up(ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        stop();
+        if (!moved && !view._pinchLock) click(ev);
+      }
+      svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', stop);
+    }
+
+    /** @param {any} e @returns {boolean} whether the press was taken */
+    function pointer(e) {
+      if (view._pinchLock) return false;                          // two fingers zoom the sheet; they never start a wire
+      const pin = e.target && e.target.closest && e.target.closest('.sch-pinhit');
+      const at = pin ? { pid: pin.dataset.pid, pin: pin.dataset.pin } : null;
+      if (wiring) {
+        if (at) { finish(at); return true; }
+        if (e.target && e.target.closest && e.target.closest('.sch-sym')) return true;      // a part's body: neither a corner nor a move
+        clickOrPan(e, (ev) => { if (!wiring) return; const p = api.sheetAt(ev); wiring.pts.push({ x: Model.snap(p.x), y: Model.snap(p.y) }); drawBand(); });
+        return true;
+      }
+      if (at) { begin(at); return true; }
+      const line = e.target && e.target.closest && e.target.closest('.sch-hitnet[data-net]');
+      if (line) {
+        const net = Number(line.dataset.net);
+        clickOrPan(e, () => { api.select([], null); netSel = net; netPin = Ops.netPins(view.model, net)[0] || null; markNet(); });
+        return true;
+      }
+      if (netSel !== null) { netSel = null; markNet(); }
+      return false;
+    }
+
+    /** @param {any} e @returns {boolean} whether the key was used */
+    function key(e) {
+      if (e.key === 'Escape') {
+        if (wiring) { cancel(); return true; }
+        if (netSel !== null) { netSel = null; markNet(); return true; }
+        return false;
+      }
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return false;
+      if (wiring) {
+        const at = wiring.a;
+        cancel();
+        if (!Ops.wiresAt(app.proj, at).length) { api.say('No wire ends on that pin. A joint made by a breadboard row is changed in the breadboard view.'); return true; }
+        const n = api.edit((/** @type {any} */ proj) => Ops.disconnectPin(proj, at), true);
+        if (n) api.say(n === 1 ? '1 wire taken off the pin' : n + ' wires taken off the pin');
+        return true;
+      }
+      if (netSel !== null) {
+        const net = netSel;
+        netSel = null;
+        if (!Ops.netWires(app.proj, view.model, net).length) { markNet(); api.say('These pins share a breadboard row. Move one of them in the breadboard view to separate them.'); return true; }
+        let out = { removed: 0, stillJoined: false };
+        api.edit((/** @type {any} */ proj) => { out = Ops.deleteNet(proj, view.model, net); return out.removed; }, true);
+        if (out.removed && out.stillJoined && net !== 0) api.say('Wires removed. Some of these pins still share a breadboard row; move one in the breadboard view to separate them.');
+        return true;
+      }
+      return false;
+    }
+
+    function painted() {
+      if (!api.editable()) { if (wiring) cancel(); netSel = null; return; }
+      addPinTargets();
+      if (wiring && !termAt(wiring.a)) cancel();
+      if (netSel !== null) { const t = netPin ? termAt(netPin) : null; netSel = t && t.net !== undefined ? t.net : null; if (netSel === null) netPin = null; }
+      markTargets(); drawBand(); markNet();
+    }
+    function reset() { cancel(); netSel = null; }
+
+    return { pointer: pointer, key: key, painted: painted, reset: reset, state: () => ({ wiring: wiring ? { a: wiring.a, pts: wiring.pts.slice() } : null, net: netSel }) };
+  }
+
+  root.SchEditWire = { attach: attach, HINT: HINT };
+})(typeof window !== 'undefined' ? window : globalThis);

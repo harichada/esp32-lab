@@ -50,8 +50,13 @@
       syncClasses();
     }
 
-    /** One undoable change to the project. @param {(proj: any) => number} change @returns {number} what it changed */
-    function edit(change) {
+    /** Other parts of schematic editing (wiring) that take presses and keys before selecting and moving do.
+     * @type {{ pointer?: (e: any) => boolean, key?: (e: any) => boolean, painted?: () => void, reset?: () => void }[]} */
+    const plugins = [];
+
+    /** One undoable change to the project. @param {(proj: any) => number} change
+     * @param {boolean} [topo] the change joins or separates pins @returns {number} what it changed */
+    function edit(change, topo) {
       const ed = app.editor;
       if (ed.hooks.beforeEdit && ed.hooks.beforeEdit() === false) return 0;   // a read-only example that was not copied
       const redo = ed.redoS;
@@ -62,7 +67,8 @@
       const pinned = Model.pinAll(proj, view.model);
       const n = change(proj);
       if (!pinned && !n) { ed.undoS.pop(); ed.redoS = redo; return 0; }      // nothing changed: no undo step, no save
-      ed.hooks.changed(false);
+      if (topo && typeof ed.renderWires === 'function') ed.renderWires();    // the breadboard view draws the same wires
+      ed.hooks.changed(!!topo);
       view.rebuild(false);                                                    // the next key press reads this layout
       return n;
     }
@@ -78,7 +84,7 @@
     view.hooks.place = (/** @type {any} */ proj) => (on() ? Place.placer(proj) : null);
     // Another project: its parts may share names with this one's, so the selection does not carry over.
     const setProject0 = view.setProject.bind(view);
-    view.setProject = (/** @type {any} */ proj) => { sel = new Set(); primary = null; return setProject0(proj); };
+    view.setProject = (/** @type {any} */ proj) => { sel = new Set(); primary = null; for (const p of plugins) if (p.reset) p.reset(); return setProject0(proj); };
     view.hooks.tipNote = () => (editable() ? NOTE : '');
     view.hooks.painted = () => {
       if (!on()) return;
@@ -87,6 +93,7 @@
       if (primary && !sel.has(primary)) primary = sel.size ? [...sel][0] : null;
       syncClasses();
       syncChrome();
+      for (const p of plugins) if (p.painted) p.painted();
     };
 
     /** @param {any} e @returns {{ x: number, y: number }} sheet coordinates */
@@ -177,6 +184,7 @@
 
     view.hooks.pointer = (/** @type {any} */ e) => {
       if (!editable()) return false;
+      for (const p of plugins) if (p.pointer && p.pointer(e)) return true;
       const el = e.target && e.target.closest && e.target.closest('.sch-sym[data-pid]');
       if (el) { pressSymbol(e, el.dataset.pid); return true; }
       if (e.shiftKey) { pressBox(e); return true; }
@@ -188,6 +196,7 @@
     /** @param {any} e @returns {boolean} whether the key was used */
     function key(e) {
       if (!editable() || e.ctrlKey || e.metaKey || e.altKey) return false;
+      for (const p of plugins) if (p.key && p.key(e)) return true;
       if (e.key === 'r' || e.key === 'R') {
         if (!sel.size) return true;            // R never turns the physical part from the schematic
         const turnable = (view.model ? view.model.symbols : []).some((/** @type {any} */ s) => sel.has(s.id) && Model.canTurn(s));
@@ -234,9 +243,10 @@
       view.svg.classList.toggle('sch-edit', editable());
     }
 
-    const api = { key: key, on: on, editable: editable, selection: () => [...sel], select: setSel, sync: syncChrome };
+    const api = { key: key, on: on, editable: editable, selection: () => [...sel], select: setSel, sync: syncChrome, edit: edit, say: say, sheetAt: sheetAt };
     view._schedit = api;
     app.schedit = api;
+    if (root.SchEditWire) plugins.push(root.SchEditWire.attach(app, view, api));
     syncChrome();
     return api;
   }
