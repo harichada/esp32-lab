@@ -974,3 +974,96 @@ test.describe('phone, 360 px, touch', () => {
     await expect(page.locator('#stageSch')).not.toHaveClass(/\bsch-placing\b/);
   });
 });
+
+// ---- phase 5: saved wire corners ----
+const netLine = (page: Page, at: Pin) => page.evaluate((q) => {
+  const m = (window as unknown as Lab).app.schematic.model;
+  const net = m.symbols.find((s: any) => s.id === q.pid).terms.find((t: any) => t.name === q.pin).net;
+  return (m.polys as any[]).filter((pl) => pl.net === net).map((pl) => pl.pts.map((p: any) => [p.x, p.y]));
+}, at);
+const pinXY = (page: Page, at: Pin) => page.evaluate((q) => {
+  const t = (window as unknown as Lab).app.schematic.model.symbols.find((s: any) => s.id === q.pid).terms.find((x: any) => x.name === q.pin);
+  return [t.x, t.y] as number[];
+}, at);
+/** The page point of a place on the sheet. */
+const pagePoint = (page: Page, x: number, y: number) => page.evaluate(([sx, sy]) => {
+  const v = (window as unknown as Lab).app.schematic, r = v.svg.getBoundingClientRect();
+  return { x: r.left + (sx - v.view.x) * v.view.s, y: r.top + (sy - v.view.y) * v.view.s };
+}, [x, y] as const);
+
+test('on: the corners clicked while drawing a wire are kept: drawn through, saved, undone, reopened, and cleared by Re-tidy', async ({ page }) => {
+  const { errors } = await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  // Free the resistor's first pin, then draw the wire back to D2 with two corners on the way.
+  await pressPin(page, R1A);
+  await pressKey(page, 'Delete');
+  const a = await pinXY(page, R1A), b = await pinXY(page, D2);
+  const c1 = { x: Math.round((a[0] + 40) / 10) * 10, y: Math.round((a[1] - 80) / 10) * 10 };
+  const c2 = { x: Math.round((b[0] - 60) / 10) * 10, y: Math.round((b[1] + 70) / 10) * 10 };
+  await pressPin(page, R1A);
+  await clickSheet(page, await pagePoint(page, c1.x, c1.y));
+  await clickSheet(page, await pagePoint(page, c2.x, c2.y));
+  await pressPin(page, D2);
+  await frames(page);
+  expect(await netOf(page, D2)).toBe(await netOf(page, R1A));
+  const saved = await page.evaluate(() => { const ws = (window as unknown as Lab).app.proj.wires; return ws[ws.length - 1].sch; });
+  expect(saved).toEqual([c1, c2]);
+  const line = await netLine(page, R1A);
+  expect(line.length).toBe(1);
+  const pts = line[0];
+  expect(pts[0]).toEqual(await pinXY(page, R1A));
+  expect(pts[pts.length - 1]).toEqual(await pinXY(page, D2));
+  expect(pts).toContainEqual([c1.x, c1.y]);
+  expect(pts).toContainEqual([c2.x, c2.y]);
+  for (let i = 1; i < pts.length; i++) expect(pts[i][0] === pts[i - 1][0] || pts[i][1] === pts[i - 1][1], 'square corners').toBe(true);
+  await shot(page, 'schedit-corners-1440');
+
+  // Moving the part keeps the corners; the end follows the pin.
+  await drag(page, 'R1', 0, -30);
+  const moved = (await netLine(page, R1A))[0];
+  expect(moved[0]).toEqual(await pinXY(page, R1A));
+  expect(moved).toContainEqual([c1.x, c1.y]);
+
+  // Undo takes the move back, then the wire; Redo brings the wire and its corners back.
+  await page.evaluate(() => { const ed = (window as unknown as Lab).app.editor; ed.undo(); ed.undo(); });
+  await frames(page);
+  expect(await netOf(page, D2)).not.toBe(await netOf(page, R1A));
+  await page.evaluate(() => (window as unknown as Lab).app.editor.redo());
+  await frames(page);
+  expect((await netLine(page, R1A))[0]).toEqual(pts);
+
+  // Save and reopen: the same line.
+  const id = await page.evaluate(() => { const lab = window as unknown as Lab; lab.app.flushAutosave(); return lab.app.proj.id as string; });
+  await page.goto('/?ui=6&schedit=1#workbench');
+  await expect.poll(() => page.evaluate(() => !!(window as any).app?.cmd)).toBe(true);
+  await page.evaluate((pid) => (window as unknown as Lab).app.openProject(pid), id);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Lab).app.proj?.id)).toBe(id);
+  await schematic(page);
+  expect((await netLine(page, R1A))[0]).toEqual(pts);
+
+  // Re-tidy clears the corners with the positions, in one undoable step.
+  await page.locator('#schRetidy').click();
+  await frames(page);
+  expect(await page.evaluate(() => ((window as unknown as Lab).app.proj.wires as any[]).some((w) => w.sch))).toBe(false);
+  expect(await positions(page)).toEqual({});
+  expect(await netOf(page, D2)).toBe(await netOf(page, R1A));      // still connected, now routed automatically
+  await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
+  await frames(page);
+  expect((await netLine(page, R1A))[0]).toEqual(pts);
+  expect(errors).toEqual([]);
+});
+
+test('off: a project that carries saved corners is drawn with the automatic routes', async ({ page }) => {
+  await open(page, ON);
+  await schematic(page);
+  const before = await netLine(page, R1A);
+  await page.evaluate(() => {
+    const lab = window as unknown as Lab, proj = lab.app.proj;
+    for (const p of proj.parts) if (p.type !== 'breadboard') p.sch = { x: 100, y: 100 };
+    for (const w of proj.wires) w.sch = [{ x: 500, y: -300 }];
+    lab.app.schematic.invalidate();
+    lab.app.schematic.rebuild(false);
+  });
+  await frames(page);
+  expect(await netLine(page, R1A)).toEqual(before);
+});

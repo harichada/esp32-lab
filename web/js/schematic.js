@@ -1491,6 +1491,8 @@
     }
     const routed = routeNets(symbols, netTerms, meta, obstacles, wantMatch);
     let polys = routed.polys;
+    // Wires whose corners the user laid by hand are drawn through them (js/schedit/route.js); absent without the switch.
+    if (!wantMatch && opt && typeof opt.routes === 'function') polys = opt.routes(polys, symbols) || polys;
     let dots = junctions(polys, symbols);
     let labels = wireLabels(polys, netTerms, meta);
     let texts = placeTexts(symbols, rails, polys, labels, wantMatch);
@@ -3477,7 +3479,7 @@
       const sig = this._layoutSig();
       if (sig === this._sig && this.model) { if (fit) { this.paint(); this.fit(); } return; }
       this._sig = sig;
-      try { this.model = layout(this.proj, { match: this._useMatch(), place: (this.hooks.place && this.hooks.place(this.proj)) || undefined }); }
+      try { this.model = layout(this.proj, { match: this._useMatch(), place: (this.hooks.place && this.hooks.place(this.proj)) || undefined, routes: (this.hooks.routes && this.hooks.routes(this.proj)) || undefined }); }
       catch (e) { console.error('schematic layout', e); this.model = { symbols: [], rails: [], polys: [], dots: [], labels: [], texts: [], bounds: { x: 0, y: 0, w: 10, h: 10 }, fallback: true }; }
       this.paint();
       this._syncNotice();
@@ -3904,10 +3906,16 @@
     return JSON.stringify({
       p: (proj.parts || []).map((q) => {
         const row = [q.id, q.type, q.x, q.y, q.rot, q.schFlipX ? 1 : 0, q.schFlipY ? 1 : 0, q.props];
-        if (q.sch) row.push(q.sch);   // a hand-set schematic position (js/schedit); absent on every other part
+        const at = q.sch && root.SchEditModel ? root.SchEditModel.posOf(q) : null;   // a hand-set schematic position, once checked (js/schedit); absent on every other part
+        if (at) row.push(at);
         return row;
       }),
-      w: (proj.wires || []).map((w) => [Math.round(w.a.x), Math.round(w.a.y), Math.round(w.b.x), Math.round(w.b.y)]),
+      w: (proj.wires || []).map((w) => {
+        const row = [Math.round(w.a.x), Math.round(w.a.y), Math.round(w.b.x), Math.round(w.b.y)];
+        const laid = w.sch && root.SchEditRoute ? root.SchEditRoute.cornersOf(w) : null;   // corners laid by hand in the schematic, once checked; absent on every other wire
+        if (laid) row.push(laid);
+        return row;
+      }),
     });
   }
 

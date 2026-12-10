@@ -5,8 +5,8 @@
  * off that pin. A click on a drawn wire selects its net and Delete removes the net's wires.
  *
  * The connection itself is an ordinary project wire made by js/schedit/ops.js, through the same undo and
- * "changed" path as every other edit (api.edit in js/schedit/view.js). The schematic draws its own routes, so
- * the corners shape the line being drawn, not the finished one. */
+ * "changed" path as every other edit (api.edit in js/schedit/view.js). The corners that were clicked are saved on
+ * the wire and the schematic draws it through them (js/schedit/route.js). */
 (function (globalRoot) {
   'use strict';
   const root = /** @type {any} */ (globalRoot);
@@ -134,10 +134,14 @@
     /** @param {{ pid: string, pin: string }} at */
     function finish(at) {
       if (!wiring) return;
-      const a = wiring.a, verdict = Ops.canConnect(app.proj, view.model, a, at);
+      const a = wiring.a, corners = wiring.pts.slice(), verdict = Ops.canConnect(app.proj, view.model, a, at);
       if (!verdict.ok) { api.say(verdict.why); return; }
       cancel();
-      const made = api.edit((/** @type {any} */ proj) => (Ops.connect(proj, a, at) ? 1 : 0), true);
+      const made = api.edit((/** @type {any} */ proj) => {
+        const wire = Ops.connect(proj, a, at);
+        if (wire && corners.length && root.SchEditRoute) root.SchEditRoute.setCorners(wire, corners);   // the wire is drawn through the corners that were clicked
+        return wire ? 1 : 0;
+      }, true);
       if (!made && !app.readOnly) api.say('That connection could not be made.');   // a read-only example has already asked to make a copy
       if (made && api.tell) api.tell('Connected pin ' + a.pin + ' of ' + a.pid + ' to pin ' + at.pin + ' of ' + at.pid + '.');
     }

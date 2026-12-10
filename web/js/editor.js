@@ -1044,7 +1044,7 @@
         return;
       }
       if (m.k === 'bend') { this.mode = null; if (m.moved) this.hooks.changed(false); else this.undoS.pop(); return; }
-      if (m.k === 'end') { this.mode = null; if (m.moved) this.hooks.changed(true); else this.undoS.pop(); return; }
+      if (m.k === 'end') { this.mode = null; if (m.moved) { if (m.w) delete m.w.sch; this.hooks.changed(true); } else this.undoS.pop(); return; }   // a wire moved to another pin loses its schematic corners
       if (m.k === 'arm') {
         this._clearArm();
         const pin = this._snapWirePoint(this.toWorld(ev), ev);
@@ -1097,6 +1097,7 @@
         let n = 1; while (this.proj.wires.some((w) => w.id === 'w' + n)) n++;
         const w = JSON.parse(JSON.stringify(src));
         w.id = 'w' + n;
+        delete w.sch;   // a copy is routed afresh on the schematic sheet, not through the original's corners (js/schedit/route.js)
         w.a.x += dx; w.a.y += dy; w.b.x += dx; w.b.y += dy;
         for (const q of w.pts || []) { q.x += dx; q.y += dy; }
         this.proj.wires.push(w);

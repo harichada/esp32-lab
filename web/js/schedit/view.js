@@ -87,6 +87,7 @@
       if (!quiet && on()) syncClasses();
     };
     view.hooks.place = (/** @type {any} */ proj) => (on() ? Place.placer(proj) : null);
+    view.hooks.routes = (/** @type {any} */ proj) => (on() && root.SchEditRoute ? root.SchEditRoute.router(proj) : null);
     // Another project: its parts may share names with this one's, so the selection does not carry over.
     const setProject0 = view.setProject.bind(view);
     view.setProject = (/** @type {any} */ proj) => { sel = new Set(); primary = null; for (const p of plugins) if (p.reset) p.reset(); return setProject0(proj); };
@@ -233,6 +234,7 @@
         if (ed.hooks.beforeEdit && ed.hooks.beforeEdit() === false) return;
         ed.push();
         Model.clearPositions(app.proj);
+        if (root.SchEditRoute) root.SchEditRoute.clearRoutes(app.proj);   // a corner is a place on the sheet that is being cleared
         ed.hooks.changed(false);
         view.rebuild(true);
         say('Tidy layout restored · Undo brings your arrangement back');
