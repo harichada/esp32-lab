@@ -97,3 +97,21 @@ test('fonts and three.js are self-hosted, wires and part art are not targeted', 
   assert.ok(fs.existsSync(path.join(root, 'img', 'afterglow', 'poster-desktop.webp')));
   assert.doesNotMatch(all, /\.wire\b|\bwire-|\.led\b|\.part-art|#svg\b/);
 });
+
+test('the landing is the design page, self-hosted, with its links pointed at this lab', () => {
+  const dir = path.join(root, 'afterglow');
+  const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(dir, 'landing.css'), 'utf8');
+  const js = fs.readFileSync(path.join(dir, 'landing.js'), 'utf8');
+  for (const s of ['Build real circuits. <span>In your browser.</span>', 'id="gl"', 'class="hud"', '01</b> / 06', 'GPIO2 <b', 'VCC <b>3.3 V</b>', 'CLK <b>240 MHz</b>', 'CAM <b', 'class="btn btn-p"'])
+    assert.ok(page.includes(s), s);
+  for (const k of ['editor', 'examples', 'boards', 'signin', 'example']) assert.ok(page.includes('data-ag="' + k + '"'), k);
+  assert.doesNotMatch(page + css + js, /https?:\/\/(?!www\.w3\.org)/);
+  assert.doesNotMatch(page, /Circuit Lab|<script>|<style>/);
+  for (const f of ['../fonts/HankenGrotesk-var.woff2', '../fonts/JetBrainsMono-var.woff2', '../img/afterglow/poster-desktop.webp'])
+    assert.ok(fs.existsSync(path.join(dir, f)), f);
+  assert.match(js, /\.\.\/vendor\/afterglow\/scene\.min\.js/);
+  assert.match(js, /AfterglowSkin\.go\(/);
+  assert.match(SKIN, /afterglow\/index\.html/);
+});
+

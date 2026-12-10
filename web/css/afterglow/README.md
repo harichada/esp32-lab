@@ -29,3 +29,15 @@ Rollback: unset `SIM_THEME` and restart. No code rollback is needed.
 Every rule is scoped to `html[data-skin="afterglow"]` (a test checks this). Wires, LEDs, part and breadboard artwork,
 the 3D scene materials and the code syntax colours are never targeted. The Tidy schematic stays the default.
 The light/dark switch is hidden while the skin is on, because Afterglow has no light version.
+
+## The home page: the Afterglow landing (round 2)
+
+With the flag on, the home page is the design itself: `web/afterglow/index.html`, `landing.css` and `landing.js`
+are built 1:1 from `circuitlab-design/H_afterglow.html` (only asset paths, links and the product name change).
+`js/afterglow/skin.js` shows it in a full-screen frame over `#home` while the home page is open; its links call
+`AfterglowSkin.go()` to open the editor, the Examples browser, Boards, Sign in or one example. The server only
+serves `/afterglow/` while `SIM_THEME=afterglow`. No WebGL, a software renderer, low-power hints and reduced
+motion get the design's still poster; `?gl`, `?static` and `?capture` pass through for testing.
+
+`language.css` carries the design language onto the app screens: the misty blue-black room, dark frosted glass
+with hairlines, white pill primary buttons, glass ghost pills, one amber accent and mono HUD labels.

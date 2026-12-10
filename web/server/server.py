@@ -3096,7 +3096,7 @@ def ui6_enabled(env=None):
     return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
 # Afterglow skin (SIM_THEME=afterglow). Off by default; off serves every page byte-for-byte unchanged.
 SKINS = ('afterglow',)
-SKIN_CSS_VERSION = '1'
+SKIN_CSS_VERSION = '2'
 def theme_skin(env=None):
     """The skin name when SIM_THEME names a known skin, else ''. Default ''."""
     env = os.environ if env is None else env
@@ -3331,6 +3331,13 @@ async def help_page(request: Request, page: str):
 @app.api_route('/notices.html', methods=['GET', 'HEAD'])
 async def notices_page(request: Request):
     return await _skinned_static(request, 'notices.html', '')
+@app.api_route('/afterglow/{page:path}', methods=['GET', 'HEAD'])
+async def afterglow_landing(request: Request, page: str):
+    """The Afterglow landing (web/afterglow/, shown over the home page by js/afterglow/skin.js). Only while
+    SIM_THEME=afterglow; with the flag off the folder is not served at all."""
+    if theme_skin() != 'afterglow':
+        raise HTTPException(status_code=404)
+    return await _SITE_STATIC.get_response('afterglow/' + (page or 'index.html'), request.scope)
 app.mount('/', StaticFiles(directory=str(SITE)), name='site')
 auth.set_logger(print)
 https.set_logger(print)

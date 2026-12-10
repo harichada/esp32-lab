@@ -91,7 +91,13 @@ class AfterglowFlagTests(unittest.TestCase):
         self.assertNotIn(b'afterglow', r.content)
         r = client.get('/help/no-such.html')
         self.assertEqual(r.status_code, 404)
+        r = client.get('/afterglow/index.html')
+        self.assertEqual(r.status_code, 404)
         os.environ['SIM_THEME'] = 'afterglow'
+        r = client.get('/afterglow/index.html')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(b'Build real circuits.', r.content)
+        self.assertEqual(client.get('/afterglow/landing.css').status_code, 200)
         r = client.get('/help/index.html')
         self.assertEqual(r.status_code, 200)
         self.assertIn(META, r.content)
