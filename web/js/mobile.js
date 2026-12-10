@@ -156,7 +156,7 @@
     $('#code').setAttribute('autocorrect', 'off');
     // More sheet
     const more = document.createElement('section'); more.id = 'mMore'; more.className = 'panel m-sheet m-only';
-    more.innerHTML = `<div class="m-more-b">
+    more.innerHTML = `<div class="m-more-b">${window.SupportCta ? window.SupportCta.menuItem('phone') : ''}
       <div class="m-grp"><div class="m-lbl">Interface</div><div class="m-list"><button type="button" id="mTryUi" data-a="ui3">Try new UI (Studio Dark)</button></div></div>
       <div class="m-grp"><label class="m-lbl" for="mSelExample">Examples</label><div class="m-selwrap" id="mExWrap"></div></div>
       <div class="m-grp"><div class="m-lbl">Project</div><div class="m-grid">
