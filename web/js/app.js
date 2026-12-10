@@ -1975,6 +1975,7 @@ async function fetchRetry(u, o, n = 4) {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (app.proj) save(); return; }
     // Value fields keep native text undo. A project that is still loading (?ex= fetch) has no proj yet.
     if (typingTarget(e) || !app.proj || !app.editor) return;
+    if (viewMode === 'schematic' && app.schedit && app.schedit.chord && app.schedit.chord(e)) { e.preventDefault(); return; }
     const chord = Editor.editChord(e);
     if (chord === 'undo') { e.preventDefault(); app.editor.undo(); return; }
     if (chord === 'redo') { e.preventDefault(); app.editor.redo(); return; }
