@@ -30,8 +30,9 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 <link rel="stylesheet" href="css/uitoggle.css?v=2">
 <link rel="stylesheet" href="css/features.css?v=1">
 <script src="js/storage.js?v=1"></script>
-<script src="js/features.js?v=4"></script>
+<script src="js/features.js?v=5"></script>
 <script src="js/sponsor.js?v=1"></script>
+<script src="js/supportcta.js?v=1"></script>
 <script src="js/navicons.js?v=1"></script>
 <script>try{const t=clStorage.local.getItem('esp32lab.theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>try{clStorage.local.removeItem('esp32lab.view')}catch(e){}</script>
@@ -47,6 +48,7 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 <link rel="stylesheet" href="css/workbench.css?v=5">
 <link rel="stylesheet" href="css/parts.css?v=1">
 <link rel="stylesheet" href="css/sponsor.css?v=1">
+<link rel="stylesheet" href="css/supportcta.css?v=1">
 </head>
 <body>
 <div id="stageBanner" class="stage-banner"><span class="stage-copy">Test version: projects here may be deleted. <a href="/">Use the main site</a> for real work.</span></div>
@@ -271,12 +273,12 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 </script>
 <script src="js/viewchrome.js?v=2"></script>
 <script src="js/boards.js?v=9"></script>
-<script>(function(){var F=window.Features,h=!!(F&&F.on('home')),x=!!(F&&F.on('exbrowser'));if(h||x)document.write('<link rel="stylesheet" href="css/examples-browser.css?v=2"><script src="js/home/state.js?v=2"><\/script><script src="js/home/preview.js?v=1"><\/script><script src="js/examples/model.js?v=2"><\/script><script src="js/examples/browser.js?v=2"><\/script>');if(h)document.write('<link rel="stylesheet" href="css/home.css?v=4"><script src="js/home.js?v=6"><\/script>');})();</script>
+<script>(function(){var F=window.Features,h=!!(F&&F.on('home')),x=!!(F&&F.on('exbrowser'));if(h||x)document.write('<link rel="stylesheet" href="css/examples-browser.css?v=2"><script src="js/home/state.js?v=2"><\/script><script src="js/home/preview.js?v=1"><\/script><script src="js/examples/model.js?v=2"><\/script><script src="js/examples/browser.js?v=2"><\/script>');if(h)document.write('<link rel="stylesheet" href="css/home.css?v=4"><script src="js/home.js?v=7"><\/script>');})();</script>
 <script>if(window.__UI6)document.write('<script src="js/lab/diag.js?v=1"><\/script><script src="js/lab/bridge.js?v=5"><\/script><script src="js/lab/telemetry.js?v=2"><\/script><script src="js/lab/capabilities.js?v=3"><\/script><script src="js/lab/boardspecs.js?v=1"><\/script><script src="js/lab/stimuli.js?v=1"><\/script><script src="js/lab/adapter.js?v=4"><\/script>');</script>
 <script src="js/parts/specimen.js?v=1"></script>
 <script src="js/parts/library.js?v=1"></script>
 <script src="js/app.js?v=131"></script>
-<script src="js/mobile.js?v=77"></script>
+<script src="js/mobile.js?v=78"></script>
 <script src="js/uitoggle.js?v=2"></script>
 <script>if(window.__UI2)document.write('<script src="js/ui2.js?v=25"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=15"><\/script>');if(window.__UI4)document.write('<script src="js/ui4/boardart.js?v=2"><\/script><script src="js/ui4.js?v=4"><\/script>');</script>
 <script src="js/auth.js?v=10"></script>
@@ -318,7 +320,7 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
   } catch (e) {}
 })();
 </script>
-<script>if(window.__UI6)document.write('<script src="js/lab3d/engine.js?v=2"><\/script><script src="js/lab3d/lighting.js?v=2"><\/script><script src="js/lab3d/materials.js?v=5"><\/script><script src="js/lab3d/schema.js?v=5"><\/script><script src="js/lab3d/textures.js?v=5"><\/script><script src="js/lab3d/boardbuilder.js?v=4"><\/script><script src="js/lab3d/camera.js?v=2"><\/script><script src="js/lab3d/fx.js?v=1"><\/script><script src="js/lab3d/dimensions.js?v=1"><\/script><script src="js/lab3d/boards/esp32-devkit-v1.js?v=3"><\/script><script src="js/lab3d/boards/pico.js?v=4"><\/script><script src="js/lab3d/quizbank.js?v=1"><\/script>'+(window.Features&&Features.on('assemble')?'<script src="js/lab3d/assemblymodel.js?v=2"><\/script><script src="js/lab3d/assemblybench.js?v=1"><\/script>':'')+'<script src="js/lab3d/wires.js?v=1"><\/script><script src="js/lab3d/parts3d.js?v=1"><\/script><script src="js/lab3d/sensors3d.js?v=1"><\/script><script src="js/lab3d/bench.js?v=2"><\/script><script src="js/hud/router.js?v=3"><\/script><script src="js/hud/explorer.js?v=6"><\/script>'+(window.Features&&Features.on('assemble')?'<script src="js/hud/assemblepanel.js?v=1"><\/script><script src="js/hud/assembleinput.js?v=1"><\/script><script src="js/hud/assemble.js?v=2"><\/script>':'')+'<script src="js/hud/quiz.js?v=3"><\/script><script src="js/hud/learn.js?v=1"><\/script><script src="js/hud/compare.js?v=2"><\/script><script src="js/hud/bench3d.js?v=1"><\/script><script src="js/hud/stimulus.js?v=1"><\/script><script src="js/hud/workbench.js?v=2"><\/script><script src="js/hud/shell.js?v=13"><\/script>');</script>
+<script>if(window.__UI6)document.write('<script src="js/lab3d/engine.js?v=2"><\/script><script src="js/lab3d/lighting.js?v=2"><\/script><script src="js/lab3d/materials.js?v=5"><\/script><script src="js/lab3d/schema.js?v=5"><\/script><script src="js/lab3d/textures.js?v=5"><\/script><script src="js/lab3d/boardbuilder.js?v=4"><\/script><script src="js/lab3d/camera.js?v=2"><\/script><script src="js/lab3d/fx.js?v=1"><\/script><script src="js/lab3d/dimensions.js?v=1"><\/script><script src="js/lab3d/boards/esp32-devkit-v1.js?v=3"><\/script><script src="js/lab3d/boards/pico.js?v=4"><\/script><script src="js/lab3d/quizbank.js?v=1"><\/script>'+(window.Features&&Features.on('assemble')?'<script src="js/lab3d/assemblymodel.js?v=2"><\/script><script src="js/lab3d/assemblybench.js?v=1"><\/script>':'')+'<script src="js/lab3d/wires.js?v=1"><\/script><script src="js/lab3d/parts3d.js?v=1"><\/script><script src="js/lab3d/sensors3d.js?v=1"><\/script><script src="js/lab3d/bench.js?v=2"><\/script><script src="js/hud/router.js?v=3"><\/script><script src="js/hud/explorer.js?v=6"><\/script>'+(window.Features&&Features.on('assemble')?'<script src="js/hud/assemblepanel.js?v=1"><\/script><script src="js/hud/assembleinput.js?v=1"><\/script><script src="js/hud/assemble.js?v=2"><\/script>':'')+'<script src="js/hud/quiz.js?v=3"><\/script><script src="js/hud/learn.js?v=1"><\/script><script src="js/hud/compare.js?v=2"><\/script><script src="js/hud/bench3d.js?v=1"><\/script><script src="js/hud/stimulus.js?v=1"><\/script><script src="js/hud/workbench.js?v=2"><\/script><script src="js/hud/shell.js?v=14"><\/script>');</script>
 <p id="mCompileToast" class="m-compile-toast" hidden aria-hidden="true"></p>
 <script src="js/workbench.js?v=1"></script>
 <footer id="legalFoot"><span>Open Source Box &middot; &copy; 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Raspberry Pi Ltd, Arduino SA, or Wokwi. ESP32, Raspberry Pi, Arduino and Wokwi are trademarks of their respective owners.</span> <span class="lf-links"><a href="help/index.html" target="_blank" rel="noopener">Help</a><a href="notices.html" target="_blank" rel="noopener">Open-source notices</a></span></footer>

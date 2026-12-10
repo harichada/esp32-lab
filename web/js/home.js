@@ -68,10 +68,10 @@
   function barHtml() {
     return '<header class="home-bar"><a class="home-brand" href="#home" data-home="top" aria-label="Open Source Box home"><span class="home-logo">' + BOLT + '</span><span>Open Source Box</span></a>' +
       '<nav id="homeTabs" class="home-tabs" aria-label="Lab modes">' + tabsHtml() + '</nav><span class="home-spring"></span>' +
-      '<div class="home-nav"><button type="button" data-home="examples">' + navIcon('examples') + '<span>Examples</span></button>' +
+      '<div class="home-nav">' + (root.SupportCta ? root.SupportCta.home() : '') + '<button type="button" data-home="examples">' + navIcon('examples') + '<span>Examples</span></button>' +
       '<button type="button" data-home="projects">' + navIcon('projects') + '<span>Projects</span></button>' +
       '<div class="home-more"><button type="button" id="homeMore" aria-haspopup="true" aria-expanded="false" aria-controls="homeMoreMenu" data-home="more">' + navIcon('more') + '<span>More</span></button>' +
-      '<div id="homeMoreMenu" class="home-menu" role="group" aria-label="More" hidden>' +
+      '<div id="homeMoreMenu" class="home-menu" role="group" aria-label="More" hidden>' + (root.SupportCta ? root.SupportCta.menuItem('home') : '') +
       '<button type="button" data-home="search">Command search <kbd>Ctrl K</kbd></button>' +
       '<button type="button" data-home="keys">Keyboard shortcuts</button>' +
       '<button type="button" data-home="theme">Switch light / dark theme</button></div></div></div></header>';
@@ -246,7 +246,7 @@
     const next = show == null ? m.hidden : show;
     m.hidden = !next;
     b.setAttribute('aria-expanded', String(next));
-    if (next) { const first = m.querySelector('button'); if (first) first.focus(); }
+    if (next) { const first = m.querySelector('a, button'); if (first) first.focus(); }
   }
   function tone() {
     if (!el) return;

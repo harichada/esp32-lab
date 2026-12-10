@@ -27,9 +27,12 @@ async function open(page: Page, url: string, o: { switches?: string; size?: { wi
     outside.push(route.request().url());
     return route.abort();
   });
-  if (o.switches) await page.route(/127\.0\.0\.1:\d+\/(index\.html)?(\?[^#]*)?$/, async (route: Route) => {
+  // This file is about the "sponsor" switch by itself, so the Support call to action (its own switch, on by
+  // default, covered in supportcta.spec.ts) is turned off here: the bar then shows the footer's plain heart.
+  const switches = [o.switches, 'supportcta=0'].filter(Boolean).join(',');
+  await page.route(/127\.0\.0\.1:\d+\/(index\.html)?(\?[^#]*)?$/, async (route: Route) => {
     const res = await route.fetch();
-    await route.fulfill({ response: res, body: (await res.text()).replace('<head>', '<head>\n<meta name="features" content="' + o.switches + '">') });
+    await route.fulfill({ response: res, body: (await res.text()).replace('<head>', '<head>\n<meta name="features" content="' + switches + '">') });
   });
   await page.route('**/auth/session', (route) => route.fulfill({
     status: 200, contentType: 'application/json',

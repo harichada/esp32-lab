@@ -157,6 +157,20 @@ class LabPageTests(unittest.TestCase):
         self.assertFalse(plain)
         self.assertIn(b'sponsor=1', body.split(b'<meta name="features" content="', 1)[1].split(b'"', 1)[0])
 
+    def test_supportcta_is_on_unless_SUPPORT_CTA_or_an_admin_turns_it_off(self):
+        self.assertTrue(features.defaults({})['supportcta'])
+        self.assertTrue(features.defaults({'SUPPORT_CTA': '1'})['supportcta'])
+        self.assertFalse(features.defaults({'SUPPORT_CTA': '0'})['supportcta'])
+        self.assertTrue(features.BY_KEY['supportcta'].client)
+        self.assertEqual(features.BY_KEY['supportcta'].env, 'SUPPORT_CTA')
+        # At its default nothing is sent, so the page is the one a browser would build by itself.
+        self.assertNotIn(b'supportcta=', server.lab_page()[0])
+        features.set_feature('supportcta', False, 'x')
+        tag = server.lab_page()[0].split(b'<meta name="features" content="', 1)[1].split(b'"', 1)[0]
+        self.assertIn(b'supportcta=0', tag.split(b','))
+        features.set_feature('supportcta', True, 'x')
+        self.assertNotIn(b'supportcta=0', server.lab_page()[0])
+
     def test_an_admin_can_switch_sponsor_on_and_off_over_the_environment(self):
         features.set_feature('sponsor', True, 'x')
         self.assertIn(b'sponsor=1', server.lab_page()[0])

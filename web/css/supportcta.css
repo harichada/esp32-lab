@@ -1,0 +1,75 @@
+/* The Support call to action (js/supportcta.js). Every rule here targets markup that exists only while the
+   "supportcta" switch is on, so with it off this file changes nothing. One warm amber, light and dark. */
+.sc-btn,.sc-menu,.sc-toast{--sc-ink:#8A3D0A;--sc-bg:#FCEFD3;--sc-bg-hover:#F9E2B2;--sc-line:#C98A2B;--sc-ring:#8A3D0A}
+html[data-theme="dark"] :is(.sc-btn,.sc-menu,.sc-toast),
+html:not([data-ui]):not([data-theme="light"]) :is(.sc-btn,.sc-menu,.sc-toast),
+#home[data-tone="dark"] :is(.sc-btn,.sc-menu){--sc-ink:#F8C563;--sc-bg:rgba(248,197,99,.13);--sc-bg-hover:rgba(248,197,99,.22);--sc-line:rgba(248,197,99,.55);--sc-ring:#F8C563}
+#home:not([data-tone="dark"]) :is(.sc-btn,.sc-menu){--sc-ink:#8A3D0A;--sc-bg:#FCEFD3;--sc-bg-hover:#F9E2B2;--sc-line:#C98A2B;--sc-ring:#8A3D0A}
+
+.sc-i{width:16px;height:16px;flex:none;fill:currentColor;stroke:none}
+.sc-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;box-sizing:border-box;border:1px solid var(--sc-line);
+  background:var(--sc-bg);color:var(--sc-ink);font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.sc-btn:hover{background:var(--sc-bg-hover)}
+:is(.sc-btn,.sc-menu,.sc-toast-a,.sc-toast-x):focus-visible{outline:2px solid var(--sc-ring);outline-offset:2px}
+
+/* Glass HUD top bar: after the tools, before Help and Sign in. The word shows where the bar has room. */
+html[data-ui="6"] #hudBar #hudSupportCta{border-color:var(--sc-line);background:var(--sc-bg);color:var(--sc-ink);font-weight:600;text-decoration:none}
+html[data-ui="6"] #hudBar #hudSupportCta:hover{background:var(--sc-bg-hover)}
+html[data-ui="6"] #hudBar #hudSupportCta svg{width:16px;height:16px;fill:currentColor;stroke:none}
+/* The heart alone wherever the row is tight with Sign in showing and a run in progress: below 1280px, just after
+   the bar becomes one row (1381px), and just after the other buttons get their words back (1641px). */
+@media (max-width:1279px), (min-width:1381px) and (max-width:1480px), (min-width:1641px) and (max-width:1740px){
+  html[data-ui="6"] #hudBar #hudSupportCta .sc-t{display:none}
+  html[data-ui="6"] #hudBar #hudSupportCta{width:34px;padding:0}
+}
+/* 1041-1099px: the first row holds every control and is full while a run's status is showing, so the heart
+   steps aside here; the footer link and the home page's button remain. */
+@media (min-width:1041px) and (max-width:1099px){
+  html[data-ui="6"] #hudBar #hudSupportCta{display:none}
+}
+@media (max-width:720px){
+  html[data-ui="6"] #hudBar #hudSupportCta{order:11;width:40px}
+}
+/* Phones: the heart stays while the bar's third row has room for it. The narrowest phones, and phones under
+   420px that also show Sign in, keep Support as the first entry of the More sheet instead. */
+@media (max-width:380px){
+  html[data-ui="6"] #hudBar #hudSupportCta{display:none}
+}
+@media (max-width:419px){
+  html[data-ui="6"] #hudBar:has(#hudSignIn:not([hidden])) #hudSupportCta{display:none}
+}
+
+/* Home page bar, and the first entry of its More menu. */
+#home .home-nav .sc-home{min-height:44px;padding:0 13px;border-radius:8px;font-size:14.5px;color:var(--sc-ink);background:var(--sc-bg);border:1px solid var(--sc-line)}
+#home .home-nav .sc-home:hover{background:var(--sc-bg-hover)}
+#home .home-menu .sc-menu-home{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding:0 12px;border-radius:8px;
+  font-size:15px;font-weight:600;color:var(--sc-ink);text-decoration:none}
+#home .home-menu .sc-menu-home:hover{background:var(--sc-bg)}
+@media (max-width:1399px){
+  #home .home-nav .sc-home .sc-t{display:none}
+  #home .home-nav .sc-home{width:44px;padding:0}
+}
+@media (max-width:380px){
+  #home .home-nav .sc-home{display:none}
+}
+
+/* Classic header: a heart before the connection light, on screens wide enough for it. Phones keep it in the More sheet. */
+header .sc-classic{width:30px;height:30px;border-radius:8px;margin-left:6px}
+body.m header .sc-classic{display:none}
+@media (max-width:1100px){header .sc-classic{display:none}}   /* the classic header has no spare room below this */
+
+/* Phone "More" sheet: the first entry, full width. */
+.sc-grp .sc-phone{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--sc-line);
+  background:var(--sc-bg);color:var(--sc-ink);font-weight:600;font-size:15px;text-decoration:none}
+
+/* The note shown once after a first run. */
+.toast.sc-toast{pointer-events:auto;gap:8px;padding:6px 6px 6px 12px;max-width:min(560px,calc(100vw - 24px))}
+.toast.sc-toast::before{background:var(--sc-ink);box-shadow:none}
+.sc-toast-t{min-width:0}
+.sc-toast-a{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--sc-line);background:var(--sc-bg);
+  color:var(--sc-ink);font-weight:650;text-decoration:none;white-space:nowrap}
+.sc-toast-a:hover{background:var(--sc-bg-hover)}
+.sc-toast-x{display:inline-grid;place-items:center;width:32px;height:32px;flex:none;border:0;border-radius:8px;background:transparent;color:inherit;font-size:18px;line-height:1;cursor:pointer}
+.sc-toast-x:hover{background:rgba(127,140,160,.2)}
+body.m .sc-toast-a,body.m .sc-toast-x{min-height:44px;min-width:44px}
+body.m .sc-toast-x{height:44px}
