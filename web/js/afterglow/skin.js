@@ -182,5 +182,16 @@
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { dark(); watch(); startHud(); });
   else { watch(); startHud(); }
+  // Round 5: the floor dot grid for the Learn / Quiz / Boards 3D scene (its own file, loaded only with the skin).
+  (function () {
+    var me = doc.currentScript && doc.currentScript.src ? doc.currentScript.src : '';
+    if (typeof doc.createElement !== 'function') return;
+    var s = doc.createElement('script');
+    s.src = me ? me.replace(/skin\.js/, 'floor.js') : 'js/afterglow/floor.js';
+    s.async = false;
+    var host = doc.head || doc.documentElement;
+    if (!host || typeof host.appendChild !== 'function') return;
+    host.appendChild(s);
+  })();
   root.AfterglowSkin = { on: true, landing: function () { return landingUrl && landingUrl.href; } };
 })(typeof window !== 'undefined' ? window : globalThis);
