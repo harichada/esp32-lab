@@ -84,7 +84,49 @@
     hook();
     new root.MutationObserver(hook).observe(doc.body, { childList: true });
   }
-  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { dark(); watch(); });
-  else watch();
+  // Round 3: small corner HUD on the workbench canvas (decorative, aria-hidden).
+  function wbhud() {
+    var wrap = doc.getElementById('stageWrap');
+    if (!wrap) return;
+    var el = wrap.querySelector('.ag-wbhud');
+    if (!el) {
+      el = doc.createElement('div');
+      el.className = 'ag-wbhud';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i><span class="rd"></span>';
+      wrap.appendChild(el);
+    }
+    var tabs = doc.querySelector('.tabs');
+    if (tabs && tabs.getClientRects().length) {
+      var wb = wrap.getBoundingClientRect(), tb = tabs.getBoundingClientRect();
+      var over = tb.top < wb.bottom && tb.bottom > wb.top ? Math.round(wb.bottom - tb.top) : 0;
+      el.style.bottom = (10 + Math.max(0, over)) + 'px';
+    }
+    var sel = doc.getElementById('hudBoard');
+    var board = sel && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+    var b = (sel && sel.value || board).toLowerCase();
+    var clk = /esp32/.test(b) ? '240 MHz' : '';
+    var badge = doc.getElementById('hudBadge');
+    var st = badge ? (badge.textContent || '').trim() : '';
+    var parts = [];
+    if (board) parts.push('Board <b></b>');
+    if (clk) parts.push('CLK <b>' + clk + '</b>');
+    if (st) parts.push('<span class="st"></span>');
+    var rd = el.querySelector('.rd');
+    var html = parts.join(' &middot; ');
+    if (rd.__h !== html + board + st) {
+      rd.innerHTML = html;
+      var bb = rd.querySelector('b'); if (bb && board) bb.textContent = board;
+      var ss = rd.querySelector('.st'); if (ss) ss.textContent = st;
+      rd.__h = html + board + st;
+    }
+  }
+  function startHud() {
+    if (typeof root.setInterval !== 'function' || !doc.getElementById || !doc.getElementById('stageWrap')) return;
+    var t = root.setInterval(function () { try { wbhud(); } catch (e) { /* decorative only */ } }, 1000);
+    if (t && typeof t.unref === 'function') t.unref();
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { dark(); watch(); startHud(); });
+  else { watch(); startHud(); }
   root.AfterglowSkin = { on: true, landing: function () { return landingUrl && landingUrl.href; } };
 })(typeof window !== 'undefined' ? window : globalThis);
