@@ -112,35 +112,109 @@ test('home page off: there is no Home item, and the five lab modes still have dr
   expect(await barFit(page)).toMatchObject({ out: [], h: 56, page: 0 });
 });
 
-test('home page menu: Examples, Home, Projects and More each have a drawing and a label', async ({ page }) => {
-  await open(page, '/?ui=6', { switches: 'home=1', theme: 'dark', size: { width: 1440, height: 900 } });
+const homeBar = (page: Page) => page.evaluate(() => {
+  const bar = document.querySelector('#home .home-bar') as HTMLElement, b = bar.getBoundingClientRect();
+  const shown = (el: Element) => el.getBoundingClientRect().width > 0;
+  const icon = (el: Element) => { const s = el.querySelector(':scope > svg'); return !!s && s.getAttribute('aria-hidden') === 'true' && shown(s); };
+  const tabs = [...document.querySelectorAll('#homeTabs li > a')] as HTMLElement[];
+  const buttons = [...document.querySelectorAll('#home .home-nav > button, #home .home-more > button')] as HTMLElement[];
+  const all = [...bar.querySelectorAll('a, button')].filter(shown) as HTMLElement[];
+  let overlap = 0;
+  for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
+    const x = all[i].getBoundingClientRect(), y = all[k].getBoundingClientRect();
+    if (x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5) overlap++;
+  }
+  return {
+    tabs: tabs.map((a) => (a.textContent || '').trim()), tabIcons: tabs.filter(icon).map((a) => (a.textContent || '').trim()),
+    current: tabs.filter((a) => a.getAttribute('aria-current') === 'page').map((a) => (a.textContent || '').trim()),
+    buttons: buttons.map((el) => (el.textContent || '').trim()), buttonIcons: buttons.filter(icon).length,
+    cut: [...document.querySelectorAll('#homeTabs .home-tab-t')].filter((t) => t.clientWidth > 2 && t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent),
+    outside: all.filter((el) => { const r = el.getBoundingClientRect(); return r.left < b.left - 0.5 || r.right > b.right + 0.5; }).map((el) => (el.textContent || '').trim()),
+    small: all.filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => (el.textContent || '').trim()),
+    overlap, page: document.getElementById('home')!.scrollWidth - document.getElementById('home')!.clientWidth, h: Math.round(b.height),
+  };
+});
+const MODES = ['Home', 'Boards', 'Workbench', 'Learn', 'Quiz', 'Compare'];
+
+test('home page menu is the editor menu: Home (current), Boards, Workbench, Learn, Quiz, Compare, each a drawing and a word', async ({ page }) => {
+  const errors = await open(page, '/?ui=6', { switches: 'home=1', theme: 'dark', size: { width: 1440, height: 900 } });
   await expect(page.locator('#home')).toBeVisible();
-  const items = await page.evaluate(() => [...document.querySelectorAll('#home .home-nav > button, #home .home-nav > a, #home .home-more > button')].map((el) => {
-    const svg = el.querySelector(':scope > svg');
-    return { text: (el.textContent || '').trim(), icon: !!svg && svg.getAttribute('aria-hidden') === 'true' && svg.getBoundingClientRect().width > 0 };
-  }));
-  expect(items).toEqual([{ text: 'Examples', icon: true }, { text: 'Home', icon: true }, { text: 'Projects', icon: true }, { text: 'More', icon: true }]);
+  const bar = await homeBar(page);
+  expect(bar).toMatchObject({ tabs: MODES, tabIcons: MODES, current: ['Home'], buttons: ['Examples', 'Projects', 'More'], buttonIcons: 3, cut: [], outside: [], small: [], overlap: 0, page: 0, h: 58 });
+  await expect(page.locator('#homeTabs')).toHaveAttribute('aria-label', 'Lab modes');
+  await expect(page.locator('#homeTabs').getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+
+  // The same order as the editor's own menu.
+  await page.locator('#home [data-home="editor"]').click();
+  await expect(page.locator('#home')).toBeHidden();
+  expect((await tabs(page)).map((t) => t.text)).toEqual(MODES);
+  await page.locator('#hudModes a[data-home-tab]').click();
+  await expect(page.locator('#home')).toBeVisible();
+
+  // Each item opens its mode, and Home in the editor comes back.
+  for (const [mode, label] of [['boards', 'Boards'], ['learn', 'Learn'], ['quiz', 'Quiz'], ['compare', 'Compare'], ['workbench', 'Workbench']]) {
+    await page.locator(`#homeTabs a[data-mode="${mode}"]`).click();
+    await expect(page.locator('#home')).toBeHidden();
+    await expect(page).toHaveURL(new RegExp('#' + mode + '$'));
+    await expect(page.locator('#hudModes a[aria-current="page"]')).toHaveText(label);
+    await page.locator('#hudModes a[data-home-tab]').click();
+    await expect(page.locator('#home')).toBeVisible();
+  }
+
+  // Keyboard: the items are links, and Enter opens one.
+  await page.locator('#homeTabs a[data-mode="boards"]').focus();
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+  expect(await page.locator('#homeTabs a[data-mode="boards"]').evaluate((el) => el === document.activeElement && el.matches(':focus-visible'))).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#home')).toBeHidden();
+  await expect(page.locator('#hudModes a[aria-current="page"]')).toHaveText('Boards');
+  await page.locator('#hudModes a[data-home-tab]').click();
+  await expect(page.locator('#home')).toBeVisible();
+
   await settle(page);
   expect(await violations(page, '#home .home-bar')).toEqual([]);
   await shot(page, 'menu-home-dark-1440');
+  expect(errors).toEqual([]);
 });
 
-for (const width of [393, 360]) {
-  test(`home page bar at ${width}px: the four menu words fit on one row without their drawings`, async ({ page }) => {
+test('home page menu, light theme: same items, and it passes the accessibility scan', async ({ page }) => {
+  await open(page, '/?ui=6', { switches: 'home=1', theme: 'light', size: { width: 1440, height: 900 } });
+  await expect(page.locator('#home')).toBeVisible();
+  expect(await homeBar(page)).toMatchObject({ tabs: MODES, current: ['Home'], overlap: 0, outside: [] });
+  await settle(page);
+  expect(await violations(page, '#home .home-bar')).toEqual([]);
+  await shot(page, 'menu-home-light-1440');
+});
+
+test('home page menu follows the switches: a lab mode that is switched off is not offered', async ({ page }) => {
+  await open(page, '/?ui=6', { switches: 'home=1,quiz=0', size: { width: 1440, height: 900 } });
+  await expect(page.locator('#home')).toBeVisible();
+  expect((await homeBar(page)).tabs).toEqual(['Home', 'Boards', 'Workbench', 'Learn', 'Compare']);
+});
+
+test('classic look: the home menu offers Home and the Workbench, and Workbench opens the editor', async ({ page }) => {
+  await open(page, '/?ui=0', { switches: 'home=1', size: { width: 1280, height: 800 } });
+  await expect(page.locator('#home')).toBeVisible();
+  const bar = await homeBar(page);
+  expect(bar.tabs.slice(0, 2)).toEqual(['Home', 'Workbench']);
+  expect(bar.tabs).not.toContain('Boards');
+  expect(bar.tabs).not.toContain('Quiz');
+  expect(bar).toMatchObject({ overlap: 0, outside: [], small: [] });
+  await page.locator('#homeTabs a[data-mode="workbench"]').click();
+  await expect(page.locator('#home')).toBeHidden();
+});
+
+for (const width of [320, 360, 393, 720, 900, 1019, 1020, 1100, 1279, 1280, 1600]) {
+  test(`home page bar at ${width}px: every item is whole, on screen, 44px tall, and nothing overlaps`, async ({ page }) => {
     await open(page, '/?ui=6', { switches: 'home=1', theme: 'dark', size: { width, height: 800 } });
     await expect(page.locator('#home')).toBeVisible();
-    const fit = await page.evaluate(() => {
-      const bar = document.querySelector('#home .home-bar') as HTMLElement, b = bar.getBoundingClientRect();
-      const items = [...document.querySelectorAll('#home .home-nav > button, #home .home-nav > a, #home .home-more > button')] as HTMLElement[];
-      return {
-        spill: bar.scrollWidth - bar.clientWidth, page: document.documentElement.scrollWidth - window.innerWidth,
-        outside: items.filter((el) => { const r = el.getBoundingClientRect(); return r.left < b.left - 0.5 || r.right > b.right + 0.5; }).map((el) => el.textContent),
-        wrapped: items.filter((el) => el.getBoundingClientRect().height > 50).map((el) => el.textContent),
-        icons: items.filter((el) => { const s = el.querySelector('svg'); return !!s && s.getBoundingClientRect().width > 0; }).length,
-        text: items.map((el) => (el.textContent || '').trim()),
-      };
-    });
-    expect(fit).toEqual({ spill: 0, page: 0, outside: [], wrapped: [], icons: 0, text: ['Examples', 'Home', 'Projects', 'More'] });
+    const bar = await homeBar(page);
+    expect(bar).toMatchObject({ tabs: MODES, current: ['Home'], buttons: ['Examples', 'Projects', 'More'], cut: [], outside: [], small: [], overlap: 0 });
+    expect(bar.page).toBeLessThanOrEqual(1);
+    expect(bar.h).toBe(width < 1020 ? 105 : 58);
+    expect(bar.tabIcons).toEqual(width < 720 ? ['Home'] : MODES);
+    await expect(page.locator('#homeTabs').getByRole('link', { name: 'Home', exact: true })).toBeVisible();
+    if (width === 393) await shot(page, 'menu-home-dark-phone');
   });
 }
 
