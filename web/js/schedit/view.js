@@ -266,6 +266,9 @@
     const addPlugin = root.SchEditAdd ? root.SchEditAdd.attach(app, view, api) : null;
     /** @type {any} */ (api).parts = addPlugin;
     if (addPlugin) plugins.push(addPlugin);
+    const loosePlugin = root.SchEditLoose ? root.SchEditLoose.attach(app, view, api) : null;
+    /** @type {any} */ (api).loose = loosePlugin;
+    if (loosePlugin) plugins.push(loosePlugin);                  // before wiring: a press on a loose wire selects it
     if (wirePlugin) plugins.push(wirePlugin);
     if (root.SchEditAccess) plugins.push(root.SchEditAccess.attach(app, view, api));   // last: it labels what the others drew
     syncChrome();

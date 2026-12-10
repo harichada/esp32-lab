@@ -233,6 +233,11 @@
 <td>The same</td>
 </tr>
 <tr>
+<td>Fix a loose wire (shown in red)</td>
+<td>Click it, then press Delete. Or click it, press C (or choose <strong>Connect</strong>), then click the pin it should go to</td>
+<td>Tap it, then <strong>Delete wire</strong> or <strong>Connect</strong></td>
+</tr>
+<tr>
 <td>Undo or redo</td>
 <td>Ctrl+Z, Ctrl+Y</td>
 <td>The undo and redo buttons</td>
@@ -243,6 +248,7 @@
 <ul>
 <li>A part you add in the schematic also appears in the breadboard view, in a free spot where it touches nothing. It is connected only by the wires you draw.</li>
 <li>A connection you make is an ordinary wire. You will see it in the breadboard view too.</li>
+<li>When you delete a part, its wires stay, as jumpers do on a real board. A wire that now leads nowhere is drawn as a short dashed red line with a ring at its end, on the pin it still hangs from. It does no harm on its own, but the next part placed where its free end sits would be connected to it. Delete it, or connect it to the pin you meant.</li>
 <li>Parts that share a breadboard row are connected by the row, not by a wire. To separate them, move one of them in the breadboard view.</li>
 <li>Turning a symbol changes the drawing only. Boards and chips stay upright so their pin names are readable.</li>
 <li>Once you move something, the schematic keeps your arrangement and saves it with the project. <strong>Re-tidy</strong>, next to <strong>Fit all</strong>, puts every part back in the neat arrangement. You can undo it.</li>

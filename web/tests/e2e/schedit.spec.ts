@@ -600,7 +600,7 @@ test('on: Blink built entirely in the schematic runs, the LED toggles, and it is
   expect(errors).toEqual([]);
 });
 
-test('on: Esc drops a part in hand; Delete removes the selected part and its hanging wires; Undo brings both back', async ({ page }) => {
+test('on: Esc drops a part in hand; Delete removes the selected part and leaves its wire loose; Undo brings the part back', async ({ page }) => {
   await open(page, BLANK, { switches: 'schedit=1' });
   await schematic(page, 1);
   const had = await partIds(page);
@@ -620,7 +620,8 @@ test('on: Esc drops a part in hand; Delete removes the selected part and its han
   await page.evaluate((id) => (window as unknown as Lab).app.schedit.select([id], id), rid);
   await pressKey(page, 'Delete');
   expect(await partIds(page)).toEqual(had);
-  expect(await wires(page)).toBe(n - 1);
+  expect(await wires(page)).toBe(n);                                 // the wire stays, as on the breadboard, and is shown as loose
+  await expect(page.locator('#stageSch .sch-loose')).toHaveCount(1);
   await expect(page.locator(`#stage .part[data-id="${rid}"]`)).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as Lab).app.schedit.selection())).toEqual([]);
   await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
@@ -628,6 +629,7 @@ test('on: Esc drops a part in hand; Delete removes the selected part and its han
   expect(await partIds(page)).toContain(rid);
   expect(await wires(page)).toBe(n);
   expect(await netOf(page, { pid: 'esp', pin: 'D4' })).toBe(await netOf(page, { pid: rid, pin: '1' }));
+  await expect(page.locator('#stageSch .sch-loose')).toHaveCount(0);
 });
 
 test('on: Ctrl+D duplicates the selection beside it, Ctrl+C then Ctrl+V copies it, Ctrl+A selects every symbol', async ({ page }) => {
@@ -973,6 +975,35 @@ test.describe('phone, 360 px, touch', () => {
     expect((await partIds(page)).length).toBe(had.length - 1);
     await expect(page.locator('#stageSch')).not.toHaveClass(/\bsch-placing\b/);
   });
+  test('a deleted part leaves a red loose wire; a tap selects it and Delete wire removes it', async ({ page }) => {
+    const { errors } = await phoneSchematic(page);
+    const n = await wires(page);
+    await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+    await frames(page);
+    await page.locator('#schEditBar [data-act="del"]').click();
+    await frames(page);
+    expect(await wires(page)).toBe(n);
+    const loose = page.locator('#stageSch .sch-loose');
+    await expect(loose).toHaveCount(1);
+    await expect(page.locator('.hint').filter({ hasText: '1 loose wire shown in red: tap one to fix it.' }).first()).toBeAttached();
+    await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
+    await page.evaluate(() => (window as unknown as Lab).app.schematic.fit());
+    await frames(page);
+    const ring = (await loose.locator('.sch-loose-end').boundingBox())!;
+    await tap(page, ring.x + ring.width / 2, ring.y + ring.height / 2);
+    await expect(loose).toHaveClass(/\bsel\b/);
+    const bar = page.locator('#schEditBar');
+    expect(await bar.locator('.sch-act:visible').allTextContents()).toEqual(['Connect', 'Delete wire', 'Cancel']);
+    const fits = await page.evaluate(() => { const r = (document.querySelector('#schEditBar') as HTMLElement).getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; });
+    expect(fits).toBe(true);
+    await shot(page, 'schedit-phone-loose-360');
+    await bar.locator('[data-act="delloose"]').click();
+    await frames(page);
+    expect(await wires(page)).toBe(n - 1);
+    await expect(loose).toHaveCount(0);
+    await expect(bar).toBeHidden();
+    expect(errors).toEqual([]);
+  });
 });
 
 // ---- phase 5: saved wire corners ----
@@ -1066,4 +1097,124 @@ test('off: a project that carries saved corners is drawn with the automatic rout
   });
   await frames(page);
   expect(await netLine(page, R1A)).toEqual(before);
+});
+
+// ---- phase 6: a wire that leads nowhere is shown in red ----
+const looseEls = (page: Page) => page.locator('#stageSch .sch-loose');
+/** Contrast ratio of two CSS colours as the browser resolves them. */
+const contrast = (page: Page, a: string, b: string) => page.evaluate(([ca, cb]) => {
+  const lum = (c: string) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+    const g = cv.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1);
+    const [r, gg, bl] = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * r + 0.7152 * gg + 0.0722 * bl;
+  };
+  const la = lum(ca), lb = lum(cb);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}, [a, b] as const);
+
+test('on: deleting a part leaves its wire loose and red; it can be selected, deleted, undone, and carried to another pin', async ({ page }) => {
+  const { errors } = await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  await expect(looseEls(page)).toHaveCount(0);
+  const n = await wires(page);
+  await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+  await pressKey(page, 'Delete');
+  expect(await wires(page), 'the jumper from D2 stays, as it does on the breadboard').toBe(n);
+  await expect(looseEls(page)).toHaveCount(1);
+  await expect(looseEls(page)).toHaveAttribute('aria-label', 'Loose wire on pin D2 of esp: its other end is not connected to anything');
+  await expect(looseEls(page)).toHaveAttribute('role', 'button');
+  await expect(page.locator('.sch-toast').filter({ hasText: 'Deleted R1 · 1 wire is now loose, shown in red' })).toBeVisible();
+  await expect(page.locator('#schEditLive')).toContainText('Deleted R1. 1 wire is now loose, shown in red.');
+  await expect(page.locator('.hint').filter({ hasText: '1 loose wire shown in red: click one to fix it' }).first()).toBeAttached();
+
+  // It starts on the pin, is red against the sheet, and is dashed and ringed as well.
+  const look = await page.evaluate(() => {
+    const g = document.querySelector('#stageSch .sch-loose')!, line = g.querySelector('.sch-loose-line')!, cs = getComputedStyle(line);
+    const t = (window as any).app.schematic.model.symbols.find((s: any) => s.id === 'esp').terms.find((x: any) => x.name === 'D2');
+    return { d: line.getAttribute('d')!, from: 'M' + t.x + ' ' + t.y + ' ', stroke: cs.stroke, dash: cs.strokeDasharray, ring: !!g.querySelector('circle.sch-loose-end'), sheet: getComputedStyle(document.querySelector('#stageSch')!).backgroundColor };
+  });
+  expect(look.d.startsWith(look.from)).toBe(true);
+  expect(look.dash).not.toBe('none');
+  expect(look.ring).toBe(true);
+  expect(await contrast(page, look.stroke, look.sheet)).toBeGreaterThanOrEqual(3);
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
+  await shot(page, 'schedit-loose-1440');
+
+  // A click selects it; the bar offers what can be done; the scan passes.
+  const ring = (await looseEls(page).locator('.sch-loose-end').boundingBox())!;
+  await page.mouse.click(ring.x + ring.width / 2, ring.y + ring.height / 2);
+  await expect(looseEls(page)).toHaveClass(/\bsel\b/);
+  const bar = page.locator('#schEditBar');
+  expect(await bar.locator('.sch-act:visible').allTextContents()).toEqual(['Connect', 'Delete wire', 'Cancel']);
+  const scan = await new AxeBuilder({ page }).include('#stageSch').include('#schEditBar').analyze();
+  expect(scan.violations.map((v) => v.id + ': ' + v.nodes.map((x) => x.target.join(' ')).join(', '))).toEqual([]);
+  await pressKey(page, 'Escape');
+  await expect(looseEls(page)).not.toHaveClass(/\bsel\b/);
+  await expect(bar).toBeHidden();
+
+  // Delete removes it in one undoable step.
+  await page.mouse.click(ring.x + ring.width / 2, ring.y + ring.height / 2);
+  await pressKey(page, 'Delete');
+  expect(await wires(page)).toBe(n - 1);
+  await expect(looseEls(page)).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
+  await frames(page);
+  expect(await wires(page)).toBe(n);
+  await expect(looseEls(page)).toHaveCount(1);
+
+  // Keyboard: Tab reaches it, Enter selects it, Connect starts a wire from its pin, and the new wire takes its place.
+  await looseEls(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(looseEls(page)).toHaveClass(/\bsel\b/);
+  await page.keyboard.press('c');
+  expect(await wiring(page)).toBe(true);
+  // A key on the loose wire does not drop the wire in hand.
+  await looseEls(page).focus();
+  await page.keyboard.press('Enter');
+  expect(await wiring(page)).toBe(true);
+  await expect(pinHit(page, D2)).toHaveClass(/\bfrom\b/);
+  await pressPin(page, LEDA);
+  await frames(page);
+  expect(await netOf(page, D2)).toBe(await netOf(page, LEDA));
+  expect(await wires(page), 'the loose wire was replaced, not added to').toBe(n);
+  await expect(looseEls(page)).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
+  await frames(page);
+  await expect(looseEls(page)).toHaveCount(1);
+  expect(await netOf(page, D2)).not.toBe(await netOf(page, LEDA));
+
+  // Delete with focus on it removes it, and focus is not lost to the page.
+  await looseEls(page).focus();
+  await page.keyboard.press('Delete');
+  await frames(page);
+  await expect(looseEls(page)).toHaveCount(0);
+  expect(await wires(page)).toBe(n - 1);
+  expect(await focused(page), 'focus stays on the sheet, on the part the wire hung from').toBe('esp');
+  // After Undo the stub is back but is not selected, and a press elsewhere is not followed by focus jumping to it.
+  await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
+  await frames(page);
+  await expect(looseEls(page)).toHaveCount(1);
+  await expect(looseEls(page)).not.toHaveClass(/\bsel\b/);
+  await looseEls(page).focus();
+  await drag(page, 'LED1', 20, 0);
+  await frames(page);
+  expect(await page.evaluate(() => !!document.activeElement?.closest?.('.sch-loose'))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('off: a project with a loose wire shows no red stub', async ({ page }) => {
+  await open(page, ON);
+  await schematic(page);
+  await page.evaluate(() => {
+    const lab = window as unknown as Lab, proj = lab.app.proj;
+    proj.parts = proj.parts.filter((p: any) => p.id !== 'R1');
+    lab.app.editor.render();
+    lab.app.schematic.invalidate();
+    lab.app.schematic.rebuild(false);
+  });
+  await frames(page);
+  await expect(page.locator('#stageSch .sch-sym[data-pid="R1"]')).toHaveCount(0);
+  await expect(looseEls(page)).toHaveCount(0);
+  await expect(page.locator('#schEditLoose')).toHaveCount(0);
 });

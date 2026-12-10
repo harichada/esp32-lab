@@ -29,7 +29,7 @@
     const touch = () => {
       try { return !!(doc.body && doc.body.classList.contains('m')) || !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches); } catch (err) { return false; }
     };
-    const state = () => ({ wiring: api.wire ? api.wire.state().wiring : null, net: api.wire ? api.wire.state().net : null, armed: api.parts ? api.parts.state().armed : null, sel: api.selection() });
+    const state = () => ({ wiring: api.wire ? api.wire.state().wiring : null, net: api.wire ? api.wire.state().net : null, armed: api.parts ? api.parts.state().armed : null, sel: api.selection(), loose: api.loose ? api.loose.state().loose : null, stubs: api.loose ? api.loose.state().count : 0 });
     const symEl = (/** @type {string} */ pid) => { let hit = null; svg.querySelectorAll('.sch-sym[data-pid]').forEach((/** @type {any} */ g) => { if (!hit && g.dataset.pid === pid) hit = g; }); return /** @type {any} */ (hit); };
 
     // ---- saying what happened ----
@@ -147,6 +147,8 @@
       bar.appendChild(more);
       bar.appendChild(button('off', 'Disconnect', 'Take the wires off this pin (Delete)', press('Delete')));
       bar.appendChild(button('delnet', 'Delete wires', 'Delete this connection\'s wires (Delete)', press('Delete')));
+      bar.appendChild(button('join', 'Connect', 'Carry this loose wire to another pin (C)', () => { if (api.loose) api.loose.connect(); }));
+      bar.appendChild(button('delloose', 'Delete wire', 'Delete this loose wire (Delete)', () => { if (api.loose) api.loose.remove(); }));
       bar.appendChild(button('cancel', 'Cancel', 'Cancel (Esc)', press('Escape')));
       view.host.appendChild(bar);
     }
@@ -154,10 +156,10 @@
       mountBar(); mountLive();
       if (!bar) return;
       const on = !!(view.active && api.editable()), s = state();
-      const mode = !on ? '' : s.armed ? 'armed' : s.wiring ? 'wiring' : s.net !== null ? 'net' : s.sel.length ? 'sel' : '';
+      const mode = !on ? '' : s.armed ? 'armed' : s.wiring ? 'wiring' : s.net !== null ? 'net' : s.loose !== null ? 'loose' : s.sel.length ? 'sel' : '';
       if (mode !== 'sel') api.more = false;
       const held = !!(doc.activeElement && bar.contains(doc.activeElement));
-      const show = { turn: mode === 'sel', dup: mode === 'sel', del: mode === 'sel', more: mode === 'sel', off: mode === 'wiring', delnet: mode === 'net', cancel: mode === 'armed' || mode === 'wiring' || mode === 'net' };
+      const show = { turn: mode === 'sel', dup: mode === 'sel', del: mode === 'sel', more: mode === 'sel', off: mode === 'wiring', delnet: mode === 'net', join: mode === 'loose', delloose: mode === 'loose', cancel: mode === 'armed' || mode === 'wiring' || mode === 'net' || mode === 'loose' };
       bar.querySelectorAll('.sch-act').forEach((/** @type {any} */ b) => { b.hidden = !show[/** @type {keyof typeof show} */ (b.dataset.act)]; });
       const more = bar.querySelector('[data-act="more"]');
       if (more) more.setAttribute('aria-pressed', String(!!api.more));
@@ -179,6 +181,9 @@
       if (s.armed) return (touch() ? 'Tap' : 'Click') + ' the sheet to place the part' + (touch() ? '' : ' · Esc cancels');
       if (s.wiring) return touch() ? 'Tap another pin to connect, or the sheet for a corner.' : root.SchEditWire.HINT;
       if (s.net !== null) return touch() ? 'Connection selected.' : 'Connection selected · Del removes its wires · Esc deselects';
+      if (s.loose !== null) return touch() ? 'Loose wire selected: connect it to a pin, or delete it.' : 'Loose wire selected · Del removes it · C connects it to a pin · Esc deselects';
+      const note = s.stubs ? (s.stubs === 1 ? '1 loose wire' : s.stubs + ' loose wires') + ' shown in red: ' + (touch() ? 'tap' : 'click') + ' one to fix it' : '';
+      if (note) return touch() ? note + '.' : note + ' · ' + HINT;   // first, so it is read before the line runs out of room
       return touch() ? HINT_TOUCH : HINT;
     }
     function showHint() {

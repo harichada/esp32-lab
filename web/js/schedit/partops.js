@@ -114,40 +114,21 @@
   }
 
   /**
-   * Remove parts, and the wires that would be left leading nowhere: a wire with an end on a removed part's pin,
-   * or in the breadboard row that pin sat in, when nothing else is at that end any more. A wire that still
-   * reaches another part's pin or another wire there stays.
+   * Remove parts. Their wires stay, as in the breadboard view, when they still hang from another part's pin:
+   * the schematic shows those as loose wires (js/schedit/loose.js). Only wires left touching no pin at all go.
    * @param {any} proj @param {Iterable<string>} ids @returns {number} how many parts were removed
    */
   function removeParts(proj, ids) {
     const want = new Set(ids);
-    const before = Ops.nodes(proj, false), was = new Set();
-    let n = 0;
-    for (const q of (proj && proj.parts) || []) {
-      if (!q || !want.has(q.id)) continue;
-      n++;
-      for (const p of pinPoints(q)) was.add(before(Ops.key(p.x, p.y)));
-    }
-    if (!n) return 0;
+    if (!((proj && proj.parts) || []).some((/** @type {any} */ q) => q && want.has(q.id))) return 0;
+    const n = proj.parts.filter((/** @type {any} */ q) => q && want.has(q.id)).length;
+    const adrift = (/** @type {any} */ p) => new Set(Ops.loose(p).filter((b) => b.adrift).flatMap((b) => b.wires));
+    const before = Array.isArray(proj.wires) ? adrift(proj) : new Set();
     proj.parts = proj.parts.filter((/** @type {any} */ q) => !(q && want.has(q.id)));
     if (!Array.isArray(proj.wires)) return n;
-    // What is left at each place: other parts' pins and wire ends, by breadboard row.
-    const find = Ops.nodes(proj, false), count = new Map();
-    const add = (/** @type {{ x: number, y: number }} */ p) => { const r = find(Ops.key(p.x, p.y)); count.set(r, (count.get(r) || 0) + 1); };
-    for (const q of proj.parts) if (q && q.type !== 'breadboard') for (const p of pinPoints(q)) add(p);
-    for (const w of Ops.whole(proj)) { add(w.a); add(w.b); }
-    // A wire goes when one end is alone where a removed part was; that can leave the next wire of a chain alone in turn.
-    const root0 = (/** @type {{ x: number, y: number }} */ e) => find(Ops.key(e.x, e.y));
-    const freed = new Set(), gone = new Set();
-    const hangs = (/** @type {{ x: number, y: number }} */ e) => (was.has(before(Ops.key(e.x, e.y))) || freed.has(root0(e))) && count.get(root0(e)) === 1;
-    for (let again = true; again;) {
-      again = false;
-      for (const w of Ops.whole(proj)) {
-        if (gone.has(w) || !(hangs(w.a) || hangs(w.b))) continue;
-        gone.add(w); again = true;
-        for (const e of [w.a, w.b]) { const r = root0(e); count.set(r, (count.get(r) || 1) - 1); freed.add(r); }
-      }
-    }
+    // A wire that still hangs from some pin stays, and the schematic shows it as loose. One that now touches no
+    // pin at all could not be drawn anywhere, so it goes with the part (wires that were already like that stay).
+    const gone = new Set([...adrift(proj)].filter((w) => !before.has(w)));
     if (gone.size) proj.wires = proj.wires.filter((/** @type {any} */ w) => !gone.has(w));
     return n;
   }

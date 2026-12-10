@@ -20,6 +20,17 @@
 #stageSch.sch-edit .sch-hitnet{cursor:pointer}
 #stageSch.sch-edit .sch-hitnet.sel{stroke:var(--acc,#3b82f6);stroke-opacity:.38}
 
+/* Loose wires (js/schedit/loose.js): dashed, slanted and ringed as well as red, so colour is not the only sign. */
+#stageSch .sch-loose{cursor:pointer;outline:none}
+#stageSch .sch-loose-line{fill:none;stroke:var(--err,#dc2626);stroke-width:2;stroke-dasharray:4 3;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
+#stageSch .sch-loose-end{fill:var(--canvas,#fff);stroke:var(--err,#dc2626);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+#stageSch .sch-loose-hit{fill:none;stroke:transparent;stroke-width:16;stroke-linecap:round;pointer-events:stroke}
+#stageSch .sch-loose:hover .sch-loose-line,#stageSch .sch-loose.sel .sch-loose-line{stroke-width:3.5}
+#stageSch .sch-loose.sel .sch-loose-end{fill:var(--err,#dc2626)}
+#stageSch .sch-loose:focus-visible .sch-loose-hit{stroke:var(--acc,#3b82f6);stroke-opacity:.35}
+#stageSch .sch-loose:focus-visible .sch-loose-end{stroke:var(--acc,#3b82f6);stroke-width:3}
+@media (pointer:coarse){#stageSch .sch-loose-hit{stroke-width:28}}
+
 /* Adding a part (js/schedit/add.js): the outline that follows the pointer until the sheet is clicked. */
 #stageSch.sch-placing{cursor:copy}
 #stageSch .sch-ghost{pointer-events:none}
