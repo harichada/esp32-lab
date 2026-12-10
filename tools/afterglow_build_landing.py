@@ -28,7 +28,7 @@ assert 'duckdns' not in html, 'unmapped live link'
 html = html.replace('<!-- NAMING NOTE for Hari: the live app is titled "Open Source Box"; "Circuit Lab" is the working name here. -->\n', '')
 html = html.replace(' <p>Circuit Lab is part of Open Source Box, the name shown in the live app.</p>\n', '')
 html = html.replace('<p>Design concept. Screenshots and facts come from the live app. 3D scene', '<p>3D scene')
-html = html.replace('Virtual ESP32 lab · runs in your browser', 'Virtual microcontroller lab · runs in your browser')
+html = html.replace('Virtual ESP32 lab · runs in your browser', 'Virtual microcontroller lab')
 html = html.replace('Circuit Lab', 'Open Source Box')
 # Real app routes the design had no link for: sign in, the boards picker, the examples browser.
 html = html.replace('<a href="#faq">FAQ</a></nav>\n <a class="btn btn-p"',
