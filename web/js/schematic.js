@@ -3304,7 +3304,7 @@
       else if (concealed && mode === 'full') mode = 'short';
       sym.dataset.labHidden = hidden ? '1' : '0';
       sym.dataset.labShort = mode === 'short' ? '1' : '0';
-      sym.tabIndex = hidden ? 0 : -1;
+      sym.tabIndex = (hidden || svg.classList.contains('sch-edit')) ? 0 : -1;   // while the schematic is being edited every symbol is a Tab stop (js/schedit/access.js)
       for (const el of mine) rememberLabel(el);
       for (const el of mine) {
         const b = screenBox(el, 0);
@@ -3437,7 +3437,7 @@
         const schematicSentence = (s) => /View only|Edit wiring in 2D|mirrors the symbol/.test(s || '');
         if (this.active) {
           if (!this._hint0 && !schematicSentence(hint.textContent)) this._hint0 = hint.textContent;
-          hint.textContent = root.Pinch.schematicHint();
+          hint.textContent = (this.hooks.hint && this.hooks.hint()) || root.Pinch.schematicHint();
         } else {
           const ed = root.app && root.app.editor;
           if (ed && typeof ed.setHint === 'function') ed.setHint();

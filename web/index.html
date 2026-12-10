@@ -49,7 +49,7 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 <link rel="stylesheet" href="css/parts.css?v=1">
 <link rel="stylesheet" href="css/sponsor.css?v=1">
 <link rel="stylesheet" href="css/supportcta.css?v=2">
-<link rel="stylesheet" href="css/schedit.css?v=3">
+<link rel="stylesheet" href="css/schedit.css?v=4">
 </head>
 <body>
 <div id="stageBanner" class="stage-banner"><span class="stage-copy">Test version: projects here may be deleted. <a href="/">Use the main site</a> for real work.</span></div>
@@ -265,9 +265,9 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 <script src="js/ui.js?v=69"></script>
 <script src="js/netlist.js?v=51"></script>
 <script>
-/* Schematic stays on the live critical path. Workbench loads js/schematic.js?v=79 on the first Schematic click. */
+/* Schematic stays on the live critical path. Workbench loads js/schematic.js?v=80 on the first Schematic click. */
 (function () {
-  var src = 'js/schematic.js?v=79';
+  var src = 'js/schematic.js?v=80';
   if (!window.__UI2) document.write('<script src="' + src + '"><\/script>');
   else { window.__ui2Late = window.__ui2Late || {}; window.__ui2Late.schematic = src; }
 })();
@@ -278,15 +278,16 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 <script>if(window.__UI6)document.write('<script src="js/lab/diag.js?v=1"><\/script><script src="js/lab/bridge.js?v=5"><\/script><script src="js/lab/telemetry.js?v=2"><\/script><script src="js/lab/capabilities.js?v=3"><\/script><script src="js/lab/boardspecs.js?v=1"><\/script><script src="js/lab/stimuli.js?v=1"><\/script><script src="js/lab/adapter.js?v=4"><\/script>');</script>
 <script src="js/parts/specimen.js?v=1"></script>
 <script src="js/parts/library.js?v=1"></script>
-<script src="js/app.js?v=133"></script>
+<script src="js/app.js?v=134"></script>
 <script src="js/mobile.js?v=78"></script>
 <script src="js/schedit/model.js?v=1"></script>
 <script src="js/schedit/place.js?v=1"></script>
 <script src="js/schedit/ops.js?v=1"></script>
-<script src="js/schedit/wire.js?v=1"></script>
+<script src="js/schedit/wire.js?v=2"></script>
 <script src="js/schedit/partops.js?v=1"></script>
-<script src="js/schedit/add.js?v=1"></script>
-<script src="js/schedit/view.js?v=3"></script>
+<script src="js/schedit/add.js?v=2"></script>
+<script src="js/schedit/access.js?v=1"></script>
+<script src="js/schedit/view.js?v=4"></script>
 <script src="js/uitoggle.js?v=2"></script>
 <script>if(window.__UI2)document.write('<script src="js/ui2.js?v=25"><\/script>');if(window.__UI3)document.write('<script src="js/ui3.js?v=15"><\/script>');if(window.__UI4)document.write('<script src="js/ui4/boardart.js?v=2"><\/script><script src="js/ui4.js?v=4"><\/script>');</script>
 <script src="js/auth.js?v=10"></script>

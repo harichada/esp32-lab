@@ -87,6 +87,37 @@ Zoom and fit controls:
 - In the **3D** view, a separate **Fit all** button frames the whole 3D model.
 - The minimap is a small overview of the canvas.
 
+## Edit in the schematic
+
+Schematic editing is an optional feature, so you may not have it yet. When it is on, the hint under the schematic starts with "Drag a part to move it" (on a phone, "Tap a pin, then another pin"), and you can build microcontroller circuits (ESP32, Raspberry Pi Pico, more boards coming) in the schematic as well as on the breadboard. Both views show the same circuit: a change in one appears in the other, and the simulation is the same.
+
+Editing works in the **Tidy** arrangement.
+
+| To do this | Mouse or keyboard | Phone |
+|---|---|---|
+| Add a part | Pick it in the parts list, then click the sheet. Or drag it from the list onto the sheet | Pick it in the parts list, then tap the sheet |
+| Connect two pins | Click a pin, then the other pin. Click the empty sheet on the way to add a corner | Tap a pin, then the other pin |
+| Stop drawing a wire | Press Esc | Tap **Cancel** |
+| Take the wires off a pin | Click the pin, then press Delete | Tap the pin, then **Disconnect** |
+| Remove a connection | Click its line, then press Delete | Tap its line, then **Delete wires** |
+| Move a part | Drag it, or select it and use the arrow keys | Drag it |
+| Turn a symbol | Select it and press R | Select it and tap **Turn** |
+| Select several parts | Shift-click each one, or hold Shift and drag a box | Tap **Multi-select**, then tap each part |
+| Duplicate | Ctrl+D (Cmd+D on a Mac) | Tap **Duplicate** |
+| Delete a part | Select it and press Delete | Select it and tap **Delete** |
+| Change a value | Select the part and use the **Inspector** | The same |
+| Undo or redo | Ctrl+Z, Ctrl+Y | The undo and redo buttons |
+
+Things to know:
+
+- A part you add in the schematic also appears in the breadboard view, in a free spot where it touches nothing. It is connected only by the wires you draw.
+- A connection you make is an ordinary wire. You will see it in the breadboard view too.
+- Parts that share a breadboard row are connected by the row, not by a wire. To separate them, move one of them in the breadboard view.
+- Turning a symbol changes the drawing only. Boards and chips stay upright so their pin names are readable.
+- Once you move something, the schematic keeps your arrangement and saves it with the project. **Re-tidy**, next to **Fit all**, puts every part back in the neat arrangement. You can undo it.
+- With the keyboard alone: press Tab to reach a part and Enter to select it. Tab then reaches its pins. Press Enter on a pin to start a wire, Tab to the pin you want, and Enter again to connect.
+- On a phone, zoom in with two fingers when pins are close together.
+
 ## Inspector
 
 The **Inspector** shows details of what you have selected. Before you select anything it reads **Select a part or wire**.

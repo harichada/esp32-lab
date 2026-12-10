@@ -25,3 +25,18 @@
 #stageSch .sch-ghost{pointer-events:none}
 #stageSch .sch-ghost rect{fill:var(--acc-bg,rgba(80,160,255,.12));stroke:var(--acc,#3b82f6);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
 #stageSch .sch-ghost text{fill:var(--txt,currentColor);font-size:9px}
+
+/* Keyboard and touch (js/schedit/access.js). */
+#stageSch.sch-edit .sch-sym:focus{outline:none}
+#stageSch.sch-edit .sch-sym:focus-visible .sch-hit{stroke:var(--acc,#3b82f6);stroke-width:2.5;stroke-dasharray:none;vector-effect:non-scaling-stroke}
+#stageSch.sch-edit .sch-pinhit:focus{outline:none}
+#stageSch.sch-edit .sch-pinhit:focus-visible{fill:var(--acc,#3b82f6);fill-opacity:.3;stroke:var(--acc,#3b82f6);stroke-width:2.5;stroke-dasharray:none;vector-effect:non-scaling-stroke}
+.sch-actbar{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100% - 16px);padding:6px;border-radius:10px;background:var(--panel,#fff);border:1px solid var(--border,#c8ccd4);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.sch-actbar[hidden],.sch-actbar .sch-act[hidden]{display:none}
+.sch-actbar .sch-act{min-height:32px;min-width:44px;padding:4px 10px;border-radius:7px;border:1px solid var(--border,#c8ccd4);background:var(--panel2,transparent);color:var(--txt,inherit);font:inherit;font-size:13px;cursor:pointer}
+.sch-actbar .sch-act[aria-pressed="true"]{background:var(--acc,#3b82f6);border-color:var(--acc,#3b82f6);color:var(--on-acc,#fff)}
+.sch-actbar .sch-act:focus-visible{outline:2px solid var(--acc,#3b82f6);outline-offset:2px}
+@media (pointer:coarse),(max-width:820px){.sch-actbar{left:8px;right:8px;transform:none;max-width:none;flex-wrap:nowrap;gap:4px;padding:4px}.sch-actbar .sch-act{min-height:44px;padding:4px 8px;font-size:12px;flex:0 1 auto;white-space:nowrap}}
+
+/* A message about an edit never takes a tap meant for the sheet under it. */
+.toast.sch-toast{pointer-events:none}
