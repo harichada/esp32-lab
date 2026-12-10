@@ -1033,6 +1033,7 @@
         let n = 1; const pre = (d.prefix || src.type.slice(0, 3).toUpperCase());
         while (this.proj.parts.some((p) => p.id === pre + n) || made.some((p) => p.id === pre + n)) n++;
         const p = JSON.parse(JSON.stringify(src));
+        delete p.sch;   // a copy takes its own place on the schematic sheet, not the original's (js/schedit)
         p.id = pre + n; p.x += dx; p.y += dy;
         this.proj.parts.push(p); made.push(p);
       }

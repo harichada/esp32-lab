@@ -157,6 +157,17 @@ class LabPageTests(unittest.TestCase):
         self.assertFalse(plain)
         self.assertIn(b'sponsor=1', body.split(b'<meta name="features" content="', 1)[1].split(b'"', 1)[0])
 
+    def test_schedit_is_off_unless_SCHEMATIC_EDIT_or_an_admin_turns_it_on(self):
+        self.assertFalse(features.defaults({})['schedit'])
+        self.assertFalse(features.defaults({'SCHEMATIC_EDIT': '0'})['schedit'])
+        self.assertTrue(features.defaults({'SCHEMATIC_EDIT': '1'})['schedit'])
+        self.assertTrue(features.BY_KEY['schedit'].client)
+        self.assertEqual(features.BY_KEY['schedit'].env, 'SCHEMATIC_EDIT')
+        self.assertNotIn(b'schedit=', server.lab_page()[0])
+        features.set_feature('schedit', True, 'x')
+        tag = server.lab_page()[0].split(b'<meta name="features" content="', 1)[1].split(b'"', 1)[0]
+        self.assertIn(b'schedit=1', tag.split(b','))
+
     def test_supportcta_is_on_unless_SUPPORT_CTA_or_an_admin_turns_it_off(self):
         self.assertTrue(features.defaults({})['supportcta'])
         self.assertTrue(features.defaults({'SUPPORT_CTA': '1'})['supportcta'])

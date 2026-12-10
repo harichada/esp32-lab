@@ -9,7 +9,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('with no meta tag every feature is on except Assemble and the home page', () => {
   const s = F.parse('');
-  for (const k of F.KEYS) assert.equal(s[k], k !== 'assemble' && k !== 'home' && k !== 'exbrowser' && k !== 'sponsor', k);
+  for (const k of F.KEYS) assert.equal(s[k], k !== 'assemble' && k !== 'home' && k !== 'exbrowser' && k !== 'sponsor' && k !== 'schedit', k);
   assert.equal(s.supportcta, true);   // on unless SUPPORT_CTA or an admin turns it off
   assert.equal(F.on('help'), true);
   assert.equal(F.on('assemble'), false);
