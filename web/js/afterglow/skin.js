@@ -84,46 +84,100 @@
     hook();
     new root.MutationObserver(hook).observe(doc.body, { childList: true });
   }
-  // Round 3: small corner HUD on the workbench canvas (decorative, aria-hidden).
-  function wbhud() {
-    var wrap = doc.getElementById('stageWrap');
-    if (!wrap) return;
-    var el = wrap.querySelector('.ag-wbhud');
+  // Corner HUD readouts (decorative, aria-hidden), like the landing's: index / screen / view on top,
+  // board, VCC, CLK, GPIO and status below. Read-only: it only reads what the page already shows.
+  function hudFor(host) {
+    var el = null;
+    for (var i = 0; i < host.children.length; i++) if (host.children[i].classList && host.children[i].classList.contains('ag-wbhud')) el = host.children[i];
     if (!el) {
       el = doc.createElement('div');
       el.className = 'ag-wbhud';
       el.setAttribute('aria-hidden', 'true');
-      el.innerHTML = '<i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i><span class="rd"></span>';
-      wrap.appendChild(el);
+      el.innerHTML = '<i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i><span class="rd"><span class="l1"></span><span class="l2"></span></span>';
+      host.appendChild(el);
     }
-    var tabs = doc.querySelector('.tabs');
-    if (tabs && tabs.getClientRects().length) {
-      var wb = wrap.getBoundingClientRect(), tb = tabs.getBoundingClientRect();
-      var over = tb.top < wb.bottom && tb.bottom > wb.top ? Math.round(wb.bottom - tb.top) : 0;
-      el.style.bottom = (10 + Math.max(0, over)) + 'px';
-    }
+    return el;
+  }
+  function setText(node, parts) {
+    var key = JSON.stringify(parts);
+    if (node.__k === key) return;
+    node.__k = key;
+    node.textContent = '';
+    parts.forEach(function (p, i) {
+      if (i) node.appendChild(doc.createTextNode(' \u00b7 '));
+      var s = doc.createElement(p[1] ? 'b' : 'span');
+      if (p[2]) s.className = p[2];
+      if (p[3]) { var d = doc.createElement('i'); d.className = 'dot'; s.appendChild(d); }
+      s.appendChild(doc.createTextNode(p[0]));
+      node.appendChild(s);
+    });
+  }
+  function gpioText() {
+    try {
+      var lab = root.app || (typeof app !== 'undefined' ? app : null);
+      if (!lab || !lab.proj || !lab.sim || !lab.sim.state) return '';
+      var parts = lab.proj.parts || [];
+      for (var i = 0; i < parts.length; i++) if (parts[i].type === 'esp32') {
+        var st = lab.sim.state[parts[i].id], lv = st && st.pinLevel;
+        if (!lv) return '';
+        var hi = Object.keys(lv).filter(function (g) { return lv[g]; });
+        if (!hi.length) return 'GPIO all low';
+        return 'GPIO' + hi.slice(0, 2).join(' GPIO') + ' high' + (hi.length > 2 ? ' +' + (hi.length - 2) : '');
+      }
+    } catch (e) { /* decorative only */ }
+    return '';
+  }
+  function wbhud() {
     var sel = doc.getElementById('hudBoard');
     var board = sel && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
-    var b = (sel && sel.value || board).toLowerCase();
-    var clk = /esp32/.test(b) ? '240 MHz' : '';
+    var isEsp = /esp32/i.test((sel && sel.value) || board);
     var badge = doc.getElementById('hudBadge');
     var st = badge ? (badge.textContent || '').trim() : '';
-    var parts = [];
-    if (board) parts.push('Board <b></b>');
-    if (clk) parts.push('CLK <b>' + clk + '</b>');
-    if (st) parts.push('<span class="st"></span>');
-    var rd = el.querySelector('.rd');
-    var html = parts.join(' &middot; ');
-    if (rd.__h !== html + board + st) {
-      rd.innerHTML = html;
-      var bb = rd.querySelector('b'); if (bb && board) bb.textContent = board;
-      var ss = rd.querySelector('.st'); if (ss) ss.textContent = st;
-      rd.__h = html + board + st;
+    var running = !!(doc.body && doc.body.classList.contains('running'));
+    var links = doc.querySelectorAll('#hudModes a'), idx = 0, name = '';
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      if (a.getAttribute('aria-current') === 'page' || a.getAttribute('aria-selected') === 'true' || a.classList.contains('on') || a.classList.contains('active')) {
+        idx = i + 1; name = (a.textContent || '').trim();
+      }
     }
+    var view = doc.querySelector('#hudViewSwitch button[aria-pressed="true"]');
+    var vtext = view ? (view.textContent || '').trim() : '';
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var l2 = [];
+    if (board) l2.push([board, true]);
+    l2.push(['VCC 3.3 V', false]);
+    if (isEsp) l2.push(['CLK 240 MHz', false]);
+    if (running && isEsp) { var g = gpioText(); if (g) l2.push([g, true]); }
+    if (st) l2.push([st, false, 'st', true]);
+    var boardsEl = doc.getElementById('hudBoards');
+    var learnOn = boardsEl && boardsEl.getClientRects().length && !boardsEl.hidden;
+    var hosts = [];
+    var wrap = doc.getElementById('stageWrap');
+    if (wrap) hosts.push([wrap, vtext]);
+    if (learnOn) hosts.push([boardsEl, '3D']);
+    hosts.forEach(function (h) {
+      var el = hudFor(h[0]);
+      el.classList.toggle('is-running', running);
+      var l1 = [];
+      if (idx) l1.push([pad(idx) + ' / ' + pad(links.length), true]);
+      if (name) l1.push([name.toUpperCase(), false]);
+      if (h[1] && h[0] === wrap) l1.push([h[1], false]);
+      setText(el.querySelector('.l1'), l1);
+      setText(el.querySelector('.l2'), l2);
+      if (h[0] === wrap) {
+        var tabs = doc.querySelector('.tabs');
+        if (tabs && tabs.getClientRects().length) {
+          var wb = wrap.getBoundingClientRect(), tb = tabs.getBoundingClientRect();
+          var over = tb.top < wb.bottom && tb.bottom > wb.top ? Math.round(wb.bottom - tb.top) : 0;
+          el.style.bottom = (10 + Math.max(0, over)) + 'px';
+        }
+      }
+    });
   }
   function startHud() {
     if (typeof root.setInterval !== 'function' || !doc.getElementById || !doc.getElementById('stageWrap')) return;
-    var t = root.setInterval(function () { try { wbhud(); } catch (e) { /* decorative only */ } }, 1000);
+    var t = root.setInterval(function () { try { wbhud(); } catch (e) { /* decorative only */ } }, 700);
     if (t && typeof t.unref === 'function') t.unref();
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { dark(); watch(); startHud(); });

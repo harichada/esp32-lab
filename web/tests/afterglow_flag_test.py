@@ -57,8 +57,12 @@ class AfterglowFlagTests(unittest.TestCase):
             # the skin stylesheet is the last stylesheet in <head>, so it wins ties
             links = re.findall(rb'<link rel="stylesheet"[^>]*>', head)
             self.assertIn(CSS, links[-1])
+            # the skin preloads its own face, never Inter; flag off keeps the Inter preload
+            self.assertNotIn(b'Inter-var.woff2', body)
+            self.assertIn(b'fonts/Inter-var.woff2', PAGE)
             # nothing else in the page changes
             stripped = body.replace(META + b'\n', b'', 1)
+            stripped = stripped.replace(b'href="fonts/HankenGrotesk-var.woff2"', b'href="fonts/Inter-var.woff2"')
             stripped = re.sub(rb'<link rel="stylesheet" data-skin-css="afterglow"[^>]*>\n<script src="js/afterglow/skin\.js[^"]*"><\/script>\n', b'', stripped, count=1)
             self.assertEqual(stripped, PAGE)
 

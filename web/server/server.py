@@ -3096,7 +3096,7 @@ def ui6_enabled(env=None):
     return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
 # Afterglow skin (SIM_THEME=afterglow). Off by default; off serves every page byte-for-byte unchanged.
 SKINS = ('afterglow',)
-SKIN_CSS_VERSION = '6'
+SKIN_CSS_VERSION = '7'
 def theme_skin(env=None):
     """The skin name when SIM_THEME names a known skin, else ''. Default ''."""
     env = os.environ if env is None else env
@@ -3206,6 +3206,9 @@ def lab_page(env=None):
         body = body.replace(b'<head>', b'<head>\n' + b'\n'.join(head), 1)
     if skin and b'data-skin-css=' not in body and b'</head>' in body:
         body = body.replace(b'</head>', skin_head_tail(skin) + b'</head>', 1)
+    if skin:
+        # The skin never shows Inter, so preload its own face instead (flag off keeps the Inter preload).
+        body = body.replace(b'href="fonts/Inter-var.woff2"', b'href="fonts/HankenGrotesk-var.woff2"')
     scripts = []
     if guest_meta and b'js/guestparts.js' not in body:
         scripts.append(GUEST_PARTS_SCRIPT)
