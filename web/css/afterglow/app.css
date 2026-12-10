@@ -4,7 +4,7 @@
 html[data-skin="afterglow"]{
   --ag-r-s:4px; --ag-r-pill:999px;
   --ag-sp-1:4px; --ag-sp-2:8px; --ag-sp-3:12px; --ag-sp-4:16px; --ag-sp-5:24px;
-  --ag-glass:rgba(9,12,18,.62); --ag-glass-strong:rgba(10,13,20,.86);
+  --ag-glass:rgba(9,12,18,.9); --ag-glass-strong:rgba(10,13,20,.86);
   --ag-blur:blur(16px) saturate(1.2);
   --ag-shadow:0 18px 50px -24px rgba(0,0,0,.85),0 2px 10px -4px rgba(0,0,0,.5);
   --ag-act-bg:rgba(255,178,74,.12); --ag-act-line:rgba(255,178,74,.5); --ag-act-ink:#ffc874;
@@ -133,7 +133,7 @@ html[data-skin="afterglow"] .ag-wbhud .c2{top:0;right:0;border-top-width:1px;bor
 html[data-skin="afterglow"] .ag-wbhud .c3{bottom:0;left:0;border-bottom-width:1px;border-left-width:1px}
 html[data-skin="afterglow"] .ag-wbhud .c4{bottom:0;right:0;border-bottom-width:1px;border-right-width:1px}
 html[data-skin="afterglow"] .ag-wbhud .rd{position:absolute;right:18px;bottom:12px;font:400 10px/1 var(--ag-mono);letter-spacing:.16em;
-  text-transform:uppercase;color:rgba(200,210,224,.62);white-space:nowrap}
+  text-transform:uppercase;color:rgba(200,210,224,.72);white-space:nowrap;padding:5px 9px;border-radius:999px;background:rgba(6,8,13,.72);border:1px solid var(--ag-line)}
 html[data-skin="afterglow"] .ag-wbhud .rd b{font-weight:400;color:var(--ag-ink)}
 html[data-skin="afterglow"] .ag-wbhud .rd .st{color:var(--ag-act-ink)}
 @media (max-width:720px){html[data-skin="afterglow"] .ag-wbhud{display:none}}
@@ -161,3 +161,6 @@ html[data-skin="afterglow"]:root:root:root:root #stageBanner{background:rgba(10,
   html[data-skin="afterglow"]:root:root:root:root #hudBar{background:rgba(7,9,14,.98)}
   html[data-skin="afterglow"]:root:root:root:root #stageBanner{border-radius:0;border-width:0 0 1px;box-shadow:0 8px 24px -12px rgba(0,0,0,.8)}
 }
+/* panels that sit over the canvas must keep text readable */
+html[data-skin="afterglow"]:root:root:root:root #dock.panel{background:#080a0f;border-radius:0;border-width:1px 0 0;box-shadow:0 -12px 40px -24px rgba(0,0,0,.8)}
+html[data-skin="afterglow"]:root:root:root:root #stageBanner{background:#0a0d14;-webkit-backdrop-filter:none;backdrop-filter:none}
