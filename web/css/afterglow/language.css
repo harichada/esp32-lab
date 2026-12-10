@@ -81,3 +81,6 @@ html[data-skin="afterglow"]:root:root:root:root .chip-tag{color:var(--ag-acc);bo
 /* staging notice: glass strip with an amber hairline */
 html[data-skin="afterglow"]:root:root:root:root #stageBanner{background:rgba(8,11,17,.86);color:var(--ag-mist);border-bottom:1px solid rgba(255,178,74,.35);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 html[data-skin="afterglow"]:root:root:root:root #stageBanner a{color:var(--ag-acc2)}
+
+/* counts inside a pressed (white) pill keep the pill's dark ink */
+html[data-skin="afterglow"]:root:root:root:root body button[aria-pressed="true"] .hud-count,html[data-skin="afterglow"]:root:root:root:root body #hudBoards button[aria-pressed="true"] .hud-count,html[data-skin="afterglow"]:root:root:root:root body [id^="hudLearnPane"] button[aria-pressed="true"] .hud-count{color:#2a3140}
