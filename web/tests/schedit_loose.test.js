@@ -60,7 +60,7 @@ test('a jumper into a breadboard row with a part leg in it is in use; into an em
   assert.deepEqual(found[0].at, Ops.pointOf(proj, { pid: 'esp', pin: 'D2' }));
 });
 
-test('the examples: how many ship with a wire that leads nowhere', () => {
+test('no shipped example has a wire that leads nowhere', () => {
   const hits = [];
   for (const key of Object.keys(E.EX)) {
     let proj;
@@ -68,9 +68,7 @@ test('the examples: how many ship with a wire that leads nowhere', () => {
     const n = Ops.loose(proj).length;
     if (n) hits.push(key + ':' + n);
   }
-  // "rc" ships with its two scope probes ending on the middle of another wire, which joins nothing (the simulator
-  // joins wire ends only), so the probes read nothing. The schematic now shows both in red.
-  assert.deepEqual(hits, ['rc:2']);
+  assert.deepEqual(hits, []);
 });
 
 test('a thousand wires in one chain are sorted out quickly', () => {
@@ -91,4 +89,14 @@ test('a loose branch is removed by the wire itself or by its id, even when ids a
   assert.deepEqual(proj.wires.map((w) => w.a), [pin('D2')]);
   assert.equal(Ops.removeLoose(proj, '5'), 1);
   assert.deepEqual(proj.wires, []);
+});
+
+test('RC example: both scope probes are on the circuit (a wire end on the middle of another wire joins nothing)', () => {
+  const proj = clone(E.EX.rc());
+  const sim = new globalThis.SimCore.Sim(proj);
+  sim.topology();
+  const at = (pid, pin) => { const p = Ops.pointOf(proj, { pid, pin }); return sim.netAt(p.x, p.y); };
+  assert.equal(at('CH1', 'P'), at('C1', '+'), 'CH1 reads the capacitor');
+  assert.equal(at('CH2', 'P'), at('R1', '1'), 'CH2 reads GPIO4');
+  assert.notEqual(at('CH1', 'P'), at('CH2', 'P'));
 });

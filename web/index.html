@@ -229,7 +229,7 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 /* Examples, basic circuits, and add-on parts. The live page writes them during parse.
    Workbench (?ui=2, no ?ex= or ?p=) keeps the URLs and loads them on first use. */
 (function () {
-  var examples = ['js/examples.js?v=49', 'js/basic.js?v=41'];
+  var examples = ['js/examples.js?v=50', 'js/basic.js?v=41'];
   var parts = ['js/parts/registry.js?v=40', 'js/parts/sensors.js?v=40', 'js/parts/displays.js?v=40', 'js/parts/examples-sensors-displays.js?v=40', 'js/parts/ics.js?v=40', 'js/parts/passives.js?v=41', 'js/parts/examples-ics.js?v=40', 'js/parts/hwkit.js?v=40', 'js/parts/actuators.js?v=40', 'js/parts/power.js?v=40', 'js/parts/semis.js?v=40', 'js/parts/examples-actuators.js?v=40'];
   var q = '';
   try { q = location.search || ''; } catch (e) {}
@@ -249,8 +249,8 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
   else {
     window.__ui2Late = window.__ui2Late || {};
     var lateExamples = ['js/basic.js?v=41'];
-    if (wantExample) document.write(tags(['js/examples.js?v=49']));
-    else lateExamples.unshift('js/examples.js?v=49');
+    if (wantExample) document.write(tags(['js/examples.js?v=50']));
+    else lateExamples.unshift('js/examples.js?v=50');
     window.__ui2Late.examples = lateExamples;
     window.__ui2Late.parts = parts;
   }
@@ -278,7 +278,7 @@ FORM: Reference-led electronics workbench; existing shells and contracts retaine
 <script>if(window.__UI6)document.write('<script src="js/lab/diag.js?v=1"><\/script><script src="js/lab/bridge.js?v=5"><\/script><script src="js/lab/telemetry.js?v=2"><\/script><script src="js/lab/capabilities.js?v=3"><\/script><script src="js/lab/boardspecs.js?v=1"><\/script><script src="js/lab/stimuli.js?v=1"><\/script><script src="js/lab/adapter.js?v=4"><\/script>');</script>
 <script src="js/parts/specimen.js?v=1"></script>
 <script src="js/parts/library.js?v=1"></script>
-<script src="js/app.js?v=135"></script>
+<script src="js/app.js?v=136"></script>
 <script src="js/mobile.js?v=78"></script>
 <script src="js/schedit/model.js?v=1"></script>
 <script src="js/schedit/place.js?v=1"></script>

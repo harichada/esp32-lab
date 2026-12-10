@@ -2732,7 +2732,7 @@ async function fetchRetry(u, o, n = 4) {
         const late = window.__ui2Late;
         const pending = (late && late.examples) || [];
         if (!(window.Examples && Examples.LIST)) {
-          const list = pending.length ? pending : ['js/examples.js?v=49', 'js/basic.js?v=41'];
+          const list = pending.length ? pending : ['js/examples.js?v=50', 'js/basic.js?v=41'];
           for (const src of list) { try { await loadScriptOnce(src); } catch (e) { console.warn(e); } }
           if (late) late.examples = null;
         } else if (pending.length) {
