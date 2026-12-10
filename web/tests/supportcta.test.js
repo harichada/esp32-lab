@@ -35,13 +35,19 @@ test('every link goes to the Buy Me a Coffee page, in a new tab, with noopener n
     assert.equal(attr(tags[0], 'href'), URL_);
     assert.equal(attr(tags[0], 'target'), '_blank');
     assert.equal(attr(tags[0], 'rel'), 'noopener noreferrer');
-    assert.equal(attr(tags[0], 'aria-label'), 'Support Open Source Box');
+    // The bars and menus show Buy Me a Coffee's own words, so the name starts with them; the note's link says Support.
+    assert.equal(attr(tags[0], 'aria-label'), html === Cta.toastHtml() ? 'Support Open Source Box' : 'Buy me a coffee: support Open Source Box');
     assert.ok(attr(tags[0], 'data-support-cta'));
     assert.doesNotMatch(html, /data-sponsor/);          // the footer's tests count their own links only
-    assert.doesNotMatch(html, /<script|<img|style=|onclick/i);
+    assert.doesNotMatch(html, /<script|style=|onclick/i);
+    // Pictures come from this site's img/ folder only, and are decorative: the link carries the name.
+    for (const img of html.match(/<img\b[^>]*>/g) || []) assert.match(img, /^<img class="sc-(full|cup)" src="img\/bmc-(button\.png|cup\.svg)\?v=\d+" alt="" /);
   }
   assert.match(Cta.headerHtml(), /id="hudSupportCta"/);
-  assert.match(Cta.headerHtml(), />Support<\/span>/);
+  for (const html of [Cta.headerHtml(), Cta.homeHtml()]) { assert.match(html, /class="sc-full" src="img\/bmc-button\.png/); assert.match(html, /class="sc-cup" src="img\/bmc-cup\.svg/); }
+  assert.doesNotMatch(Cta.classicHtml(), /sc-full/);
+  for (const kind of ['home', 'phone']) assert.match(Cta.menuItemHtml(kind), />Buy me a coffee<\/span>/);
+  assert.match(Cta.toastHtml(), />Support<\/a>/);
   assert.match(Cta.toastHtml(), /Enjoying Open Source Box\? Help keep it free <span aria-hidden="true">→<\/span>/);
   assert.match(Cta.toastHtml(), /<button type="button" class="sc-toast-x" aria-label="Dismiss">/);
 });
@@ -155,4 +161,13 @@ test('the page loads the script and its styles with a version, after the footer 
   assert.match(html, /<link rel="stylesheet" href="css\/supportcta\.css\?v=\d+">/);
   assert.ok(html.indexOf('js/sponsor.js') < html.indexOf('js/supportcta.js'));
   assert.ok(html.indexOf('js/supportcta.js') < html.indexOf('js/home.js'));
+});
+
+test('the Buy Me a Coffee pictures are files of this site, and the cup has no script or outside address', () => {
+  const png = fs.readFileSync(path.join(WEB, 'img/bmc-button.png'));
+  assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [545, 153]);
+  const svg = fs.readFileSync(path.join(WEB, 'img/bmc-cup.svg'), 'utf8');
+  assert.match(svg, /^<svg /);
+  assert.doesNotMatch(svg, /<script|<foreignObject|<image|\bon\w+=|href=|url\(/i);
 });
