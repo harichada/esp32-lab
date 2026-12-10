@@ -18,8 +18,8 @@
 
 <header class="top">
  <a class="brand" href="#top" aria-label="Open Source Box, back to top"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke="#eef1f6" stroke-width="1.3"/><path d="M8 12h3.2l1.6-3.2 1.6 6.4L16 12" stroke="#ffb24a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Open Source Box</a>
- <nav class="nav" aria-label="Sections"><a href="#views">Views</a><a href="#run">Firmware</a><a href="#examples">Examples</a><a href="#boards">Boards</a><a href="#faq">FAQ</a><a href="../#signin" target="_top" data-ag="signin">Sign in</a></nav>
- <a class="btn btn-p" href="../#workbench" target="_top" data-ag="editor">Open the lab</a>
+ <nav class="nav" aria-label="Sections"><a href="#views">Views</a><a href="#run">Firmware</a><a href="#examples">Examples</a><a href="#boards">Boards</a><a href="#faq">FAQ</a><a href="../#signin" data-ag="signin">Sign in</a></nav>
+ <a class="btn btn-p" href="../#workbench" data-ag="editor">Open the lab</a>
 </header>
 
 <div class="hud" aria-hidden="true">
@@ -35,7 +35,7 @@
   <p class="eyebrow rv"><span class="dot" aria-hidden="true"></span>Virtual microcontroller lab · runs in your browser</p>
   <h1 id="h1" class="rv d1">Build real circuits. <span>In your browser.</span></h1>
   <p class="lede rv d2">Open Source Box is a browser lab for students and makers. Place an ESP32 on a breadboard, wire it, and run real Arduino code on it. No board to buy, nothing to install.</p>
-  <div class="ctas rv d3"><a class="btn btn-p" href="../#workbench" target="_top" data-ag="editor">Open the lab <span aria-hidden="true">→</span></a><a class="btn btn-g" href="#views">See how it works</a></div>
+  <div class="ctas rv d3"><a class="btn btn-p" href="../#workbench" data-ag="editor">Open the lab <span aria-hidden="true">→</span></a><a class="btn btn-g" href="#views">See how it works</a></div>
   <div class="meta rv d3"><span><b>Arduino C++</b>real firmware</span><span><b>42 examples</b>ESP32 DevKit</span><span><b>3 boards</b>ESP32 · Pico · Pico W</span></div>
  </div>
 </section>
@@ -81,15 +81,15 @@
   <h2 id="h-e" class="rv">Start from something <span>that already works.</span></h2>
   <p class="lede rv d1">Open an example and it stays intact. Edit it and the lab saves your changes as your own copy. Some examples ask you to sign in first.</p>
   <div class="glass exwrap rv d2"><ul class="exl">
-<li class="ex"><span class="exn">01</span><div class="exm"><h3>Blink</h3><p>The classic. GPIO2 drives an LED through a 220 ohm resistor.</p><p class="exp"><span class="sr-only">Parts used: </span>ESP32 · 220 ohm resistor · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=blink#workbench" target="_top" data-ag="example" data-ex="blink">Open<span class="sr-only"> Blink</span><span aria-hidden="true">→</span></a></li>
-<li class="ex"><span class="exn">02</span><div class="exm"><h3>Button + LED</h3><p>Press a pushbutton, light an LED. Click it, or hold the “b” key.</p><p class="exp"><span class="sr-only">Parts used: </span>Pushbutton · 10 kilohm pull-down · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=button#workbench" target="_top" data-ag="example" data-ex="button">Open<span class="sr-only"> Button + LED</span><span aria-hidden="true">→</span></a></li>
-<li class="ex"><span class="exn">03</span><div class="exm"><h3>Potentiometer to LED</h3><p>Turn the knob and the LED dims. Real analogRead and PWM.</p><p class="exp"><span class="sr-only">Parts used: </span>Potentiometer · 220 ohm resistor · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=pot#workbench" target="_top" data-ag="example" data-ex="pot">Open<span class="sr-only"> Potentiometer to LED</span><span aria-hidden="true">→</span></a></li>
-<li class="ex"><span class="exn">04</span><div class="exm"><h3>LED fade</h3><p>Smooth fades from the ESP32’s hardware fade engine (LEDC).</p><p class="exp"><span class="sr-only">Parts used: </span>LEDC fade · LED</p></div><span class="lvl">Intermediate</span><a class="exa" href="../?ex=fade#workbench" target="_top" data-ag="example" data-ex="fade">Open<span class="sr-only"> LED fade</span><span aria-hidden="true">→</span></a></li>
-<li class="ex"><span class="exn">05</span><div class="exm"><h3>Morse code transceiver</h3><p>Type a message in Serial and watch it blink out at 15 WPM.</p><p class="exp"><span class="sr-only">Parts used: </span>LED · Buzzer · Serial</p></div><span class="lvl">Intermediate</span><a class="exa" href="../?ex=morse#workbench" target="_top" data-ag="example" data-ex="morse">Open<span class="sr-only"> Morse code transceiver</span><span aria-hidden="true">→</span></a></li>
-<li class="ex"><span class="exn">06</span><div class="exm"><h3>OLED + BME280 + MPU6050</h3><p>Three I²C parts on one bus, with a live OLED.</p><p class="exp"><span class="sr-only">Parts used: </span>OLED · BME280 · MPU6050</p></div><span class="lvl">Intermediate</span><a class="exa" href="../#workbench" target="_top" data-ag="editor">Sign in<span class="sr-only"> to open OLED + BME280 + MPU6050</span><span aria-hidden="true">→</span></a></li>
-<li class="ex"><span class="exn">07</span><div class="exm"><h3>Traffic light + walk button</h3><p>A millis() state machine: green until someone presses WALK.</p><p class="exp"><span class="sr-only">Parts used: </span>LEDs · Pushbutton</p></div><span class="lvl">Advanced</span><a class="exa" href="../?ex=traffic#workbench" target="_top" data-ag="example" data-ex="traffic">Open<span class="sr-only"> Traffic light + walk button</span><span aria-hidden="true">→</span></a></li>
-<li class="ex"><span class="exn">08</span><div class="exm"><h3>Simon memory game</h3><p>Watch the sequence, then repeat it. Each colour has a note.</p><p class="exp"><span class="sr-only">Parts used: </span>LEDs · Buzzer · Buttons</p></div><span class="lvl">Advanced</span><a class="exa" href="../?ex=simon#workbench" target="_top" data-ag="example" data-ex="simon">Open<span class="sr-only"> Simon memory game</span><span aria-hidden="true">→</span></a></li>
-<li class="ex"><span class="exn">09</span><div class="exm"><h3>Wi-Fi / IR TV remote</h3><p>Real remote firmware. Watch Wi-Fi traffic in the network log.</p><p class="exp"><span class="sr-only">Parts used: </span>Wi-Fi · IR LED · Keypad</p></div><span class="lvl">Advanced</span><a class="exa" href="../#workbench" target="_top" data-ag="editor">Sign in<span class="sr-only"> to open Wi-Fi / IR TV remote</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">01</span><div class="exm"><h3>Blink</h3><p>The classic. GPIO2 drives an LED through a 220 ohm resistor.</p><p class="exp"><span class="sr-only">Parts used: </span>ESP32 · 220 ohm resistor · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=blink#workbench" data-ag="example" data-ex="blink">Open<span class="sr-only"> Blink</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">02</span><div class="exm"><h3>Button + LED</h3><p>Press a pushbutton, light an LED. Click it, or hold the “b” key.</p><p class="exp"><span class="sr-only">Parts used: </span>Pushbutton · 10 kilohm pull-down · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=button#workbench" data-ag="example" data-ex="button">Open<span class="sr-only"> Button + LED</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">03</span><div class="exm"><h3>Potentiometer to LED</h3><p>Turn the knob and the LED dims. Real analogRead and PWM.</p><p class="exp"><span class="sr-only">Parts used: </span>Potentiometer · 220 ohm resistor · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=pot#workbench" data-ag="example" data-ex="pot">Open<span class="sr-only"> Potentiometer to LED</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">04</span><div class="exm"><h3>LED fade</h3><p>Smooth fades from the ESP32’s hardware fade engine (LEDC).</p><p class="exp"><span class="sr-only">Parts used: </span>LEDC fade · LED</p></div><span class="lvl">Intermediate</span><a class="exa" href="../?ex=fade#workbench" data-ag="example" data-ex="fade">Open<span class="sr-only"> LED fade</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">05</span><div class="exm"><h3>Morse code transceiver</h3><p>Type a message in Serial and watch it blink out at 15 WPM.</p><p class="exp"><span class="sr-only">Parts used: </span>LED · Buzzer · Serial</p></div><span class="lvl">Intermediate</span><a class="exa" href="../?ex=morse#workbench" data-ag="example" data-ex="morse">Open<span class="sr-only"> Morse code transceiver</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">06</span><div class="exm"><h3>OLED + BME280 + MPU6050</h3><p>Three I²C parts on one bus, with a live OLED.</p><p class="exp"><span class="sr-only">Parts used: </span>OLED · BME280 · MPU6050</p></div><span class="lvl">Intermediate</span><a class="exa" href="../#workbench" data-ag="editor">Sign in<span class="sr-only"> to open OLED + BME280 + MPU6050</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">07</span><div class="exm"><h3>Traffic light + walk button</h3><p>A millis() state machine: green until someone presses WALK.</p><p class="exp"><span class="sr-only">Parts used: </span>LEDs · Pushbutton</p></div><span class="lvl">Advanced</span><a class="exa" href="../?ex=traffic#workbench" data-ag="example" data-ex="traffic">Open<span class="sr-only"> Traffic light + walk button</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">08</span><div class="exm"><h3>Simon memory game</h3><p>Watch the sequence, then repeat it. Each colour has a note.</p><p class="exp"><span class="sr-only">Parts used: </span>LEDs · Buzzer · Buttons</p></div><span class="lvl">Advanced</span><a class="exa" href="../?ex=simon#workbench" data-ag="example" data-ex="simon">Open<span class="sr-only"> Simon memory game</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">09</span><div class="exm"><h3>Wi-Fi / IR TV remote</h3><p>Real remote firmware. Watch Wi-Fi traffic in the network log.</p><p class="exp"><span class="sr-only">Parts used: </span>Wi-Fi · IR LED · Keypad</p></div><span class="lvl">Advanced</span><a class="exa" href="../#workbench" data-ag="editor">Sign in<span class="sr-only"> to open Wi-Fi / IR TV remote</span><span aria-hidden="true">→</span></a></li>
   </ul></div>
  </div>
 </section>
@@ -99,9 +99,9 @@
   <p class="eyebrow rv"><span class="n">05</span> Boards &amp; learning</p>
   <h2 id="h-b" class="rv">Pick a board. <span>Break nothing.</span></h2>
   <div class="boards rv d1">
-   <div><span class="tag">ESP32</span><h3><a class="bl" href="../#boards" target="_top" data-ag="boards">ESP32 DevKit</a></h3><p>Arduino C++ on a virtual ESP32, with 42 examples.</p></div>
-   <div><span class="tag">RP2040</span><h3><a class="bl" href="../#boards" target="_top" data-ag="boards">Raspberry Pi Pico</a></h3><p>RP2040 sketches that run in the browser.</p></div>
-   <div><span class="tag">RP2040</span><h3><a class="bl" href="../#boards" target="_top" data-ag="boards">Raspberry Pi Pico W</a></h3><p>Pico W layout in browser simulation. The radio is not emulated.</p></div>
+   <div><span class="tag">ESP32</span><h3><a class="bl" href="../#boards" data-ag="boards">ESP32 DevKit</a></h3><p>Arduino C++ on a virtual ESP32, with 42 examples.</p></div>
+   <div><span class="tag">RP2040</span><h3><a class="bl" href="../#boards" data-ag="boards">Raspberry Pi Pico</a></h3><p>RP2040 sketches that run in the browser.</p></div>
+   <div><span class="tag">RP2040</span><h3><a class="bl" href="../#boards" data-ag="boards">Raspberry Pi Pico W</a></h3><p>Pico W layout in browser simulation. The radio is not emulated.</p></div>
   </div>
   <p class="lede rv" style="font-size:16px;margin-top:20px">No kits to buy and nothing to install. If you burn out a virtual LED, reset the simulation and try again. Guided missions walk beginners through each build:</p>
   <ol class="missions rv"><li><span>01</span>Blink an external LED</li><li><span>02</span>Button to LED</li><li><span>03</span>Pot dimmer</li><li><span>04</span>Serial hello</li><li><span>05</span>Buzzer beep</li><li><span>06</span>Light sensor</li></ol>
@@ -123,12 +123,12 @@
  </div>
  <div class="cta">
   <h2 class="rv">Your first circuit is <span>one click away.</span></h2>
-  <div class="ctas"><a class="btn btn-p rv d1" href="../#workbench" target="_top" data-ag="editor">Open the lab <span aria-hidden="true">→</span></a><a class="btn btn-g rv d1" href="../#examples" target="_top" data-ag="examples">Browse all examples</a></div>
+  <div class="ctas"><a class="btn btn-p rv d1" href="../#workbench" data-ag="editor">Open the lab <span aria-hidden="true">→</span></a><a class="btn btn-g rv d1" href="../#examples" data-ag="examples">Browse all examples</a></div>
  </div>
 </section>
 </main>
 <footer>
- <div class="ft"><span>Open Source Box</span><nav aria-label="Footer"><a href="../#workbench" target="_top" data-ag="editor">Open the lab</a><a href="../#examples" target="_top" data-ag="examples">Examples</a><a href="../#boards" target="_top" data-ag="boards">Boards</a><a href="../#signin" target="_top" data-ag="signin">Sign in</a><a href="#faq">FAQ</a></nav></div>
+ <div class="ft"><span>Open Source Box</span><nav aria-label="Footer"><a href="../#workbench" data-ag="editor">Open the lab</a><a href="../#examples" data-ag="examples">Examples</a><a href="../#boards" data-ag="boards">Boards</a><a href="../#signin" data-ag="signin">Sign in</a><a href="#faq">FAQ</a></nav></div>
  <p>© 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Raspberry Pi Ltd, Arduino SA, or Wokwi. ESP32, Raspberry Pi, Arduino and Wokwi are trademarks of their respective owners.</p>
  <p>3D scene rendered live with three.js (MIT), bundled with this page.</p>
 </footer>

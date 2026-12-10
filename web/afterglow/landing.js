@@ -1,4 +1,4 @@
-/* Afterglow landing: the design's script, unchanged apart from asset paths, plus the lab wiring at the end. */
+/* Afterglow landing: the design's script, unchanged apart from asset paths, links go back to the lab (../#workbench and so on). */
 
 (function(){
 var d=document,h=d.documentElement,q=new URLSearchParams(location.search);
@@ -75,16 +75,4 @@ function boot(){import('../vendor/afterglow/scene.min.js').then(function(m){
 var visible=true,fio=io?new IntersectionObserver(function(es){var r=es[0];visible=!(r.isIntersecting&&r.intersectionRatio>.95);if(api){visible?api.play():api.pause();}},{threshold:[0,.95,1]}):null;
 if(fio)fio.observe(d.querySelector('footer'));
 if(capture)boot();else addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(boot,{timeout:1200});});
-})();
-
-/* Open Source Box wiring: inside the lab, hand the click to the app instead of reloading it. */
-(function(){
- var inLab = window.parent !== window;
- try { inLab = inLab && !!window.parent.AfterglowSkin; } catch (e) { inLab = false; }
- document.addEventListener('click', function(e){
-  var a = e.target.closest && e.target.closest('a[data-ag]');
-  if (!a || !inLab || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
-  e.preventDefault();
-  window.parent.AfterglowSkin.go(a.getAttribute('data-ag'), a.getAttribute('data-ex') || '');
- });
 })();

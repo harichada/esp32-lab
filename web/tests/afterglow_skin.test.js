@@ -111,7 +111,7 @@ test('the landing is the design page, self-hosted, with its links pointed at thi
   for (const f of ['../fonts/HankenGrotesk-var.woff2', '../fonts/JetBrainsMono-var.woff2', '../img/afterglow/poster-desktop.webp'])
     assert.ok(fs.existsSync(path.join(dir, f)), f);
   assert.match(js, /\.\.\/vendor\/afterglow\/scene\.min\.js/);
-  assert.match(js, /AfterglowSkin\.go\(/);
+  assert.match(page, /href="\.\.\/#workbench" data-ag="editor"/);
   assert.match(SKIN, /afterglow\/index\.html/);
 });
 

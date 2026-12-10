@@ -1,13 +1,10 @@
-/* Afterglow skin: the home page. While #home (js/home.js) is open, js/afterglow/skin.js lays the Afterglow
-   landing (afterglow/index.html: the design's page with its three.js scene, HUD and poster fallbacks) over it
-   in a full-screen frame. The home page underneath keeps working: the landing's links press its buttons.
-   App screens never load the scene. */
-html[data-skin="afterglow"] iframe.ag-landing{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;margin:0;padding:0;display:block;background:#070a10;color-scheme:dark}
-html[data-skin="afterglow"] iframe.ag-landing[hidden]{display:none}
-html[data-skin="afterglow"].ag-landing-open #home{visibility:hidden}
-html[data-skin="afterglow"].ag-landing-open body{overflow:hidden}
+/* Afterglow skin: the home page. While #home (js/home.js) would show, js/afterglow/skin.js opens the Afterglow
+   landing instead (afterglow/index.html: the design's page with its three.js scene, HUD and poster fallbacks).
+   The lab stays dark and blank for the moment before the landing loads. App screens never load the scene. */
+html[data-skin="afterglow"].ag-landing-open body{visibility:hidden}
+html[data-skin="afterglow"].ag-landing-open{background:#06080d}
 
-/* The classic home page, seen only while a window the landing opened is up. */
+/* The classic home page, if the landing cannot open (no script URL). */
 html[data-skin="afterglow"] #home{background:#070a10}
 /* header: dark glass bar */
 html[data-skin="afterglow"] #home .home-bar{background:linear-gradient(180deg,rgba(6,8,13,.92),rgba(6,8,13,.66));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(196,210,230,.12)}
