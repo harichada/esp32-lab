@@ -54,15 +54,27 @@
   // ---------------- markup ----------------
   /** @param {string} name a menu item's drawing, decoration beside its label */
   const navIcon = (name) => (root.NavIcons ? root.NavIcons.svg(name, 'home-nav-ic') : '');
+  /** The same menu as the editor's bar, in the same order, with Home marked as the page you are on.
+   * The Glass HUD offers every lab mode; the classic look has the editor, and Learn and Compare where they exist. */
+  function tabList() {
+    /** @type {string[][]} */ const all = [['boards', 'Boards'], ['workbench', 'Workbench'], ['learn', 'Learn'], ['quiz', 'Quiz'], ['compare', 'Compare']];
+    if (hud()) return all.filter((t) => !(root.Features.modeOff && root.Features.modeOff(t[0])));
+    return all.filter((t) => t[0] === 'workbench' || (t[0] === 'learn' && canLearn()) || (t[0] === 'compare' && canCompare()));
+  }
+  function tabsHtml() {
+    return '<ul><li class="home-tab-home"><a href="#home" data-home="top" aria-current="page">' + navIcon('home') + '<span class="home-tab-t">Home</span></a></li>' +
+      tabList().map((t) => '<li><a href="#' + t[0] + '" data-home="mode" data-mode="' + t[0] + '">' + navIcon(t[0]) + '<span class="home-tab-t">' + t[1] + '</span></a></li>').join('') + '</ul>';
+  }
   function barHtml() {
     return '<header class="home-bar"><a class="home-brand" href="#home" data-home="top" aria-label="Open Source Box home"><span class="home-logo">' + BOLT + '</span><span>Open Source Box</span></a>' +
-      '<nav class="home-nav" aria-label="Home"><button type="button" data-home="examples">' + navIcon('examples') + '<span>Examples</span></button>' +
-      '<a href="#home" data-home="top" aria-current="page">' + navIcon('home') + '<span>Home</span></a><button type="button" data-home="projects">' + navIcon('projects') + '<span>Projects</span></button>' +
+      '<nav id="homeTabs" class="home-tabs" aria-label="Lab modes">' + tabsHtml() + '</nav><span class="home-spring"></span>' +
+      '<div class="home-nav"><button type="button" data-home="examples">' + navIcon('examples') + '<span>Examples</span></button>' +
+      '<button type="button" data-home="projects">' + navIcon('projects') + '<span>Projects</span></button>' +
       '<div class="home-more"><button type="button" id="homeMore" aria-haspopup="true" aria-expanded="false" aria-controls="homeMoreMenu" data-home="more">' + navIcon('more') + '<span>More</span></button>' +
       '<div id="homeMoreMenu" class="home-menu" role="group" aria-label="More" hidden>' +
       '<button type="button" data-home="search">Command search <kbd>Ctrl K</kbd></button>' +
       '<button type="button" data-home="keys">Keyboard shortcuts</button>' +
-      '<button type="button" data-home="theme">Switch light / dark theme</button></div></div></nav></header>';
+      '<button type="button" data-home="theme">Switch light / dark theme</button></div></div></div></header>';
   }
   /** @param {any} f the featured state @param {any} proj the project it shows */
   function studioHtml(f, proj) {
@@ -140,11 +152,15 @@
     const proj = f.mode === 'continue' && cur ? cur.proj : (f.starter ? exampleProject(f.starter) : null);
     return { f: f, proj: proj };
   }
+  let tabsShown = '';
   function paint() {
     if (!el) return;
     const now = featuredNow();
     const main = el.querySelector('#homeMain');
     if (!main) return;
+    // The menu follows the switches and the look, which are known only once the editor has loaded.
+    const tabs = el.querySelector('#homeTabs'), want = tabsHtml();
+    if (tabs && tabsShown !== want) { tabs.innerHTML = want; tabsShown = want; }
     main.innerHTML = '<section class="home-welcome"><div><h1 id="homeTitle" tabindex="-1">Make your next idea work.</h1>' +
       '<p>Build a circuit. Write the code. See what happens.</p></div><button type="button" class="home-quiet" data-home="editor">Open editor' + ARROW + '</button></section>' +
       studioHtml(now.f, now.proj) + shelfHtml(now.f.board) + savedHtml() + sparkHtml() +
@@ -218,7 +234,7 @@
   /** @param {string} kind learn or compare */
   function study(kind) {
     const board = shownBoard();
-    if (hud()) { root.HudShell.setBoard(board); leave(kind); return; }
+    if (hud()) { if (root.HudShell && root.HudShell.setBoard) root.HudShell.setBoard(board); leave(kind); return; }
     leave();
     if (kind === 'learn' && root.Lessons) root.Lessons.open(board);
     if (kind === 'compare' && root.Compare) root.Compare.open();
@@ -247,6 +263,14 @@
     if (what === 'top') { e.preventDefault(); el.scrollTop = 0; const h = doc.getElementById('homeTitle'); if (h) h.focus(); return; }
     if (what === 'more') { menu(); return; }
     if (!a || !a.cmd) return;
+    if (what === 'mode') {
+      const m = /** @type {MouseEvent} */ (e);
+      if (m.ctrlKey || m.metaKey || m.shiftKey || m.altKey) return;   // a new tab or window is the browser's to open
+      e.preventDefault();
+      const mode = String(hit.getAttribute('data-mode'));
+      if (mode === 'learn' || mode === 'compare') study(mode); else leave(hud() ? mode : undefined);
+      return;
+    }
     if (what === 'editor') leave();
     else if (what === 'go') go();
     else if (what === 'blank') blank(featuredNow().f.board);

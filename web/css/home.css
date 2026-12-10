@@ -24,17 +24,27 @@ body.home-open :is(#mDial,#mIgnite,#mTicker,#mScrim){display:none!important}
 #home svg{display:block}
 
 /* ---- header: one 58px bar ---- */
-#home .home-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;height:58px;padding:0 36px;
+#home .home-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;min-height:58px;padding:0 36px;
   background:var(--h-paper);border-bottom:1px solid var(--h-rule)}
-#home .home-brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-weight:650;font-size:17px;letter-spacing:-.01em;text-decoration:none;border-radius:10px}
+#home .home-brand{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:10px;min-height:44px;font-weight:650;font-size:17px;letter-spacing:-.01em;text-decoration:none;border-radius:10px}
 #home .home-logo{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--h-ink);color:var(--h-on-ink)}
 #home .home-logo svg{width:16px;height:16px}
-#home .home-nav{display:flex;align-items:center;gap:4px}
-#home .home-nav>button,#home .home-nav>a,#home .home-more>button{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;
-  font-size:15px;font-weight:500;color:var(--h-second);text-decoration:none}
-#home .home-nav>button:hover,#home .home-nav>a:hover,#home .home-more>button:hover{background:var(--h-low);color:var(--h-ink)}
-#home .home-nav .home-nav-ic{width:17px;height:17px;flex:none;margin-right:7px}
-#home .home-nav>a[aria-current="page"]{color:var(--h-ink);font-weight:600}
+/* The same menu as the editor's bar: Home first, set apart by a rule, then the lab modes, each a drawing and a word.
+   The page you are on is tinted. The buttons on the right are outlined, as in the editor. */
+#home .home-tabs{flex:none;margin-left:6px}
+#home .home-tabs ul{display:flex;gap:2px;margin:0;padding:0;list-style:none}
+#home .home-tabs a{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 11px;border-radius:8px;border:1px solid transparent;
+  font-size:14.5px;font-weight:550;color:var(--h-muted);text-decoration:none;white-space:nowrap}
+#home .home-tabs a:hover{background:var(--h-low);color:var(--h-ink)}
+#home .home-tabs a[aria-current="page"]{color:var(--h-ink);font-weight:650;background:var(--h-teal-soft)}
+#home .home-tabs .home-nav-ic{width:16px;height:16px;flex:none}
+#home .home-tabs .home-tab-home{margin-right:4px;padding-right:6px;border-right:1px solid var(--h-rule)}
+#home .home-spring{flex:1 1 0;min-width:0}
+#home .home-nav{display:flex;align-items:center;gap:8px;flex:none}
+#home .home-nav>button,#home .home-more>button{display:inline-flex;align-items:center;min-height:44px;padding:0 13px;border-radius:8px;border:1px solid var(--h-muted);
+  font-size:14.5px;font-weight:550;color:var(--h-ink);text-decoration:none;white-space:nowrap}
+#home .home-nav>button:hover,#home .home-more>button:hover{background:var(--h-low);color:var(--h-ink)}
+#home .home-nav .home-nav-ic{width:16px;height:16px;flex:none;margin-right:7px}
 #home .home-more{position:relative}
 #home .home-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:250px;padding:6px;background:var(--h-raised);border:1px solid var(--h-rule);border-radius:12px}
 #home .home-menu[hidden]{display:none}
@@ -121,11 +131,32 @@ body.home-open :is(#mDial,#mIgnite,#mTicker,#mScrim){display:none!important}
   #home .home-figure{order:-1}
   #home .home-figure-art{height:260px}
 }
-@media (max-width:719px){
-  #home .home-bar{padding:0 14px;gap:6px}
-  #home .home-nav .home-nav-ic{display:none}   /* a phone's bar has room for the four words, not four drawings as well */
+/* Narrower screens give up, in order: the word mark and the buttons' drawings, then the single row. */
+@media (max-width:1279px){
   #home .home-brand span:last-child{display:none}
-  #home .home-nav>button,#home .home-nav>a,#home .home-more>button{padding:0 10px}
+  #home .home-nav .home-nav-ic{display:none}
+  #home .home-bar{padding:0 20px}
+}
+@media (max-width:1019px){
+  #home .home-bar{flex-wrap:wrap;padding:6px 16px;row-gap:4px}
+  #home .home-tabs{order:9;flex:0 0 100%;margin-left:0}
+}
+@media (max-width:719px){
+  /* A phone: the logo and the buttons share the first row and the menu takes a row of its own, as in the editor.
+     The lab modes keep their words; Home keeps its house. */
+  #home .home-bar{flex-wrap:wrap;padding:6px 12px;gap:6px;row-gap:4px}
+  #home .home-nav .home-nav-ic{display:none}
+  #home .home-brand span:last-child{display:none}
+  #home .home-nav{gap:6px}
+  #home .home-nav>button,#home .home-more>button{padding:0 10px}
+  #home .home-tabs{order:9;flex:0 0 100%;margin-left:0}
+  #home .home-tabs ul{gap:0}
+  #home .home-tabs li{flex:1 1 auto;min-width:0}
+  #home .home-tabs a{justify-content:center;padding:0 5px;font-size:13.5px;overflow:hidden}
+  #home .home-tabs a[data-mode] .home-nav-ic{display:none}
+  #home .home-tabs .home-tab-home{flex:0 0 auto;margin-right:2px;padding-right:2px}
+  #home .home-tabs .home-tab-home a{position:relative;min-width:44px}
+  #home .home-tabs .home-tab-home .home-tab-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   #home main{padding:22px 16px 20px}
   #home main>section{margin-bottom:32px}
   #home h1{font-size:32px}
@@ -148,3 +179,13 @@ body.home-open :is(#mDial,#mIgnite,#mTicker,#mScrim){display:none!important}
 }
 /* The editor's own logo is the way back while the home page is switched on. */
 [data-home-link]{cursor:pointer}
+/* The narrowest phones: smaller menu words, so all five stay whole on one row. */
+@media (max-width:380px){
+  #home .home-tabs a{padding:0 2px;font-size:12.5px;letter-spacing:-.01em}
+  #home .home-tabs .home-tab-home a{min-width:40px}
+}
+@media (max-width:340px){
+  #home .home-tabs a{padding:0 1px;font-size:11.5px}
+  #home .home-tabs .home-tab-home a{min-width:34px}
+  #home .home-nav>button,#home .home-more>button{padding:0 8px}
+}
