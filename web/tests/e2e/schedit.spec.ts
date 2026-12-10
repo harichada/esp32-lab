@@ -840,6 +840,13 @@ test('off: symbols are not Tab stops and there is no action bar or live region',
   expect(await page.locator('#stageSch .sch-sym[tabindex="0"]').count()).toBe(0);      // fully labelled symbols are not Tab stops, as before
   expect(await page.locator('#schEditBar:visible').count()).toBe(0);
   expect(await page.locator('.hint').filter({ hasText: 'click a pin' }).count()).toBe(0);
+  // Changing view and coming back mounts nothing either.
+  await page.evaluate(() => (window as unknown as Lab).app.cmd.view2d());
+  await page.evaluate(() => (window as unknown as Lab).app.cmd.viewSch());
+  await frames(page);
+  await expect(page.locator('#schEditBar')).toHaveCount(0);
+  await expect(page.locator('#schEditLive')).toHaveCount(0);
+  expect(await page.locator('#stageSch [aria-roledescription="schematic part"]').count()).toBe(0);
 });
 
 test.describe('phone, 360 px, touch', () => {
@@ -1217,4 +1224,78 @@ test('off: a project with a loose wire shows no red stub', async ({ page }) => {
   await expect(page.locator('#stageSch .sch-sym[data-pid="R1"]')).toHaveCount(0);
   await expect(looseEls(page)).toHaveCount(0);
   await expect(page.locator('#schEditLoose')).toHaveCount(0);
+});
+
+// ---- wires follow a part while it is dragged ----
+test('on: while a part is dragged its wires go with it, nothing is written until it is let go, and a drag back to the start changes nothing', async ({ page }) => {
+  const { errors } = await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  const state = () => page.evaluate(() => {
+    const lab = window as unknown as Lab, m = lab.app.schematic.model;
+    const sym = m.symbols.find((s: any) => s.id === 'R1'), t = sym.terms.find((x: any) => x.name === '1');
+    const line = (m.polys as any[]).filter((pl) => pl.net === t.net).flatMap((pl) => pl.pts.map((p: any) => p.x + ',' + p.y));
+    return { x: sym.x as number, y: sym.y as number, onPin: line.includes(t.x + ',' + t.y), sameNet: t.net === m.symbols.find((s: any) => s.id === 'esp').terms.find((x: any) => x.name === 'D2').net,
+      saved: lab.app.proj.parts.find((p: any) => p.id === 'R1').sch || null, undo: lab.app.editor.undoS.length as number, dim: getComputedStyle(document.querySelector('#stageSch .sch-wire')!).opacity };
+  });
+  const start = await state();
+  expect(start.onPin).toBe(true);
+  const c = await centre(page, 'R1'), k = await scale(page);
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 30 * k, c.y + 20 * k, { steps: 4 });
+  await page.mouse.move(c.x + 80 * k, c.y + 60 * k, { steps: 4 });
+  await frames(page);
+  const mid = await state();
+  expect([mid.x - start.x, mid.y - start.y], 'the part is drawn under the pointer').toEqual([80, 60]);
+  expect(mid.onPin, 'its wire ends on its pin, where the pin is now').toBe(true);
+  expect(mid.sameNet).toBe(true);
+  expect(mid.dim, 'the wires are not dimmed: they are current').toBe('1');
+  expect(mid.saved, 'nothing is written while dragging').toBeNull();
+  expect(mid.undo).toBe(start.undo);
+  await shot(page, 'schedit-drag-live-1440');
+  // A key pressed mid-drag waits: it must not act on the preview (R would otherwise turn and pin the part where it is drawn).
+  await page.keyboard.press('r');
+  await page.keyboard.press('Delete');
+  await frames(page);
+  const keyed = await state();
+  expect(keyed.saved).toBeNull();
+  expect(keyed.undo).toBe(start.undo);
+  // Something else redraws the sheet mid-drag: the next frame puts the preview back.
+  await page.evaluate(() => { const v = (window as unknown as Lab).app.schematic; v._sig = ''; v.rebuild(false); });
+  await page.mouse.move(c.x + 80 * k + 1, c.y + 60 * k);
+  await frames(page);
+  expect((await state()).x - start.x).toBe(80);
+  // Back to where it started and let go: no position, no undo step, the sheet as it was.
+  await page.mouse.move(c.x, c.y, { steps: 4 });
+  await frames(page);
+  await page.mouse.up();
+  await frames(page);
+  const home = await state();
+  expect([home.x, home.y]).toEqual([start.x, start.y]);
+  expect(home.saved).toBeNull();
+  expect(home.undo).toBe(start.undo);
+  expect(await positions(page)).toEqual({});
+  // A real move: one undo step, the part exactly once where it was dropped.
+  await drag(page, 'R1', 80, 60);
+  const done = await state();
+  expect([done.x - start.x, done.y - start.y]).toEqual([80, 60]);
+  expect(done.onPin).toBe(true);
+  expect(done.saved).toMatchObject({ x: start.x + 80, y: start.y + 60 });
+  await page.evaluate(() => (window as unknown as Lab).app.editor.undo());
+  await frames(page);
+  expect(await positions(page)).toEqual({});
+  expect(errors).toEqual([]);
+});
+
+test('on: the action bar belongs to the schematic and is gone in the breadboard view', async ({ page }) => {
+  await open(page, ON, { switches: 'schedit=1' });
+  await schematic(page);
+  await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+  await expect(page.locator('#schEditBar')).toBeVisible();
+  await page.evaluate(() => (window as unknown as Lab).app.cmd.view2d());
+  await expect(page.locator('#schEditBar')).toBeHidden();
+  await page.evaluate(() => (window as unknown as Lab).app.cmd.viewSch());
+  await frames(page);
+  await page.evaluate(() => (window as unknown as Lab).app.schedit.select(['R1'], 'R1'));
+  await expect(page.locator('#schEditBar')).toBeVisible();
 });

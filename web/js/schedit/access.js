@@ -153,6 +153,7 @@
       view.host.appendChild(bar);
     }
     function sync() {
+      if (!api.on()) return;                                    // switch off: nothing of this file is on the page
       mountBar(); mountLive();
       if (!bar) return;
       const on = !!(view.active && api.editable()), s = state();
@@ -205,6 +206,9 @@
       const t = tools ? tools.getBoundingClientRect() : null;
       if (t && t.height && t.top > box.top + box.height / 2) bar.style.bottom = Math.round(box.bottom - t.top + 8) + 'px';
     }
+    // Leaving the schematic for another view: the bar and the hint go with it.
+    const setActive0 = view.setActive.bind(view);
+    view.setActive = (/** @type {any} */ on) => { const out = setActive0(on); if (api.on()) sync(); return out; };   // with the switch off nothing of this file is mounted
     function painted() { sync(); refocus(); }
     return { painted: painted, reset: () => { focus = null; api.more = false; sync(); }, sync: sync };
   }

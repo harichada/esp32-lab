@@ -11,6 +11,7 @@
   const root = /** @type {any} */ (globalRoot);
   const Model = root.SchEditModel, Place = root.SchEditPlace;
   const DRAG_PX = 4;
+  const LIVE_MS = 60;          // a redraw slower than this while dragging: the wires are redrawn on release instead
   const NOTE = 'Drag to move · R turns it · Shift-click selects more';
   const NS = 'http://www.w3.org/2000/svg';
 
@@ -33,6 +34,7 @@
     /** @type {Set<string>} */ let sel = new Set();
     /** @type {string | null} */ let primary = null;
     let quiet = false;           // true while this file is the one calling view.select
+    let inDrag = false;          // a part is being dragged: the sheet on screen is a preview, so keys wait
 
     const on = () => Model.enabled();
     /** Hand placement belongs to the Tidy sheet; "Like breadboard" seats symbols by the board. */
@@ -124,11 +126,54 @@
       let dragging = false, dx = 0, dy = 0;
       const svg = view.svg;
       if (svg.setPointerCapture) { try { svg.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ } }
-      const groups = groupsOf(moving);
-      const paint = () => { for (const g of groups) { if (dx || dy) g.setAttribute('transform', 'translate(' + dx + ' ' + dy + ')'); else g.removeAttribute('transform'); } };
+      let groups = groupsOf(moving);
+      // While a part is dragged its wires go with it: the sheet is laid out again, on a copy of the project, with
+      // the dragged parts at the pointer. Nothing is written until the part is let go. On a circuit too large to
+      // redraw at that pace the parts alone follow the pointer and the wires are redrawn on release.
+      const Sch = root.Schematic;
+      /** @type {Map<string, { x: number, y: number, r: number }> | null} */ let base = null;
+      let live = !!(Sch && typeof Sch.layout === 'function'), shown = '', frame = 0, previewed = false, slow = 0;
+      /** @type {any} */ let last = null;                      // the preview that was drawn; something else may redraw the sheet meanwhile
+      const restore = () => { if (previewed) { previewed = false; view._sig = ''; view.rebuild(false); } };
+      function preview() {
+        frame = 0;
+        if (!live || !dragging || !view.active) return;
+        const key = dx + ',' + dy;
+        if (key === shown && view.model === last) return;
+        shown = key;
+        if (!base) {
+          base = new Map();
+          for (const s of view.model ? view.model.symbols : []) {
+            const at = Model.posOf(s.part);
+            base.set(String(s.id), at ? { x: at.x, y: at.y, r: at.r } : { x: s.x, y: s.y, r: 0 });
+          }
+        }
+        const t0 = Date.now();
+        const copy = Object.assign({}, view.proj, { parts: (view.proj.parts || []).map((/** @type {any} */ p) => {
+          const at = /** @type {any} */ (base).get(String(p.id));
+          if (!at) return p;
+          const go = moving.has(p.id);
+          return Object.assign({}, p, { sch: { x: at.x + (go ? dx : 0), y: at.y + (go ? dy : 0), r: at.r } });
+        }) });
+        try {
+          view.model = Sch.layout(copy, { match: false, place: Place.placer(copy) || undefined, routes: (root.SchEditRoute && root.SchEditRoute.router(copy)) || undefined });
+          last = view.model;
+          previewed = true;
+          view.paint();
+        } catch (err) { live = false; }
+        // One slow redraw can be the browser warming up; two in a row is a circuit too large to follow.
+        if (Date.now() - t0 > LIVE_MS) { if (++slow >= 2) live = false; } else slow = 0;
+        if (!live) { restore(); groups = groupsOf(moving); svg.classList.add('sch-moving'); paint(); }
+      }
+      const paint = () => {
+        if (live) { if (!frame) frame = root.requestAnimationFrame(preview); return; }
+        for (const g of groups) { if (dx || dy) g.setAttribute('transform', 'translate(' + dx + ' ' + dy + ')'); else g.removeAttribute('transform'); }
+      };
       const stop = () => {
         svg.removeEventListener('pointermove', move); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', cancel);
-        svg.classList.remove('sch-moving');
+        if (frame) { root.cancelAnimationFrame(frame); frame = 0; }
+        inDrag = false;
+        svg.classList.remove('sch-moving', 'sch-dragging');
       };
       /** @param {any} ev */
       function move(ev) {
@@ -136,8 +181,8 @@
         if (view._pinchLock) { cancel(); return; }
         const px = ev.clientX - start.x, py = ev.clientY - start.y;
         if (!dragging && Math.hypot(px, py) <= DRAG_PX) return;
-        dragging = true;
-        svg.classList.add('sch-moving');
+        dragging = true; inDrag = true;
+        svg.classList.add(live ? 'sch-dragging' : 'sch-moving');
         dx = Model.snap(px / view.view.s); dy = Model.snap(py / view.view.s);
         paint();
       }
@@ -145,13 +190,16 @@
       function up(ev) {
         if (ev.pointerId !== e.pointerId) return;
         stop();
-        if (view._pinchLock) { dx = dy = 0; paint(); return; }
+        if (view._pinchLock) { back(); return; }
         if (!dragging) { setSel([pid], pid); return; }      // a plain click on one of several: just that one
-        if (!dx && !dy) { paint(); return; }
+        if (!dx && !dy) { back(); return; }
+        restore();                                           // edit() reads where things are drawn: that must be the project's sheet, not the preview
         const n = edit((proj) => Model.moveBy(proj, moving, dx, dy));
-        if (!n) { dx = dy = 0; paint(); }
+        if (!n) back();
       }
-      function cancel() { stop(); dx = dy = 0; paint(); }
+      /** Nothing was moved after all: the sheet as the project has it. */
+      function back() { dx = dy = 0; if (previewed) restore(); else if (!live) paint(); }
+      function cancel() { stop(); back(); }
       svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', cancel);
     }
 
@@ -202,6 +250,7 @@
     /** @param {any} e @returns {boolean} whether the key was used */
     function key(e) {
       if (!editable() || e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (inDrag) return true;               // an edit now would read the preview as if it were the project's sheet
       for (const p of plugins) if (p.key && p.key(e)) return true;
       if (e.key === 'r' || e.key === 'R') {
         if (!sel.size) return true;            // R never turns the physical part from the schematic
@@ -253,6 +302,7 @@
     /** Ctrl/Cmd shortcuts (copy, paste, duplicate, select all) while the schematic is being edited. @param {any} e */
     function chord(e) {
       if (!editable() || !(e.ctrlKey || e.metaKey) || e.altKey) return false;
+      if (inDrag) return true;
       for (const p of plugins) if (p.chord && p.chord(e)) return true;
       return false;
     }
