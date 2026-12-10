@@ -1,5 +1,5 @@
 // The Support call to action, behind the "supportcta" switch (SUPPORT_CTA), which is on by default.
-// On: a "Support" button in the top bar, a first entry in the menus, and a note shown once after a first run.
+// On: the yellow "Buy me a coffee" button in the top bar (the cup alone where it is tight), a first entry in the menus, and a note shown once after a first run.
 // Off (the switch, or ?supportcta=0): none of it exists and the page is as it was.
 // Static files only: /api and the run socket are mocked, and every other host is blocked.
 import fs from 'fs';
@@ -77,12 +77,19 @@ const barState = (page: Page, sel: string) => page.evaluate((sel) => {
     page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   };
 }, sel);
-async function expectSupportLink(link: ReturnType<Page['locator']>) {
+const BMC = 'Buy me a coffee: support Open Source Box';   // bars and menus; the note's link is named 'Support Open Source Box'
+async function expectSupportLink(link: ReturnType<Page['locator']>, name = BMC) {
   await expect(link).toHaveAttribute('href', SUPPORT);
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  await expect(link).toHaveAttribute('aria-label', 'Support Open Source Box');
+  await expect(link).toHaveAttribute('aria-label', name);
 }
+/** The pictures have loaded from this site and are drawn at their own proportions. */
+const drawn = (link: ReturnType<Page['locator']>, cls: 'sc-full' | 'sc-cup') => link.locator('img.' + cls).evaluate((el) => {
+  const img = el as HTMLImageElement, r = img.getBoundingClientRect();
+  return { ok: img.complete && img.naturalWidth > 0, local: new URL(img.src).host === location.host, alt: img.alt,
+    ratio: Math.round((r.width / r.height) * 100) / 100, natural: Math.round((img.naturalWidth / img.naturalHeight) * 100) / 100 };
+});
 const ring = (link: ReturnType<Page['locator']>) => link.evaluate((el) => {
   const cs = getComputedStyle(el);
   return { on: el === document.activeElement && el.matches(':focus-visible'), style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) };
@@ -96,15 +103,19 @@ async function runOnce(page: Page, ms = 2300) {
   await expect(page.locator('body')).not.toHaveClass(/\brunning\b/);
 }
 
-test('Glass HUD, default: a Support button in the top bar with the right address, before Help and Sign in', async ({ page }) => {
+test('Glass HUD, default: the Buy me a coffee button in the top bar with the right address, before Help and Sign in', async ({ page }) => {
   const { errors, outside } = await open(page, EDITOR, { auth: true, size: { width: 1800, height: 900 } });
   const link = page.locator('#hudBar #hudSupportCta');
   await expect(link).toBeVisible();
   await expectSupportLink(link);
-  await expect(link.locator('.sc-t')).toHaveText('Support');
-  await expect(link.locator('.sc-t')).toBeVisible();
+  await expect(link.locator('.sc-full')).toBeVisible();
+  await expect(link.locator('.sc-cup')).toBeHidden();
+  const full = await drawn(link, 'sc-full');
+  expect(full).toMatchObject({ ok: true, local: true, alt: '' });
+  expect(Math.abs(full.ratio - full.natural)).toBeLessThan(0.03);
+  expect((await link.boundingBox())!.height).toBe(34);
   await expect(link).toHaveAttribute('title', /microcontroller circuits \(ESP32, Raspberry Pi Pico, more boards coming\)/);
-  await expect(page.getByRole('link', { name: 'Support Open Source Box' })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: BMC })).toHaveCount(1);
   const order = await page.evaluate(() => [...document.querySelectorAll('#hudBar > *')].map((el) => el.id).filter(Boolean));
   expect(order.indexOf('hudSupportCta')).toBeGreaterThan(order.indexOf('hudModes'));
   expect(order.indexOf('hudSupportCta')).toBe(order.indexOf('hudHelp') - 1);
@@ -127,16 +138,16 @@ test('Glass HUD, default: a Support button in the top bar with the right address
   expect(errors).toEqual([]);
 });
 
-test('Glass HUD, dark: the amber button passes the accessibility scan', async ({ page }) => {
+test('Glass HUD, dark: the yellow button passes the accessibility scan', async ({ page }) => {
   await open(page, EDITOR, { theme: 'dark', size: { width: 1280, height: 800 } });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('#hudSupportCta .sc-t')).toBeVisible();
+  await expect(page.locator('#hudSupportCta .sc-full')).toBeVisible();
   await settle(page);
   expect(await violations(page, '#hudBar')).toEqual([]);
   await shot(page, 'supportcta-hud-dark-1280', { x: 0, y: 0, width: 1280, height: 160 });
 });
 
-test('with the footer links on too, the bar has one heart, not two', async ({ page }) => {
+test('with the footer links on too, the bar has one support button, not two', async ({ page }) => {
   await open(page, EDITOR, { switches: 'sponsor=1', size: { width: 1440, height: 900 } });
   await expect(page.locator('#hudSupportCta')).toBeVisible();
   await expect(page.locator('#hudSupport')).toHaveCount(0);
@@ -192,14 +203,17 @@ for (const width of [360, 390, 420, 768, 1040, 1041, 1099, 1100, 1200, 1279, 128
     expect(on.page).toBe(0);
     const link = page.locator('#hudSupportCta');
     // The narrowest phones, and phones under 420px that also show Sign in, keep it in the More sheet.
-    // The one stretch of laptop widths (1041-1099px) where the first row is full during a run has no heart either.
+    // The one stretch of laptop widths (1041-1099px) where the first row is full during a run has no button either.
     if (width < 420 || (width > 1040 && width < 1100)) { await expect(link).toBeHidden(); return; }
     await expect(link).toBeVisible();
     await expectSupportLink(link);
     const box = (await link.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(width <= 720 ? 40 : 34);
     expect(box.width).toBeGreaterThanOrEqual(width <= 720 ? 40 : 34);
-    await expect(link.locator('.sc-t')).toBeVisible({ visible: width === 1280 || width === 1380 || width === 1800 });
+    const whole = width === 1280 || width === 1380 || width === 1800;
+    await expect(link.locator('.sc-full')).toBeVisible({ visible: whole });
+    await expect(link.locator('.sc-cup')).toBeVisible({ visible: !whole });
+    expect(await drawn(link, whole ? 'sc-full' : 'sc-cup')).toMatchObject({ ok: true, local: true });
   });
 }
 
@@ -209,7 +223,8 @@ test('home page: a Support button in the bar and the first entry of the More men
   const link = page.locator('#home .home-nav #homeSupportCta');
   await expect(link).toBeVisible();
   await expectSupportLink(link);
-  await expect(link.locator('.sc-t')).toBeVisible();
+  await expect(link.locator('.sc-full')).toBeVisible();
+  expect(await drawn(link, 'sc-full')).toMatchObject({ ok: true, local: true, alt: '' });
   const state = await barState(page, '#home .home-bar');
   expect(state).toMatchObject({ h: 58, overlap: [], out: [] });
   await link.focus();
@@ -222,6 +237,8 @@ test('home page: a Support button in the bar and the first entry of the More men
   await expect(first).toHaveAttribute('data-support-cta', 'menu');
   await expectSupportLink(first);
   await expect(first).toBeVisible();
+  await expect(first.locator('.sc-t')).toHaveText('Buy me a coffee');
+  expect(await drawn(first, 'sc-cup')).toMatchObject({ ok: true, local: true });
   expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await settle(page);
   expect(await violations(page, '#home .home-bar')).toEqual([]);
@@ -238,12 +255,12 @@ for (const width of [360, 393, 768, 1020, 1280, 1399, 1400]) {
     const link = page.locator('#homeSupportCta');
     await expect(link).toBeVisible({ visible: width > 380 });
     if (width > 380) { const box = (await link.boundingBox())!; expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44); }
-    await expect(link.locator('.sc-t')).toBeVisible({ visible: width >= 1400 });
+    if (width > 380) { await expect(link.locator('.sc-full')).toBeVisible({ visible: width >= 1400 }); await expect(link.locator('.sc-cup')).toBeVisible({ visible: width < 1400 }); }
   });
 }
 
 for (const theme of ['light', 'dark']) {
-  test(`classic look, ${theme}: a heart before the connection light, and the header keeps its height`, async ({ page }) => {
+  test(`classic look, ${theme}: the cup before the connection light, and the header keeps its height`, async ({ page }) => {
     await open(page, '/?ui=0&ex=blink&resume=0&supportcta=0', { theme, size: { width: 1440, height: 900 } });
     const off = await barState(page, 'header#top');
     const { errors } = await open(page, '/?ui=0&ex=blink&resume=0', { theme, size: { width: 1440, height: 900 } });
@@ -254,6 +271,7 @@ for (const theme of ['light', 'dark']) {
     const link = page.locator('header#top [data-support-cta="classic"]');
     await expect(link).toBeVisible();
     await expectSupportLink(link);
+    expect(await drawn(link, 'sc-cup')).toMatchObject({ ok: true, local: true });
     expect(await link.evaluate((el) => !!el.nextElementSibling && ['connDot', 'authSlot'].includes(el.nextElementSibling.id))).toBe(true);
     await settle(page);
     expect(await violations(page, '[data-support-cta="classic"]')).toEqual([]);
@@ -279,7 +297,7 @@ test('the note appears once, after a first run has stopped, and never again in t
   await expect(note).toBeVisible();
   await expect(note).toHaveAttribute('role', 'status');
   await expect(note).toContainText('Enjoying Open Source Box? Help keep it free');
-  await expectSupportLink(note.locator('a'));
+  await expectSupportLink(note.locator('a'), 'Support Open Source Box');
   await expect(note.locator('a')).toHaveText('Support');
   expect(await page.evaluate(() => localStorage.getItem('esp32lab.supportNudge'))).toBe('1');
   expect(await note.evaluate((el) => !el.contains(document.activeElement))).toBe(true);   // it does not take the keyboard
@@ -342,6 +360,7 @@ test.describe('phone', () => {
       await page.locator('#mMenu').click();
       await expect(page.locator('#mMore')).toBeVisible();
       await expect(link).toBeVisible();
+      await expect(link.locator('.sc-t')).toHaveText('Buy me a coffee');
       const box = (await link.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeGreaterThan(200);
@@ -352,12 +371,13 @@ test.describe('phone', () => {
     });
   }
 
-  test('Glass HUD phone: an icon-only heart in the top bar, named for screen readers', async ({ page }) => {
+  test('Glass HUD phone: the cup alone in the top bar, named for screen readers', async ({ page }) => {
     await open(page, '/?ui=6&ex=blink&resume=0#workbench');
     const link = page.locator('#hudBar #hudSupportCta');
     await expect(link).toBeVisible();
     await expectSupportLink(link);
-    await expect(link.locator('.sc-t')).toBeHidden();
+    await expect(link.locator('.sc-full')).toBeHidden();
+    await expect(link.locator('.sc-cup')).toBeVisible();
     const box = (await link.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(40);
     expect(box.height).toBeGreaterThanOrEqual(40);

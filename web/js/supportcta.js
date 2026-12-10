@@ -4,19 +4,24 @@
  *
  * Shown unless the "supportcta" switch is off (SUPPORT_CTA=0 on the server, or an admin's choice). The address
  * can say ?supportcta=1 or ?supportcta=0 for that page load only. While it is off this file draws nothing.
- * The footer links belong to js/sponsor.js and its own switch. No scripts, images or requests to other sites. */
+ * The footer links belong to js/sponsor.js and its own switch. The button is Buy Me a Coffee's own yellow
+ * "Buy me a coffee" picture and cup, kept in img/ on this site: no scripts or requests to other sites. */
 (function (globalRoot) {
   'use strict';
   const root = /** @type {any} */ (globalRoot);
   const HREF = 'https://buymeacoffee.com/opensourcebox';
   const NAME = 'Support Open Source Box';
+  const BMC = 'Buy me a coffee';
+  const BMC_NAME = BMC + ': support Open Source Box';   // the picture's own words come first, so a voice command finds it
   const ABOUT = NAME + ': a free simulator for microcontroller circuits (ESP32, Raspberry Pi Pico, more boards coming). Opens in a new tab.';
   const SEEN_KEY = 'esp32lab.supportNudge';
   const NUDGE_TEXT = 'Enjoying Open Source Box? Help keep it free';
   const MIN_RUN_MS = 2000;      // a run shorter than this did not show the visitor anything yet
   const WAIT_MS = 1500;         // a pause after the run ends, so the note does not land on the Stop click
   const STAY_MS = 20000;        // the note leaves by itself, unless the pointer or the keyboard is on it
-  const HEART = '<svg class="sc-i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+  // Buy Me a Coffee's button and cup (img/). Decorative here: the link carries the name.
+  const FULL = '<img class="sc-full" src="img/bmc-button.png?v=1" alt="" width="121" height="34" decoding="async">';
+  const CUP = '<img class="sc-cup" src="img/bmc-cup.svg?v=1" alt="" width="14" height="20" decoding="async">';
   const LINK = ' href="' + HREF + '" target="_blank" rel="noopener noreferrer"';
 
   const ON = { '1': 1, 'true': 1, 'yes': 1, 'on': 1 };
@@ -41,20 +46,20 @@
 
   /** @param {string} where header, home, classic, menu, phone or toast @param {string} cls @param {string} inner @param {string} [id] */
   const anchor = (where, cls, inner, id) => '<a' + (id ? ' id="' + id + '"' : '') + ' class="' + cls + '" data-support-cta="' + where + '"' + LINK +
-    ' aria-label="' + NAME + '" title="' + ABOUT + '">' + inner + '</a>';
+    ' aria-label="' + BMC_NAME + '" title="' + ABOUT + '">' + inner + '</a>';
 
-  /** The button for the Glass HUD's top bar: a heart and the word, or the heart alone where the bar is tight. */
-  const headerHtml = () => anchor('header', 'hud-btn sc-btn', HEART + '<span class="sc-t" aria-hidden="true">Support</span>', 'hudSupportCta');
+  /** The button for the Glass HUD's top bar: the yellow "Buy me a coffee" button, or a yellow square with the cup where the bar is tight. */
+  const headerHtml = () => anchor('header', 'hud-btn sc-btn sc-bmc', FULL + CUP, 'hudSupportCta');
   /** The button for the home page's bar. */
-  const homeHtml = () => anchor('home', 'sc-btn sc-home', HEART + '<span class="sc-t" aria-hidden="true">Support</span>', 'homeSupportCta');
-  /** The heart for the classic header. It has no id: every id of the classic page must also exist in the Glass HUD. */
-  const classicHtml = () => anchor('classic', 'sc-btn sc-classic', HEART);
+  const homeHtml = () => anchor('home', 'sc-btn sc-bmc sc-home', FULL + CUP, 'homeSupportCta');
+  /** The cup for the classic header. It has no id: every id of the classic page must also exist in the Glass HUD. */
+  const classicHtml = () => anchor('classic', 'sc-btn sc-bmc sc-classic', CUP);
   /** The first entry of a menu. @param {string} kind home (the home page's More menu) or phone (the More sheet) */
   function menuItemHtml(kind) {
     if (kind === 'phone') {
-      return '<div class="m-grp sc-grp" data-support-cta-group="phone">' + anchor('phone', 'sc-menu sc-phone', HEART + '<span class="sc-t" aria-hidden="true">' + NAME + '</span>') + '</div>';
+      return '<div class="m-grp sc-grp" data-support-cta-group="phone">' + anchor('phone', 'sc-menu sc-phone', CUP + '<span class="sc-t" aria-hidden="true">' + BMC + '</span>') + '</div>';
     }
-    return anchor('menu', 'sc-menu sc-menu-home', '<span class="sc-t" aria-hidden="true">Support</span>' + HEART);
+    return anchor('menu', 'sc-menu sc-menu-home', '<span class="sc-t" aria-hidden="true">' + BMC + '</span>' + CUP);
   }
   /** The note shown once after a first run. */
   const toastHtml = () => '<span class="sc-toast-t">' + NUDGE_TEXT + ' <span aria-hidden="true">→</span></span>' +
@@ -155,7 +160,7 @@
     }).observe(body, { attributes: true, attributeFilter: ['class'] });
   }
 
-  /** Put the heart in the classic header, before the connection light and so before sign-in. @param {any} doc */
+  /** Put the cup in the classic header, before the connection light and so before sign-in. @param {any} doc */
   function mountClassic(doc) {
     if (doc.documentElement.getAttribute('data-ui') || doc.querySelector('[data-support-cta="classic"]')) return;
     const dot = doc.getElementById('connDot');
@@ -172,7 +177,7 @@
   }
 
   const api = {
-    HREF: HREF, NAME: NAME, SEEN_KEY: SEEN_KEY, NUDGE_TEXT: NUDGE_TEXT, MIN_RUN_MS: MIN_RUN_MS, WAIT_MS: WAIT_MS,
+    HREF: HREF, NAME: NAME, BMC_NAME: BMC_NAME, SEEN_KEY: SEEN_KEY, NUDGE_TEXT: NUDGE_TEXT, MIN_RUN_MS: MIN_RUN_MS, WAIT_MS: WAIT_MS,
     enabled: enabled, headerHtml: headerHtml, homeHtml: homeHtml, classicHtml: classicHtml, menuItemHtml: menuItemHtml, toastHtml: toastHtml, nudge: nudge, mount: mount,
     /** Each of these is '' while the switch is off. */
     header: () => (enabled() ? headerHtml() : ''),
