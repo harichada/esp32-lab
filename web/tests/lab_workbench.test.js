@@ -22,24 +22,88 @@ const web = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(web, p), 'utf8');
 const fresh = (type, props) => ({ id: type + '1', type, x: 0, y: 0, rot: 0, props: Object.assign(JSON.parse(JSON.stringify(P.T[type].props || {})), props || {}) });
 
-test('a cable starts and ends on top of its two connectors and sags between its shoulders', () => {
+/** Heights go up once and come down once: no second hump anywhere. @param {number[]} ys */
+function oneHump(ys) {
+  let falling = false;
+  for (let i = 1; i < ys.length; i++) {
+    if (ys[i] < ys[i - 1] - 1e-9) falling = true;
+    else if (falling && ys[i] > ys[i - 1] + 1e-9) return false;
+  }
+  return true;
+}
+/** The sharpest turn between neighbouring steps of the path, in degrees. @param {number[][]} pts */
+function sharpestTurn(pts) {
+  let worst = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const u = [0, 1, 2].map((k) => pts[i][k] - pts[i - 1][k]), v = [0, 1, 2].map((k) => pts[i + 1][k] - pts[i][k]);
+    const lu = Math.hypot(...u), lv = Math.hypot(...v);
+    assert.ok(lu > 1e-6 && lv > 1e-6, 'no two control points sit on top of each other');
+    worst = Math.max(worst, Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (lu * lv)))) * 180 / Math.PI);
+  }
+  return worst;
+}
+
+test('a cable starts and ends on top of its two connectors, leaves them straight up and makes one arch', () => {
   const a = { x: 0, y: 8.5, z: 0 }, b = { x: 60, y: 8.5, z: 0 };
   const pts = wires.controlPoints(a, b, []);
   assert.deepEqual(pts[0], [0, 8.5 + wires.CONN_H, 0]);
   assert.deepEqual(pts[pts.length - 1], [60, 8.5 + wires.CONN_H, 0]);
+  assert.deepEqual([pts[1][0], pts[1][2]], [0, 0], 'the cable leaves housing A straight up');
+  assert.deepEqual([pts[pts.length - 2][0], pts[pts.length - 2][2]], [60, 0], 'and enters housing B straight down');
   const ys = pts.map((p) => p[1]);
-  const mid = pts[Math.floor(pts.length / 2)];
-  assert.equal(mid[0], 30);
-  assert.ok(mid[1] > ys[0], 'the cable arches above the connectors');
-  assert.ok(mid[1] < Math.max(...ys), 'and its middle hangs below its highest point');
+  assert.ok(Math.max(...ys) > ys[0] + 4, 'the cable arches above the connectors');
+  assert.ok(oneHump(ys), 'one arch, no dip in the middle');
   for (const p of pts) assert.ok(p[1] >= 8.5 + wires.CONN_H - 1e-9, 'no point dips into the board');
+  for (const p of pts) assert.ok(Math.abs(p[2]) < 1e-9, 'a straight wire stays straight seen from above');
 });
 
-test('bend points from the 2D wire become waypoints of the 3D cable', () => {
-  const pts = wires.controlPoints({ x: 0, y: 0, z: 0 }, { x: 40, y: 0, z: 30 }, [{ x: 40, z: 0 }]);
-  assert.ok(pts.some((p) => p[0] === 40 && p[2] === 0), 'the bend is on the path');
-  const straight = wires.controlPoints({ x: 0, y: 0, z: 0 }, { x: 40, y: 0, z: 30 }, []);
-  assert.ok(pts.length > straight.length);
+test('a cable with bend points follows them with rounded corners and still makes one arch', () => {
+  const bend = { x: 40, z: 0 };
+  const pts = wires.controlPoints({ x: 0, y: 0, z: 0 }, { x: 40, y: 0, z: 30 }, [bend]);
+  const near = Math.min(...pts.map((p) => Math.hypot(p[0] - bend.x, p[2] - bend.z)));
+  assert.ok(near < 4, 'the cable passes close to the bend (' + near.toFixed(2) + ' mm)');
+  assert.ok(!pts.some((p) => p[0] === bend.x && p[2] === bend.z), 'but rounds the corner instead of turning on the spot');
+  assert.ok(oneHump(pts.map((p) => p[1])), 'a bend is not a second peak');
+  for (const p of pts) assert.ok(p[0] >= -1e-9 && p[0] <= 40 + 1e-9 && p[2] >= -1e-9 && p[2] <= 30 + 1e-9, 'the cable does not swing outside its route');
+});
+
+test('many bends close together neither loop the cable nor make it wave', () => {
+  // A staircase like the 2D editor's right-angle routing, with steps shorter than the corner rounding.
+  const bends = [{ x: 6, z: 0 }, { x: 6, z: 5 }, { x: 12, z: 5 }, { x: 12, z: 10 }, { x: 50, z: 10 }, { x: 50, z: 12 }, { x: 52, z: 12 }];
+  const pts = wires.controlPoints({ x: 0, y: 2, z: 0 }, { x: 52, y: 6, z: 40 }, bends);
+  assert.ok(oneHump(pts.map((p) => p[1])), 'one arch over the whole route');
+  // Away from the two vertical ends, neighbouring steps never turn sharply: that is what reads as smooth.
+  assert.ok(sharpestTurn(pts.slice(1, -1)) < 60, 'no kink');
+  // Evenly spaced control points keep the spline from overshooting into loops.
+  const inner = pts.slice(2, -2), steps = inner.slice(1).map((p, i) => Math.hypot(p[0] - inner[i][0], p[2] - inner[i][2]));
+  assert.ok(Math.max(...steps) / Math.min(...steps) < 1.5, 'control points are evenly spaced along the route');
+});
+
+test('a long cable still follows its bends, and odd wire data never breaks the path', () => {
+  // However long the wire, the corner is rounded by the same few millimetres.
+  for (const span of [120, 500, 1500]) {
+    const bend = { x: span, z: 0 };
+    const pts = wires.controlPoints({ x: 0, y: 0, z: 0 }, { x: span, y: 0, z: span * 0.6 }, [bend]);
+    const near = Math.min(...pts.map((p) => Math.hypot(p[0] - bend.x, p[2] - bend.z)));
+    assert.ok(near < 4, 'a ' + span + ' mm wire passes close to its bend (' + near.toFixed(2) + ' mm)');
+    assert.ok(oneHump(pts.map((p) => p[1])));
+  }
+  const a = { x: 0, y: 0, z: 0 }, b = { x: 30, y: 0, z: 0 }, plain = wires.controlPoints(a, b, []);
+  // A bend given twice counts once.
+  assert.deepEqual(wires.controlPoints(a, b, [{ x: 10, z: 8 }, { x: 10, z: 8 }]), wires.controlPoints(a, b, [{ x: 10, z: 8 }]));
+  // Bends that are not numbers are left out, as if they were not there.
+  const junk = /** @type {any} */ ([{ x: Infinity, z: 0 }, { x: NaN, z: 3 }, null, { z: 4 }, { x: '12', z: 0 }]);
+  assert.deepEqual(wires.controlPoints(a, b, junk), plain);
+  // A wire that doubles back on itself, and one with both ends in one place, still give a usable path.
+  const back = wires.controlPoints({ x: 0, y: 0, z: 0 }, { x: 60, y: 0, z: 0 }, [{ x: 100, z: 0 }]);
+  const spot = wires.controlPoints({ x: 5, y: 0, z: 5 }, { x: 5, y: 0, z: 5 }, []);
+  for (const path of [back, spot]) {
+    for (const p of path) assert.ok(p.every(Number.isFinite));
+    sharpestTurn(path);   // asserts no two neighbouring points coincide
+    assert.ok(Math.max(...path.map((p) => p[1])) > wires.CONN_H + 4, 'it still arches');
+    assert.ok(Math.min(...path.map((p) => p[1])) >= wires.CONN_H - 1e-9);
+  }
+  assert.ok(Math.max(...back.map((p) => p[0])) > 90, 'the doubled-back wire still goes out to its bend');
 });
 
 test('longer cables carry more markers, and more current moves them faster, within limits', () => {
