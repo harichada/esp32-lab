@@ -324,6 +324,25 @@ async function fetchRetry(u, o, n = 4) {
     return true;
   }
   // The Projects screen (js/projects/browser.js) asks for each action here, so saving and the read-only rules stay in one place.
+  function saveBlob(blob, name) {
+    try {
+      const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; l.click();
+      setTimeout(() => URL.revokeObjectURL(l.href), 1000);
+      return true;
+    } catch (e) { return false; }
+  }
+  /** Download project files given as JSON text: one as .json, several as one zip. Returns how many went in. */
+  function saveTexts(texts) {
+    if (!window.ProjectsZip || !window.ProjectsModel) return 0;
+    const nameOf = (t) => { try { const o = JSON.parse(t); return o && typeof o === 'object' ? String(o.name || '') : null; } catch (e) { return null; } };
+    const found = texts.map((t) => (t ? { text: t, name: nameOf(t) } : null)).filter((f) => f && f.name !== null);
+    if (!found.length) return 0;
+    const names = ProjectsModel.fileNames(found.map((f) => f.name));
+    const one = found.length === 1;
+    const blob = one ? new Blob([found[0].text], { type: 'application/json' })
+      : new Blob([ProjectsZip.build(found.map((f, i) => ({ name: names[i], text: f.text })), new Date())], { type: 'application/zip' });
+    return saveBlob(blob, one ? names[0] : ProjectsZip.fileName(new Date())) ? found.length : 0;
+  }
   function projectsHost() {
     const guard = (fn) => { try { return fn(); } catch (e) { showStorageFull(); return null; } };
     const leaveCurrent = (ids) => { if (app.proj && ids.indexOf(app.proj.id) !== -1) { clearTimeout(saveT); saveT = 0; pendingSave = null; loadExample('blink'); } };
@@ -357,19 +376,17 @@ async function fetchRetry(u, o, n = 4) {
       // Several projects leave as one zip file, written in the browser. Returns how many were put in it.
       zip: (ids) => {
         if (app.proj && ids.indexOf(app.proj.id) !== -1 && !app.readOnly && !flushAutosave()) return 0;
-        if (!window.ProjectsZip || !window.ProjectsModel) return 0;
         // A stored entry that is not a project object is left out, not allowed to stop the rest.
-        const nameOf = (t) => { try { const o = JSON.parse(t); return o && typeof o === 'object' ? String(o.name || '') : null; } catch (e) { return null; } };
-        const found = ids.map((id) => { let t = null; try { t = store.exportJson(id); } catch (e) { t = null; } return t ? { text: t, name: nameOf(t) } : null; }).filter((f) => f && f.name !== null);
-        const texts = found.map((f) => f.text);
-        if (!texts.length) return 0;
-        const names = ProjectsModel.fileNames(found.map((f) => f.name));
-        const one = texts.length === 1;
-        const blob = one ? new Blob([texts[0]], { type: 'application/json' })
-          : new Blob([ProjectsZip.build(texts.map((t, i) => ({ name: names[i], text: t })), new Date())], { type: 'application/zip' });
-        const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = one ? names[0] : ProjectsZip.fileName(new Date()); l.click();
-        setTimeout(() => URL.revokeObjectURL(l.href), 1000);
-        return texts.length;
+        return saveTexts(ids.map((id) => { try { return store.exportJson(id); } catch (e) { return null; } }));
+      },
+      // Projects that are already in hand (the account's) leave the same way: one .json, or one zip of several.
+      saveProjects: (projs) => saveTexts(projs.map((p) => { try { return JSON.stringify(p, null, 1); } catch (e) { return null; } })),
+      saveBlob,
+      // A project fetched from the account is kept on this device and opened, as it always has been.
+      adopt: (proj) => {
+        if (!proj || !flushAutosave()) return false;
+        const saved = guard(() => store.adoptAccount(proj));
+        return saved ? openProject(saved.id) : false;
       },
       newBlank: (btn, done) => newBlankDialog(btn, (kind) => { Promise.resolve(importProject(Examples.newBlank(kind))).then((ok) => { if (ok) done(); }); }),
       importFile: (file, done) => openFile(file, done),

@@ -1,7 +1,11 @@
 /* The Projects screen: every saved project as a tile with a picture of its circuit. A tile opens a box
  * with the project's actions. "Delete" moves a project to the Archive view, where it waits to be
  * restored or removed for good. The screen owns no data: it asks the host (app.js) to do each action
- * and repaints from the store, so saving, the read-only rules and sign-in behave as everywhere else. */
+ * and repaints from the store, so saving, the read-only rules and sign-in behave as everywhere else.
+ *
+ * Signed in, the screen has two places: this device and the account. The account's projects get the same
+ * tiles, box, ticks and archive; they come from js/projects/account.js, whose answers arrive later, so every
+ * action goes through settle(), which runs the same follow-up at once (device) or when the answer is in. */
 (function (globalRoot) {
   'use strict';
   const root = /** @type {any} */ (globalRoot);
@@ -18,6 +22,10 @@
     unsure: 'Nothing was deleted: the archive could not be checked. Close this screen and open it again.',
     gone: 'That project is no longer there. It may have been changed in another tab.',
     full: 'Your browser storage is full, so nothing was changed. Download a project to keep it, then delete projects for good from the archive.',
+    noRoom: 'No copy was made. Your account is full, or the project is too large; deleting projects for good from the archive frees room.',
+    noAccount: 'No projects in your account yet. Open a project, then choose “Save current project to account” below.',
+    loading: 'Loading the projects in your account…',
+    unreachable: 'Your account could not be reached. Try again.',
   };
 
   /** @typedef {{ id: string, name: string, updated: number, proj: any, from?: string, archived?: number, daysLeft?: number }} Row */
@@ -38,6 +46,14 @@
   /** @type {string | null} */ let anchor = null;
   /** @type {{ title: string, text: string, yes: string, run: () => void } | null} */ let asking = null;
   /** The button that raised the question: focus goes back to it on Cancel. @type {HTMLElement | null} */ let asker = null;
+  /** Which projects are shown: the ones on this device, or the ones in the account. */
+  let place = 'device';
+  /** The account's lists and pictures (ProjectsAccount), made when the account is first looked at. @type {any} */ let acct = null;
+  /** The sign-in the account data belongs to; a different one means different projects. */ let acctSerial = -1;
+  /** Why the account list could not be loaded, and why the last account action failed. */ let listFail = '', lastFail = '';
+  /** An account request is under way: nothing else is started until it answers. */ let waiting = false;
+  /** Goes up whenever what is on screen stops being what a late answer was for. */ let gen = 0;
+  /** What a delete would push out of a full archive, for the question about it. @type {any[]} */ let pendingDrop = [];
 
   /** @param {any} s */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
@@ -53,40 +69,92 @@
   const archiveMax = () => (root.Projects && root.Projects.ARCHIVE ? root.Projects.ARCHIVE.max : 50);
 
   // ---------------- data ----------------
-  /** @returns {{ live: Row[], kept: Row[] }} */
+  const net = () => (root.clAuth && root.clAuth.account) || null;
+  const signedIn = () => { const n = net(); return !!(n && root.ProjectsAccount && n.signedIn()); };
+  const inAccount = () => place === 'account';
+  /** @returns {{ live: Row[], kept: Row[], liveN: number | null, keptN: number | null }} */
   function read() {
+    if (inAccount()) {
+      if (!acct) return { live: [], kept: [], liveN: null, keptN: null };
+      const n = acct.counts(), known = acct.ready('live') || acct.ready('archive');
+      return { live: acct.rows('live'), kept: acct.rows('archive'), liveN: known ? n.live : null, keptN: known ? n.kept : null };
+    }
     let live = [], kept = [];
     try { live = host.store.snapshot(); kept = host.store.listArchived(); } catch (e) { live = []; kept = []; }
-    return { live: live, kept: kept };
+    return { live: live, kept: kept, liveN: live.length, keptN: kept.length };
   }
+  /** @param {boolean} on */
+  function busy(on) {
+    waiting = on;
+    if (dlg) { if (on) dlg.setAttribute('aria-busy', 'true'); else dlg.removeAttribute('aria-busy'); }
+  }
+  /** Carry on with the result of an action. A device action has answered already; an account action answers
+   * later, and its answer is dropped if the screen has moved on. A failure arrives as null.
+   * @param {any} result @param {(value: any) => void} then */
+  function settle(result, then) {
+    if (!result || typeof result.then !== 'function') { then(result); return; }
+    const mine = gen;
+    lastFail = '';
+    busy(true);
+    // An answer the screen no longer waits for touches nothing: by now `waiting` may belong to a newer request.
+    result.then((/** @type {any} */ value) => { if (mine !== gen) return; busy(false); then(value); },
+      (/** @type {any} */ e) => { if (mine !== gen) return; busy(false); lastFail = String((e && e.message) || ''); then(null); });
+  }
+  /** What to say when an action did not happen. */
+  const failed = () => (inAccount() ? lastFail || TEXT.unreachable : TEXT.full);
+  /** The account's side of each action, under the names the host uses for the device's. */
+  const accountOps = {
+    archive: (/** @type {string[]} */ ids, /** @type {boolean} */ yes) => acct.archive(ids, yes),
+    restore: (/** @type {string[]} */ ids) => acct.restore(ids),
+    purge: (/** @type {string[]} */ ids) => acct.purge(ids),
+    copy: (/** @type {string[]} */ ids) => acct.copy(ids),
+    // Opening fetches the project afresh and keeps it on this device, as opening from the account always has.
+    // If the sign-in changed while it was on its way, the project is not kept: it was someone else's request.
+    open: (/** @type {string} */ id) => {
+      const n = net(), as = n.serial ? n.serial() : 0, mine = gen;
+      return n.get(id).then((/** @type {any} */ d) => (mine === gen && as === (n.serial ? n.serial() : 0) ? host.adopt(d && d.proj) : false));
+    },
+    download: (/** @type {string} */ id) => acct.need(view, id).then((/** @type {any} */ p) => (p ? host.saveProjects([p]) > 0 : false)),
+    // The pictures already here are the projects: zip those in the browser. Otherwise the server makes the zip.
+    zip: (/** @type {string[]} */ ids) => acct.bodies(view, ids).then((/** @type {any[] | null} */ here) => (here ? host.saveProjects(here)
+      : acct.zip(ids).then((/** @type {any} */ z) => (host.saveBlob(z.blob, root.ProjectsZip ? root.ProjectsZip.fileName(new Date()) : 'projects.zip') ? z.included || ids.length : 0)))),
+  };
+  const ops = () => (inAccount() ? accountOps : host);
 
   // ---------------- markup ----------------
   function shell() {
     return '<div class="pjb-box" role="dialog" aria-modal="true" aria-labelledby="pjbTitle">' +
       '<div class="pjb-head"><h2 id="pjbTitle">My projects</h2>' +
       '<button type="button" class="pjb-close" data-a="close" aria-label="Close projects"><span aria-hidden="true">×</span></button></div>' +
-      '<div class="pjb-bar"><div class="pjb-views" id="pjbViews" role="group" aria-label="Show"></div>' +
+      '<div class="pjb-bar"><div class="pjb-views pjb-places" id="pjbPlaces" role="group" aria-label="Show projects from" hidden></div>' +
+      '<div class="pjb-views" id="pjbViews" role="group" aria-label="Show"></div>' +
       '<div class="pjb-find pjb-search"><label for="pjbSearch">Search by name</label><input type="search" id="pjbSearch" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>' +
       '<div class="pjb-find"><label for="pjbSort">Order</label><select id="pjbSort"><option value="recent">Last changed</option><option value="name">Name</option></select></div>' +
       '<div class="pjb-make"><button type="button" class="pjb-btn" data-a="new">New blank project</button>' +
       '<label class="pjb-btn pjb-file">Import a file<input type="file" id="projImp" accept=".json,application/json"></label></div></div>' +
       '<div class="pjb-scroll" id="pjbScroll">' +
       '<p class="pjb-status" id="pjbStatus" role="status"></p><p class="pjb-alert" id="pjbAlert" role="alert"></p>' +
-      '<ul class="pjb-grid" id="pjbGrid" role="list"></ul><p class="pjb-empty" id="pjbEmpty" hidden></p>' +
+      '<ul class="pjb-grid" id="pjbGrid" role="list"></ul><p class="pjb-empty" id="pjbEmpty" role="status" hidden></p>' +
       '<div class="pjb-extra" id="pjbExtra"></div><div id="authProj" class="pjb-account"></div></div>' +
       '<div class="pjb-picked" id="pjbPicked" role="group" aria-label="Selected projects" hidden><p id="pjbCount" role="status"></p><p class="pjb-alert" id="pjbBarAlert" role="alert"></p><div class="pjb-row" id="pjbBulk"></div></div></div>' +
       '<div class="pjb-veil" id="pjbVeil" hidden><div class="pjb-sheet" id="pjbSheet" role="dialog" aria-modal="true" aria-labelledby="pjbSheetTitle"></div></div>';
   }
-  /** @param {number} live @param {number} kept */
+  /** A count that is not known yet (the account has not answered) is left out. @param {number | null} live @param {number | null} kept */
   function viewsHtml(live, kept) {
-    const one = (/** @type {string} */ id, /** @type {string} */ label, /** @type {number} */ n) =>
-      '<button type="button" data-a="view" data-view="' + id + '" aria-pressed="' + (view === id) + '">' + label + ' <span class="pjb-n">' + n + '</span></button>';
+    const one = (/** @type {string} */ id, /** @type {string} */ label, /** @type {number | null} */ n) =>
+      '<button type="button" data-a="view" data-view="' + id + '" aria-pressed="' + (view === id) + '">' + label +
+      (n == null ? '' : ' <span class="pjb-n">' + n + '</span>') + '</button>';
     return one('live', 'Projects', live) + one('archive', 'Archive', kept);
+  }
+  function placesHtml() {
+    const one = (/** @type {string} */ id, /** @type {string} */ label) =>
+      '<button type="button" data-a="place" data-place="' + id + '" aria-pressed="' + (place === id) + '">' + label + '</button>';
+    return one('device', 'This device') + one('account', 'Your account');
   }
   /** @param {Row} r */
   function tileHtml(r) {
     const board = M.boardLabel(M.boardOf(r.proj));
-    const current = view === 'live' && host.currentId() === r.id;
+    const current = !inAccount() && view === 'live' && host.currentId() === r.id;
     const when = view === 'archive' ? M.daysLabel(Number(r.daysLeft)) : dateText(r.updated);
     const spoken = [r.name, board, current ? 'open now' : '', when].filter(Boolean).join(', ');
     const on = sel.indexOf(r.id) !== -1;
@@ -101,12 +169,12 @@
   /** @param {Row} r */
   function factsHtml(r) {
     const p = r.proj || {}, board = M.boardLabel(M.boardOf(p));
-    const rows = [
+    // An account project's details arrive with its picture; until then only what the list knows is shown.
+    const rows = (r.proj || !inAccount() ? [
       ['Board', board || 'None'],
       ['Parts', String(Array.isArray(p.parts) ? p.parts.length : 0)],
       ['Wires', String(Array.isArray(p.wires) ? p.wires.length : 0)],
-      ['Last changed', dateText(r.updated)],
-    ];
+    ] : []).concat([[inAccount() ? 'Saved to account' : 'Last changed', dateText(r.updated)]]);
     if (view === 'archive') rows.push(['Archive', M.daysLabel(Number(r.daysLeft))]);
     return '<dl class="pjb-facts">' + rows.filter((x) => x[1]).map((x) => '<div><dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd></div>').join('') + '</dl>';
   }
@@ -125,11 +193,12 @@
     }
     if (boxMode === 'drop') {
       return '<p class="pjb-ask" id="pjbAsk">The archive is full. Deleting this project removes the oldest archived one for good: ' +
-        esc(nameList(dropsFor([r.id]) || [])) + '.</p>' +
+        esc(nameList(pendingDrop)) + '.</p>' +
         '<div class="pjb-row">' + btn('back', 'Cancel', '') + btn('delete-yes', 'Delete anyway', 'is-danger', 'pjbAsk') + '</div>';
     }
     if (view === 'archive') return '<div class="pjb-row">' + btn('restore', 'Restore', 'is-main') + btn('purge', 'Delete for good', '') + '</div>';
-    return '<div class="pjb-row">' + btn('open', 'Open project', 'is-main') + btn('rename', 'Rename', '') + btn('copy', 'Make a copy', '') +
+    // A project in the account is a saved version: it is renamed by saving it again under the new name.
+    return '<div class="pjb-row">' + btn('open', 'Open project', 'is-main') + (inAccount() ? '' : btn('rename', 'Rename', '')) + btn('copy', 'Make a copy', '') +
       btn('download', 'Download', '') + btn('delete', 'Delete', '') + '</div>';
   }
   function askHtml() {
@@ -186,14 +255,40 @@
     try { svg = proj && V && V.circuitSvg ? V.circuitSvg(proj) || '' : ''; } catch (e) { svg = ''; }
     well.innerHTML = svg || '<span class="pjb-wait">No picture for this circuit</span>';
   }
+  /** A tile whose project has just arrived gains its board tag, in the line under the name and in its spoken name.
+   * @param {Element} well @param {Row} row */
+  function tagTile(well, row) {
+    const board = M.boardLabel(M.boardOf(row.proj)), open = well.closest('.pjb-open'), meta = open ? open.querySelector('.pjb-meta') : null;
+    if (!board || !open || !meta || meta.querySelector('.pjb-tag')) return;
+    const tag = doc.createElement('span');
+    tag.className = 'pjb-tag'; tag.textContent = board;
+    meta.insertBefore(tag, meta.firstChild);
+    const when = view === 'archive' ? M.daysLabel(Number(row.daysLeft)) : dateText(row.updated);
+    open.setAttribute('aria-label', [row.name, board, when].filter(Boolean).join(', '));
+  }
+  /** The open box catches up with a project that has just arrived: its picture and its facts. @param {Row} row */
+  function fillBox(row) {
+    const big = $('#pjbBig'), facts = $('#pjbSheet .pjb-facts');
+    if (big) drawInto(big, row.proj);
+    if (facts) facts.outerHTML = factsHtml(row);
+  }
   /** Pictures are drawn as their tiles scroll into view. */
   function watchWells() {
     if (!dlg) return;
     const wells = Array.from(dlg.querySelectorAll('[data-well]'));
     const draw = (/** @type {Element} */ w) => {
-      const row = byId.get(String(w.getAttribute('data-well')));
+      const id = String(w.getAttribute('data-well')), row = byId.get(id);
       w.removeAttribute('data-well');
-      drawInto(w, row ? row.proj : null);
+      if (!row || row.proj || !inAccount() || !acct) { drawInto(w, row ? row.proj : null); return; }
+      // An account project's picture comes with its page of the list, fetched when a tile of that page is seen.
+      const mine = gen, from = view;
+      acct.need(from, id).then((/** @type {any} */ proj) => {
+        if (mine !== gen || !w.isConnected) return;
+        row.proj = proj;
+        drawInto(w, proj);
+        tagTile(w, row);
+        if (boxId === id && !boxMode) fillBox(row);
+      }, () => { if (mine === gen && w.isConnected) w.innerHTML = '<span class="pjb-wait">The picture could not be loaded</span>'; });
     };
     if (!root.IntersectionObserver) { wells.forEach(draw); return; }
     if (!watcher) {
@@ -206,6 +301,8 @@
   function paint() {
     const grid = $('#pjbGrid'), empty = $('#pjbEmpty'), views = $('#pjbViews');
     if (!grid || !empty || !views) return;
+    paintPlaces();
+    if (inAccount() && acct && !acct.ready(view)) { paintLoading(grid, empty, views); return; }
     const data = read();
     const all = /** @type {Row[]} */ (view === 'archive' ? data.kept : data.live);
     shown = /** @type {Row[]} */ (M.view(all, { query: query, sort: sort }));
@@ -213,16 +310,69 @@
     if (view === 'archive' && sort !== 'name') shown = shown.slice().sort((a, b) => Number(b.archived) - Number(a.archived));
     byId = new Map(shown.map((r) => [r.id, r]));
     sel = M.prune(sel, shown.map((r) => r.id));
-    views.innerHTML = viewsHtml(data.live.length, data.kept.length);
+    views.innerHTML = viewsHtml(data.liveN, data.keptN);
     if (watcher) watcher.disconnect();
     grid.innerHTML = shown.map(tileHtml).join('');
     grid.setAttribute('aria-label', view === 'archive' ? 'Archived projects' : 'Projects');
     empty.hidden = !!shown.length;
-    empty.textContent = shown.length ? '' : (query.trim() ? 'No project name matches “' + query.trim() + '”.' : view === 'archive' ? TEXT.noArchive : TEXT.none);
+    empty.textContent = shown.length ? '' : (query.trim() ? 'No project name matches “' + query.trim() + '”.' : view === 'archive' ? TEXT.noArchive : inAccount() ? TEXT.noAccount : TEXT.none);
     const note = $('#pjbNote');
     if (note) note.hidden = view !== 'archive';
     paintPicked();
     watchWells();
+  }
+  /** The place switch shows only to someone signed in; the server-copy setting belongs to this device. */
+  function paintPlaces() {
+    const places = $('#pjbPlaces'), srv = $('#pjbExtra .pjb-server');
+    if (srv) srv.hidden = inAccount();
+    if (!places) return;
+    const on = signedIn();
+    if (places.hidden !== !on || places.getAttribute('data-place') !== place) {
+      const had = places.contains(doc.activeElement);
+      places.hidden = !on;
+      places.setAttribute('data-place', place);
+      places.innerHTML = on ? placesHtml() : '';
+      const now = had ? /** @type {HTMLElement | null} */ (places.querySelector('[aria-pressed="true"]')) : null;
+      if (now) now.focus();
+    }
+  }
+  /** The account's list for this view is not here yet: fetch it, and say so meanwhile. A failure offers another try.
+   * @param {HTMLElement} grid @param {HTMLElement} empty @param {HTMLElement} views */
+  function paintLoading(grid, empty, views) {
+    const data = read();
+    views.innerHTML = viewsHtml(data.liveN, data.keptN);
+    if (watcher) watcher.disconnect();
+    shown = []; byId = new Map(); sel = [];
+    grid.innerHTML = '';
+    paintPicked();
+    empty.hidden = false;
+    const note = $('#pjbNote');
+    if (note) note.hidden = true;
+    if (listFail) {
+      empty.textContent = listFail + ' ';
+      const again = doc.createElement('button');
+      again.type = 'button'; again.className = 'pjb-link'; again.setAttribute('data-a', 'reload'); again.textContent = 'Try again';
+      empty.appendChild(again);
+      return;
+    }
+    empty.textContent = TEXT.loading;
+    const mine = gen, from = view;
+    acct.load(from).then(() => { if (mine === gen && inAccount() && view === from) paint(); },
+      (/** @type {any} */ e) => { if (mine !== gen) return; listFail = String((e && e.message) || TEXT.unreachable); if (inAccount() && view === from) paint(); });
+  }
+  /** Show this device's projects or the account's. @param {string} where */
+  function goTo(where) {
+    place = where === 'account' && signedIn() ? 'account' : 'device';
+    gen++;
+    busy(false);
+    view = 'live'; sel = []; anchor = null; undoIds = []; listFail = ''; lastFail = '';
+    const n = net();
+    if (inAccount() && (!acct || acctSerial !== (n.serial ? n.serial() : 0))) {
+      acct = root.ProjectsAccount.create(n);
+      acctSerial = n.serial ? n.serial() : 0;
+    }
+    say(''); alertWith('');
+    paint();
   }
   /** The bar for the ticked projects, and each tile's tick. The tiles are not redrawn. */
   function paintPicked() {
@@ -274,7 +424,16 @@
     veil.hidden = false;
     holdBack(true);
     const big = $('#pjbBig');
-    if (big) drawInto(big, row.proj);
+    if (big && (row.proj || !inAccount())) drawInto(big, row.proj);
+    else if (big && acct) {
+      big.innerHTML = '<span class="pjb-wait">Loading picture…</span>';
+      const mine = gen, id = row.id;
+      acct.need(view, id).then((/** @type {any} */ proj) => {
+        if (mine !== gen || boxId !== id) return;
+        row.proj = proj;
+        if (!boxMode) fillBox(row); else if (big.isConnected) drawInto(big, proj);
+      }, () => { if (mine === gen && boxId === id && big.isConnected) drawInto(big, null); });
+    }
     const first = /** @type {HTMLElement | null} */ (boxMode === 'rename' ? $('#pjbName')
       : (focusOn && sheet.querySelector('#pjbActions [data-a="' + focusOn + '"]')) || sheet.querySelector('#pjbActions button'));
     if (first) { first.focus(); if (boxMode === 'rename') /** @type {HTMLInputElement} */ (first).select(); }
@@ -300,6 +459,8 @@
   function close() {
     if (!dlg || dlg.hidden || opening) return;
     dlg.hidden = true;
+    gen++;
+    busy(false);
     boxId = ''; boxMode = ''; undoIds = []; sel = []; anchor = null; asking = null;
     if (watcher) watcher.disconnect();
     const grid = $('#pjbGrid'), veil = $('#pjbVeil'), sheet = $('#pjbSheet');
@@ -324,24 +485,27 @@
   async function openProject(id) {
     if (opening) return;
     alertWith('');
-    let ok = false;
+    let ok = false, why = '';
     opening = true;
     if (dlg) dlg.setAttribute('aria-busy', 'true');
-    try { ok = (await host.open(id)) === true; } catch (e) { ok = false; }
+    try { ok = (await ops().open(id)) === true; } catch (e) { ok = false; why = inAccount() ? String((/** @type {any} */ (e) && /** @type {any} */ (e).message) || '') : ''; }
     opening = false;
     if (dlg) dlg.removeAttribute('aria-busy');
-    if (ok) leave(); else alertWith(TEXT.openFail);
+    if (ok) leave(); else alertWith(why || TEXT.openFail);
   }
-  /** Delete: the project moves to the archive and can be brought back. @param {Row} row */
-  function archive(row) {
-    const out = host.archive([row.id]);
-    if (!out) { alertWith(TEXT.full); return; }
-    closeBox();
-    paint();
-    if (!out.archived.length) { say(TEXT.gone); focusTile(''); return; }
-    undoIds = out.archived.slice();
-    say('Moved “' + row.name + '” to the archive. It is kept for ' + days() + ' days.', true);
-    focusTile('');
+  /** Delete: the project moves to the archive and can be brought back. `yes` is the answer to "the archive is
+   * full"; the account asks that by refusing the first request. @param {Row} row @param {boolean} [yes] */
+  function archive(row, yes) {
+    settle(ops().archive([row.id], !!yes), (out) => {
+      if (!out) { alertWith(failed()); return; }
+      if (out.would_drop && out.would_drop.length) { pendingDrop = out.would_drop; paintBox('drop'); return; }
+      closeBox();
+      paint();
+      if (!out.archived.length) { say(TEXT.gone); focusTile(''); return; }
+      undoIds = out.archived.slice();
+      say('Moved “' + row.name + '” to the archive. It is kept for ' + days() + ' days.', true);
+      focusTile('');
+    });
   }
   /** Ask before something that cannot be undone. The answer starts on Cancel.
    * @param {{ title: string, text: string, yes: string, run: () => void }} q */
@@ -366,14 +530,21 @@
     focusTile('');
   }
   const plural = (/** @type {number} */ n) => n + (n === 1 ? ' project' : ' projects');
-  /** @param {string[]} ids */
-  function bulkDelete(ids) {
-    const out = host.archive(ids);
-    if (!out) { alertWith(TEXT.full); return; }
-    if (!out.archived.length) { afterBulk(TEXT.gone); return; }
-    undoIds = out.archived.slice();
-    afterBulk('Moved ' + plural(out.archived.length) + ' to the archive. They are kept for ' + days() + ' days.' +
-      (out.skipped.length ? ' The archive is full, so ' + plural(out.skipped.length) + ' stayed in Projects.' : ''), true);
+  /** @param {string[]} ids @param {any[]} gone */
+  function askDrop(ids, gone) {
+    ask({ title: 'The archive is full', yes: 'Delete anyway', run: () => bulkDelete(ids, true),
+      text: 'Deleting ' + plural(Math.min(ids.length, archiveMax())) + ' removes the oldest archived ones for good: ' + nameList(gone) + '.' });
+  }
+  /** @param {string[]} ids @param {boolean} [yes] */
+  function bulkDelete(ids, yes) {
+    settle(ops().archive(ids, !!yes), (out) => {
+      if (!out) { alertWith(failed()); return; }
+      if (out.would_drop && out.would_drop.length) { askDrop(ids, out.would_drop); return; }
+      if (!out.archived.length) { afterBulk(TEXT.gone); return; }
+      undoIds = out.archived.slice();
+      afterBulk('Moved ' + plural(out.archived.length) + ' to the archive. They are kept for ' + days() + ' days.' +
+        (out.skipped.length ? ' The archive is full, so ' + plural(out.skipped.length) + ' stayed in Projects.' : ''), true);
+    });
   }
   /** @param {string} what */
   function bulkAction(what) {
@@ -381,28 +552,34 @@
     if (!ids.length) return;
     alertWith('');
     if (what === 'bulk-copy') {
-      const made = host.copy(ids);
-      if (!made) { alertWith(TEXT.full); return; }
-      afterBulk(made.length ? 'Made ' + (made.length === 1 ? 'a copy.' : made.length + ' copies.') : TEXT.gone);
+      settle(ops().copy(ids), (made) => {
+        if (!made) { alertWith(failed()); return; }
+        if (!made.length && made.rejected) { alertWith(TEXT.noRoom); return; }
+        afterBulk(made.length ? 'Made ' + (made.length === 1 ? 'a copy.' : made.length + ' copies.') +
+          (made.rejected ? ' ' + plural(made.rejected) + ' could not be copied: your account is full.' : '') : TEXT.gone);
+      });
     } else if (what === 'bulk-zip') {
-      const n = host.zip(ids);
-      if (!n) { alertWith('The selected projects could not be downloaded.'); return; }
-      say(n === 1 ? 'Downloaded 1 project.' : 'Downloaded ' + n + ' projects in one zip file.');
+      settle(ops().zip(ids), (n) => {
+        if (!n) { alertWith((inAccount() && lastFail) || 'The selected projects could not be downloaded.'); return; }
+        say(n === 1 ? 'Downloaded 1 project.' : 'Downloaded ' + n + ' projects in one zip file.');
+      });
     } else if (what === 'bulk-delete') {
-      const gone = dropsFor(ids);
+      // The device can tell beforehand what a full archive would lose; the account says so when asked to delete.
+      const gone = inAccount() ? [] : dropsFor(ids);
       if (!gone) { alertWith(TEXT.unsure); return; }
       if (!gone.length) { bulkDelete(ids); return; }
-      ask({ title: 'The archive is full', yes: 'Delete anyway', run: () => bulkDelete(ids),
-        text: 'Deleting ' + plural(Math.min(ids.length, archiveMax())) + ' removes the oldest archived ones for good: ' + nameList(gone) + '.' });
+      askDrop(ids, gone);
     } else if (what === 'bulk-restore') {
-      const back = host.restore(ids);
-      if (!back) { alertWith(TEXT.full); return; }
-      afterBulk(back.length ? 'Restored ' + plural(back.length) + '.' : TEXT.gone);
+      settle(ops().restore(ids), (back) => {
+        if (!back) { alertWith(failed()); return; }
+        afterBulk(back.length ? 'Restored ' + plural(back.length) + '.' : TEXT.gone);
+      });
     } else if (what === 'bulk-purge') {
       ask({ title: 'Delete ' + plural(ids.length) + ' for good?', yes: 'Delete for good', text: 'This cannot be undone.', run: () => {
-        const gone = host.purge(ids);
-        if (!gone) { alertWith(TEXT.full); return; }
-        afterBulk(gone.length ? 'Deleted ' + plural(gone.length) + ' for good.' : TEXT.gone);
+        settle(ops().purge(ids), (gone) => {
+          if (!gone) { alertWith(failed()); return; }
+          afterBulk(gone.length ? 'Deleted ' + plural(gone.length) + ' for good.' : TEXT.gone);
+        });
       } });
     }
   }
@@ -422,29 +599,32 @@
     else if (what === 'open') openProject(row.id);
     else if (what === 'rename') paintBox('rename');
     else if (what === 'purge') paintBox('purge');
-    else if (what === 'download') { if (!host.download(row.id)) alertWith('This project could not be downloaded.'); }
+    else if (what === 'download') settle(ops().download(row.id), (ok) => { if (!ok) alertWith((inAccount() && lastFail) || 'This project could not be downloaded.'); });
     else if (what === 'copy') {
-      const made = host.copy([row.id]);
-      if (!made || !made.length) { alertWith(TEXT.full); return; }
-      closeBox(); paint();
-      say('Made a copy: “' + made[0].name + '”.');
-      focusTile(made[0].id);
+      settle(ops().copy([row.id]), (made) => {
+        if (!made || !made.length) { alertWith(!inAccount() ? TEXT.full : !made ? failed() : made.rejected ? TEXT.noRoom : TEXT.gone); return; }
+        closeBox(); paint();
+        say('Made a copy: “' + made[0].name + '”.');
+        focusTile(made[0].id);
+      });
     } else if (what === 'delete') {
-      const gone = dropsFor([row.id]);
-      if (!gone) alertWith(TEXT.unsure); else if (gone.length) paintBox('drop'); else archive(row);
-    } else if (what === 'delete-yes') archive(row);
+      const gone = inAccount() ? [] : dropsFor([row.id]);
+      if (!gone) alertWith(TEXT.unsure); else if (gone.length) { pendingDrop = gone; paintBox('drop'); } else archive(row);
+    } else if (what === 'delete-yes') archive(row, true);
     else if (what === 'restore') {
-      const back = host.restore([row.id]);
-      if (!back) { alertWith(TEXT.full); return; }
-      closeBox(); paint();
-      say(back.length ? 'Restored “' + row.name + '”. It is back in Projects.' : TEXT.gone);
-      focusTile('');
+      settle(ops().restore([row.id]), (back) => {
+        if (!back) { alertWith(failed()); return; }
+        closeBox(); paint();
+        say(back.length ? 'Restored “' + row.name + '”. It is back in Projects.' : TEXT.gone);
+        focusTile('');
+      });
     } else if (what === 'purge-yes') {
-      const gone = host.purge([row.id]);
-      if (!gone) { alertWith(TEXT.full); return; }
-      closeBox(); paint();
-      say(gone.length ? 'Deleted “' + row.name + '” for good.' : TEXT.gone);
-      focusTile('');
+      settle(ops().purge([row.id]), (gone) => {
+        if (!gone) { alertWith(failed()); return; }
+        closeBox(); paint();
+        say(gone.length ? 'Deleted “' + row.name + '” for good.' : TEXT.gone);
+        focusTile('');
+      });
     }
   }
   /** @param {Event} e */
@@ -490,6 +670,12 @@
     if (!hit || !dlg || !dlg.contains(hit) || hit.closest('#authProj')) return;
     const what = String(hit.getAttribute('data-a'));
     if (what === 'close') close();
+    else if (waiting) return;                       // one account request at a time; the screen can still be closed
+    else if (what === 'place') {
+      goTo(String(hit.getAttribute('data-place')));
+      const on = $('#pjbPlaces [aria-pressed="true"]');
+      if (on) on.focus();
+    } else if (what === 'reload') { listFail = ''; paint(); const on = $('[data-view="' + view + '"]'); if (on) on.focus(); }
     else if (what === 'ask-no') closeBox();
     else if (/-yes$/.test(what) && /** @type {MouseEvent} */ (e).detail > 1) return;   // the second click of a double-click decides nothing
     else if (what === 'ask-yes') { if (asking) asking.run(); }
@@ -500,16 +686,18 @@
     else if (what === 'box' && sel.length) pick(String(hit.getAttribute('data-id')), /** @type {MouseEvent} */ (e).shiftKey);
     else if (what === 'view') {
       view = hit.getAttribute('data-view') === 'archive' ? 'archive' : 'live';
-      sel = []; anchor = null;
+      sel = []; anchor = null; listFail = '';
       say(''); alertWith(''); paint();
-      const on = $('[data-view="' + view + '"]');
+      const on = $('#pjbViews [data-view="' + view + '"]');
       if (on) on.focus();
     } else if (what === 'box') { boxId = String(hit.getAttribute('data-id')); alertWith(''); paintBox(''); }
     else if (what === 'new') host.newBlank(hit, leave);
     else if (what === 'undo') {
-      const back = undoIds.slice(), done = back.length ? host.restore(back) : null;
-      if (done) { paint(); say(done.length ? 'Restored. It is back in Projects.' : TEXT.gone); focusTile(back[0]); }
-      else if (back.length) alertWith(TEXT.full);
+      const back = undoIds.slice();
+      if (back.length) settle(ops().restore(back), (done) => {
+        if (!done) { alertWith(failed()); return; }
+        paint(); say(done.length ? 'Restored. It is back in Projects.' : TEXT.gone); focusTile(back[0]);
+      });
     } else if (what === 'srv' || what === 'pull') serverAction(hit);
     else if (boxId) boxAction(what);
   }
@@ -526,6 +714,13 @@
     e.stopPropagation();
     if (opening) { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') e.preventDefault(); return; }
     const field = /** @type {HTMLElement | null} */ (e.target);
+    if (waiting) {
+      // While the account answers nothing new starts, but the keyboard can still leave: Escape closes the
+      // screen, the Close button works, and Tab moves as usual.
+      const onClose = !!(field && field.closest && field.closest('[data-a="close"]'));
+      if (e.key === 'Escape') { e.preventDefault(); closeBox(); close(); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && !onClose) { e.preventDefault(); return; }
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       if (boxMode) boxAction('back'); else if (boxId || asking) closeBox();
@@ -563,7 +758,7 @@
     dlg.addEventListener('keydown', onKey);
     dlg.addEventListener('submit', onSubmit);
     const input = /** @type {HTMLInputElement | null} */ ($('#pjbSearch'));
-    if (input) input.addEventListener('input', () => { query = input.value; say(''); paint(); });
+    if (input) input.addEventListener('input', () => { if (waiting) { input.value = query; return; } query = input.value; say(''); paint(); });
     dlg.addEventListener('change', (e) => {
       const t = /** @type {HTMLInputElement} */ (e.target);
       if (t.id === 'pjbSort') { sort = t.value === 'name' ? 'name' : 'recent'; paint(); }
@@ -602,6 +797,7 @@
       {
         opener = /** @type {HTMLElement | null} */ (doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null);
         view = 'live'; query = ''; boxId = ''; boxMode = ''; undoIds = []; sel = []; anchor = null; asking = null;
+        place = 'device'; acct = null; listFail = ''; lastFail = ''; gen++; busy(false);
         const input = /** @type {HTMLInputElement | null} */ ($('#pjbSearch'));
         if (input) input.value = '';
         say('');
@@ -617,6 +813,23 @@
     },
     close: close,
     isOpen: () => !!dlg && !dlg.hidden,
+    /** Sign-in changed (js/auth.js says so): the place switch follows, and nobody is left looking at an
+     * account they are no longer signed in to, or at another account's projects. */
+    sessionChanged() {
+      if (!dlg || dlg.hidden) return;
+      const n = net(), serial = n && n.serial ? n.serial() : 0;
+      if (inAccount() && (!signedIn() || serial !== acctSerial)) { closeBox(); goTo(signedIn() ? 'account' : 'device'); focusTile(''); }
+      else paintPlaces();
+    },
+    /** A project was just saved to the account: its list is read again. */
+    accountChanged() {
+      if (!dlg || dlg.hidden || !acct) return;
+      // Not being looked at: forget it, and it is read afresh when the account is next shown.
+      if (!inAccount()) { acct = null; return; }
+      if (waiting) return;
+      const mine = gen;
+      acct.load('live', true).then(() => { if (mine === gen && inAccount() && view === 'live' && !boxId && !asking) paint(); }, () => { /* the list on screen stays */ });
+    },
   };
   root.ProjectsBrowser = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -32,6 +32,13 @@
 #projDlg.pjb .pjb-views button{min-height:44px;padding:0 16px;font-size:15px;border:1px solid var(--x-rule);background:var(--x-raised);color:var(--x-second);white-space:nowrap}
 #projDlg.pjb .pjb-views button:hover{color:var(--x-ink)}
 #projDlg.pjb .pjb-views button[aria-pressed="true"]{background:var(--x-teal-soft);border-color:var(--x-teal);color:var(--x-teal-ink);font-weight:600}
+/* Where the projects are kept: one joined control, so it reads as a choice between two, apart from the lists. */
+#projDlg.pjb .pjb-places{gap:0}
+#projDlg.pjb .pjb-places button{border-radius:0}
+#projDlg.pjb .pjb-places button:first-child{border-radius:10px 0 0 10px}
+#projDlg.pjb .pjb-places button:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
+#projDlg.pjb .pjb-places button[aria-pressed="true"]{position:relative;background:var(--x-main);border-color:var(--x-main);color:var(--x-paper)}
+#projDlg.pjb[aria-busy="true"] .pjb-scroll,#projDlg.pjb[aria-busy="true"] .pjb-sheet-body{cursor:progress}
 #projDlg.pjb .pjb-n{margin-left:6px;font-variant-numeric:tabular-nums;font-weight:400}
 #projDlg.pjb .pjb-find{display:flex;flex-direction:column;gap:2px;min-width:0}
 #projDlg.pjb .pjb-search{flex:0 1 300px}
@@ -81,6 +88,14 @@
 #projDlg.pjb :is(.pjb-note,.pjb-muted){margin-top:20px;font-size:14px;color:var(--x-second)}
 #projDlg.pjb :is(.pjb-server,.pjb-account:not(:empty)){margin-top:32px;padding-top:20px;border-top:1px solid var(--x-rule)}
 #projDlg.pjb :is(.pjb-server,.pjb-account) :is(h3,h4){font-size:17px;font-weight:600;margin-bottom:8px}
+/* The sign-in script fills this part; here it takes the screen's own type and buttons. */
+#projDlg.pjb .pjb-account :is(h3,h4){text-transform:none;letter-spacing:0;color:var(--x-ink)}
+#projDlg.pjb .pjb-account :is(.auth-note,.auth-message,p){max-width:68ch;font-size:14px;color:var(--x-second)}
+#projDlg.pjb .pjb-account .auth-message:not(:empty){margin-top:8px;color:var(--x-ink)}
+#projDlg.pjb .pjb-account button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;padding:0 16px;
+  border:1px solid var(--x-main);border-radius:10px;background:var(--x-main);color:var(--x-paper);font-size:15px;font-weight:600;white-space:nowrap}
+#projDlg.pjb .pjb-account button:hover{background:var(--x-main-over);border-color:var(--x-main-over)}
+#projDlg.pjb .pjb-account button:disabled{border-color:var(--x-rule);background:var(--x-low);color:var(--x-second);cursor:not-allowed}
 #projDlg.pjb .pjb-check{display:flex;align-items:center;gap:10px;min-height:44px;margin-bottom:8px}
 #projDlg.pjb .pjb-check input{width:20px;height:20px;accent-color:var(--x-teal)}
 #projDlg.pjb .pjb-srv li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--x-rule);max-width:560px}
