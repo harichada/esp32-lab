@@ -1,7 +1,7 @@
 // Add-on ICs / passives / inputs (js/parts/ics.js, passives.js, examples-ics.js): node --test tests/
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['solver.js', 'parts.js', 'sim.js', 'bom.js', 'examples.js', 'basic.js', 'parts/registry.js', 'parts/ics.js', 'parts/passives.js', 'parts/examples-ics.js']) require('../js/' + f);
+for (const f of ['solver.js', 'parts.js', 'sim.js', 'bom.js', 'examples.js', 'basic.js', 'parts/registry.js', 'parts/ics.js', 'parts/passives.js', 'parts/examples-ics.js', 'parts/hwkit.js', 'parts/semis.js']) require('../js/' + f);
 const P = globalThis.Parts, E = globalThis.Examples, B = globalThis.Bom, IC = globalThis.ICDev, { Sim } = globalThis.SimCore;
 const NEW = ['ne555', 'ic74hc595', 'ic74hc165', 'cd4017', 'cd4511', 'ic7400', 'ic7402', 'ic7404', 'ic7408', 'ic7432', 'ic7486', 'lm358', 'lm393', 'pcf8574', 'mcp23017', 'at24c32', 'ds3231',
   'ccap', 'ecap', 'inductor', 'crystal', 'trimmer', 'dipsw4', 'dipsw8', 'tact12', 'latchbtn', 'reed', 'tilt', 'rgbled', 'bargraph', 'photodiode', 'phototransistor', 'ntc', 'rnet'];
@@ -125,4 +125,57 @@ test('passives & inputs: inductor RL time constant, NTC, photodiode, phototransi
 });
 test('all add-on examples build and converge', () => {
   for (const k of ['ic_555blink', 'ic_595chaser']) { const p = E.EX[k](); const s = new Sim(p); for (let i = 0; i < 5; i++) s.advance(0.02); assert.ok(s.circuit.converged, k); }
+});
+test('op-amp test bench: gain-of-3 amplifier follows the sine, comparator squares it and blinks the LED', () => {
+  const p = E.EX.b_opamp(); const s = new Sim(p);
+  assert.ok(!p.parts.some((q) => q.type === 'esp32'));
+  const u = p.parts.find((q) => q.id === 'U1'), v = (pin) => s.pinVoltage(u, pin) - s.pinVoltage(u, 'GND');
+  const seen = { in: [], out1: [], out2: [], led: [] };
+  for (let i = 0; i < 400; i++) {                       // 2 s at 2 Hz: four full cycles
+    s.advance(0.005);
+    if (i < 100) continue;                              // let it settle for half a second
+    seen.in.push(v('IN1+')); seen.out1.push(v('OUT1')); seen.out2.push(v('OUT2')); seen.led.push(s.partState(p.parts.find((q) => q.id === 'LED1')).i);
+  }
+  assert.ok(s.circuit.converged);
+  const lo = (a) => Math.min(...a), hi = (a) => Math.max(...a), near = (x, y, tol) => assert.ok(Math.abs(x - y) <= tol, x + ' is not near ' + y);
+  near(lo(seen.in), 1, 0.05); near(hi(seen.in), 2, 0.05);                 // 1.5 V ± 0.5 V from the sine source
+  near(lo(seen.out1), 3, 0.15); near(hi(seen.out1), 6, 0.15);             // 1 + 20k/10k = 3
+  for (let i = 0; i < seen.in.length; i++) near(seen.out1[i], 3 * seen.in[i], 0.15);
+  near(v('VCC'), 9, 0.2); near(v('IN2-'), 9 * 10 / 57, 0.1);              // the comparator's reference, about 1.58 V
+  assert.ok(lo(seen.out2) < 0.2 && hi(seen.out2) > 7, 'OUT2 swings rail to rail: ' + lo(seen.out2) + ' .. ' + hi(seen.out2));
+  for (let i = 0; i < seen.in.length; i++) if (Math.abs(seen.in[i] - 1.58) > 0.15) assert.strictEqual(seen.out2[i] > 4, seen.in[i] > 1.58, 'comparator at ' + seen.in[i]);
+  assert.ok(lo(seen.led) < 1e-5 && hi(seen.led) > 0.004 && hi(seen.led) < 0.008, 'LED blinks at a safe current: ' + hi(seen.led));
+  assert.ok(E.LIST.some((r) => r[0] === 'b_opamp' && !!r[2]));
+  assert.ok(p.parts.filter((q) => q.type === 'scope').length === 3 && /gain/i.test(p.notes));
+});
+test('clipping booster: clean gain of 7.8 with the switch off, soft clipping with it on, hard clipping after the diode pair', () => {
+  const swing = (on) => {
+    const p = E.EX.b_clip(); p.parts.find((q) => q.id === 'S1').props.on = on;
+    const s = new Sim(p), u = p.parts.find((q) => q.id === 'U1'), rs = p.parts.find((q) => q.id === 'RS');
+    const o = { ref: [], in: [], out: [], hard: [] };
+    for (let i = 0; i < 1000; i++) {                      // 1 s at 4 Hz: four full cycles
+      s.advance(0.001); assert.ok(s.circuit.converged);
+      if (i < 250) continue;
+      const g = s.pinVoltage(u, 'GND'), ref = s.pinVoltage(u, 'OUT2') - g;
+      o.ref.push(ref); o.in.push(s.pinVoltage(u, 'IN1+') - g - ref); o.out.push(s.pinVoltage(u, 'OUT1') - g - ref); o.hard.push(s.pinVoltage(rs, '2') - g - ref);
+    }
+    const r = {}; for (const k in o) r[k] = [Math.min(...o[k]), Math.max(...o[k])];
+    return r;
+  };
+  const near = (x, y, tol) => assert.ok(Math.abs(x - y) <= tol, x + ' is not near ' + y);
+  const clean = swing(false), soft = swing(true);
+  near(clean.ref[0], 4.5, 0.05); near(clean.ref[1], 4.5, 0.05);             // the buffered half-supply both stages sit on
+  near(clean.in[0], -0.2, 0.01); near(clean.in[1], 0.2, 0.01);
+  near(clean.out[0], -1.56, 0.05); near(clean.out[1], 1.56, 0.05);          // 1 + 68k/10k = 7.8
+  assert.ok(soft.out[1] > 0.45 && soft.out[1] < 0.75 && soft.out[0] < -0.45 && soft.out[0] > -0.75, 'soft clip near one diode drop: ' + soft.out);
+  assert.ok(clean.hard[1] > 0.2 && clean.hard[1] < 0.4 && clean.hard[0] < -0.2 && clean.hard[0] > -0.4, 'hard clip near a Schottky drop: ' + clean.hard);
+  assert.ok(soft.hard[1] < clean.hard[1]);
+  const p = E.EX.b_clip();
+  assert.ok(!p.parts.some((q) => q.type === 'esp32') && p.parts.filter((q) => q.type === 'scope').length === 3 && /clip/i.test(p.notes));
+  assert.ok(E.LIST.some((r) => r[0] === 'b_clip' && !!r[2]));
+  // every wire end lands on a pin or on another wire's end
+  const k = (q) => q.x + ',' + q.y, ends = new Map(), pins = new Set();
+  for (const w of p.wires) for (const e of [w.a, w.b]) ends.set(k(e), (ends.get(k(e)) || 0) + 1);
+  for (const q of p.parts) for (const z of P.T[q.type].pins(q)) pins.add(k(P.pinWorld(q, z)));
+  assert.deepStrictEqual([...ends].filter(([e, c]) => !pins.has(e) && c < 2), []);
 });

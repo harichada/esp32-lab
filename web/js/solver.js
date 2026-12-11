@@ -24,6 +24,7 @@
  *   PT {c,e,il}                   phototransistor collector current il·tanh(Vce/0.15)
  */
 (function (root) {
+  const PLAUSIBLE_MARGIN_V = 10;   // slack on the "within reach of the sources" test for a non-converged state
   const VT = 0.025852;
   function sexp(x) { return x < 80 ? Math.exp(x) : Math.exp(80) * (1 + x - 80); }   // overflow-safe exp
   // op-amp output stage current I (sourced into the output node) and dI/dw for w = Vinternal − Vout.
@@ -258,6 +259,7 @@
       this._tEval = dc ? this.t : this.t + h;
       const start = this.x.slice();
       let r = this._solveFrom(start, h, dc, maxIter, false);
+      const first = r;
       if (!r.ok) {
         const zero = new Float64Array(n);
         for (const [xs, ann] of [[start, true], [zero, false], [zero, true]]) {
@@ -266,10 +268,22 @@
         }
       }
       if (r.ok) this._good = r.x.slice();
-      else r = { x: this._good && this._good.length === n ? this._good.slice() : new Float64Array(n), ok: false, it: r.it };
+      // Nothing converged. A switching instant (an astable flipping over, a comparator snapping) can fail one step and still land
+      // on a usable state that the next step converges from; throwing it away for the last good state rewinds the circuit to just
+      // before the flip, so it fails the same way on every later step and freezes. So keep the first attempt when it is
+      // plausible (finite and within reach of the sources), and fall back to the last converged state only for real garbage.
+      else r = { x: this._plausible(first.x) ? first.x : (this._good && this._good.length === n ? this._good.slice() : new Float64Array(n)), ok: false, it: r.it };
       this._anneal = false;
       this.x = r.x; this.converged = r.ok; this.iters = r.it;
       return r.ok;
+    }
+    // A node voltage is plausible when it is finite and no further from 0 V than twice everything the sources can add up to.
+    _plausible(x) {
+      let reach = 0;
+      for (const e of this.el) if (e.kind === 'V') reach += Math.abs(e.v || 0) + (e.ac ? Math.abs(e.ac.amp || 0) + Math.abs(e.ac.offset || 0) : 0);
+      const lim = 2 * reach + PLAUSIBLE_MARGIN_V;
+      for (let i = 0; i < this.n - 1 && i < x.length; i++) if (!isFinite(x[i]) || Math.abs(x[i]) > lim) return false;
+      return true;
     }
     _solveFrom(x0, h, dc, maxIter, anneal) {
       this._anneal = anneal;

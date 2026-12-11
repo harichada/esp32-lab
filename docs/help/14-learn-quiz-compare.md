@@ -151,7 +151,7 @@ Four capability chips sit above the table: **Wi-Fi Built-in**, **Dual-Core**, **
 | PIO state machines | None | 8 |
 | Code in the lab | Arduino C++ in QEMU: fully implemented | JavaScript runtime in the browser: partially emulated |
 | Wireless in the lab | Partially emulated (lwIP over emulated Ethernet) | Not supported |
-| Examples in the lab | 42 | 3 |
+| Examples in the lab | 44 | 3 |
 
 The last row of the on-screen table gives three shortcuts per board: **Inspect in 3D**, **Start Guided Mission** and **Take Hardware Quiz**.
 

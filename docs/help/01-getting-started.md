@@ -14,7 +14,7 @@ The bar holds, from left to right:
 - A board menu with **ESP32-WROOM-32 DevKit** and **RP2040 Raspberry Pi Pico**.
 - Mode tabs: **Boards**, **Workbench**, **Learn**, **Quiz**, **Compare**.
 - **Run**, and a status badge that starts as **Idle**.
-- **Examples** (on ESP32 it often reads **Examples (42)**, because it shows how many there are).
+- **Examples** (on ESP32 it often reads **Examples (44)**, because it shows how many there are).
 - **Commands**, with **Ctrl K** beside it.
 - A theme icon that switches between light and dark.
 - **Sign in**.
@@ -76,7 +76,7 @@ The top bar stays visible in every mode.
 | Active board | Switches between ESP32-WROOM-32 DevKit and RP2040 Raspberry Pi Pico. Boards, Learn, Quiz and the example list follow this choice. |
 | Run / Stop | Compiles and starts the current Workbench project. Turns into Stop while building or running. Shortcut: Ctrl+Enter. |
 | Status badge | Shows Idle, Compiling, Running · QEMU, Running · JS or Error. |
-| Examples (n) | Lists the ready-made projects for the active board: 42 for ESP32, 3 for Pico. |
+| Examples (n) | Lists the ready-made projects for the active board: 44 for ESP32, 3 for Pico. |
 | Commands (Ctrl+K) | Opens the command palette. Type to find any command, panel or example. |
 | Theme (sun icon) | Switches between dark and light themes. |
 | Sign in | Opens the free sign-in window (Google, GitHub or email code). |

@@ -19,6 +19,8 @@ try {
   fromGit = execFileSync('git', ['show', '2c42601:web/js/schematic.js'], { cwd: repo, encoding: 'utf8' });
 } catch (e) { fromGit = null; }
 
+const NEWER_THAN_V66 = new Set(['acsource']);
+
 function normSeg(a, b) {
   const p = [a.x, a.y];
   const q = [b.x, b.y];
@@ -87,10 +89,12 @@ test('default Tidy geometry matches v66 for every example', () => {
     assert.notStrictEqual(v66, current);
     const keys = globalThis.Examples.LIST.map((row) => row[0]);
     assert.ok(keys.length >= 42, 'examples ' + keys.length);
-    const problems = [];
+    const problems = [], skipped = [];
     const clone = (proj) => JSON.parse(JSON.stringify(proj));
     for (const key of keys) {
       const proj = globalThis.Examples.EX[key]();
+      // v66 predates these parts and cannot draw them, so an example that uses one has no v66 geometry to match.
+      if (proj.parts.some((q) => NEWER_THAN_V66.has(q.type))) { skipped.push(key); continue; }
       let oldGeom, nowGeom, explicit;
       try {
         oldGeom = geometry(v66.layout(clone(proj)));
@@ -104,6 +108,7 @@ test('default Tidy geometry matches v66 for every example', () => {
       if (JSON.stringify(explicit) !== JSON.stringify(oldGeom)) problems.push(key + ' match:false differs from v66');
     }
     assert.deepStrictEqual(problems, []);
+    assert.deepStrictEqual(skipped, ['b_opamp', 'b_clip']);
   } finally {
     console.warn = warn;
     globalThis.Schematic = current;

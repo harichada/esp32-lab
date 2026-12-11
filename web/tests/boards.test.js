@@ -8,9 +8,9 @@ const Pico = require('../js/parts/pico.js');
 
 test('every current example is tagged esp32', () => {
   Boards.tagAll();
-  assert.equal(Examples.LIST.length, 42);
+  assert.equal(Examples.LIST.length, 44);
   const esp = Examples.LIST.filter((row) => Boards.boardOf(row[0], row) === 'esp32');
-  assert.equal(esp.length, 42);
+  assert.equal(esp.length, 44);
   assert.ok(esp.every((row) => row[3] === 'esp32'));
   assert.equal(Boards.levelOf('blank'), 'Start');
   assert.equal(Boards.levelOf('blink'), 'Beginner');
@@ -25,7 +25,7 @@ test('the three Pico sketches are the only pico examples', () => {
   Boards.tagAll();
   const pico = Examples.LIST.filter((row) => row[3] === 'pico').map((row) => row[0]).sort();
   assert.deepEqual(pico, ['pico-blink', 'pico-button', 'pico-pot']);
-  assert.equal(Examples.LIST.filter((row) => row[3] === 'esp32').length, 42);
+  assert.equal(Examples.LIST.filter((row) => row[3] === 'esp32').length, 44);
   assert.equal(Boards.examplesFor('pico').map((row) => row.key).sort().join(','), 'pico-blink,pico-button,pico-pot');
   assert.equal(Boards.examplesFor('esp32').some((row) => row.key === 'pico-blink'), false);
   assert.equal(Boards.levelOf('pico-blink'), 'Beginner');
@@ -56,10 +56,10 @@ test('board cards count the shared list, and the run-as label follows the board'
   Pico._force = true;
   try { Pico.install(); }
   finally { Pico._force = undefined; }
-  assert.equal(Boards.count('esp32'), 42);
+  assert.equal(Boards.count('esp32'), 44);
   assert.equal(Boards.count('pico'), 3);
   const html = Boards.cardsHtml('board-choice');
-  assert.match(html, /data-board="esp32"[\s\S]*42 examples/);
+  assert.match(html, /data-board="esp32"[\s\S]*44 examples/);
   assert.match(html, /data-board="pico"[\s\S]*3 examples/);
   assert.equal(Boards.runAsLabel('pico'), 'Arduino C++ (Pico emulator)');
   assert.equal(Boards.runAsLabel('esp32'), 'Arduino C++ (ESP32)');
