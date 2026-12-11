@@ -310,7 +310,7 @@
     if (view === 'archive' && sort !== 'name') shown = shown.slice().sort((a, b) => Number(b.archived) - Number(a.archived));
     byId = new Map(shown.map((r) => [r.id, r]));
     sel = M.prune(sel, shown.map((r) => r.id));
-    views.innerHTML = viewsHtml(data.liveN, data.keptN);
+    setViews(views, data);
     if (watcher) watcher.disconnect();
     grid.innerHTML = shown.map(tileHtml).join('');
     grid.setAttribute('aria-label', view === 'archive' ? 'Archived projects' : 'Projects');
@@ -320,6 +320,14 @@
     if (note) note.hidden = view !== 'archive';
     paintPicked();
     watchWells();
+  }
+  /** Redraw the two view buttons (their counts change). Focus that was on one of them stays on it.
+   * @param {HTMLElement} views @param {{ liveN: number | null, keptN: number | null }} data */
+  function setViews(views, data) {
+    const had = views.contains(doc.activeElement);
+    views.innerHTML = viewsHtml(data.liveN, data.keptN);
+    const now = had ? /** @type {HTMLElement | null} */ (views.querySelector('[aria-pressed="true"]')) : null;
+    if (now) now.focus();
   }
   /** The place switch shows only to someone signed in; the server-copy setting belongs to this device. */
   function paintPlaces() {
@@ -340,7 +348,7 @@
    * @param {HTMLElement} grid @param {HTMLElement} empty @param {HTMLElement} views */
   function paintLoading(grid, empty, views) {
     const data = read();
-    views.innerHTML = viewsHtml(data.liveN, data.keptN);
+    setViews(views, data);
     if (watcher) watcher.disconnect();
     shown = []; byId = new Map(); sel = [];
     grid.innerHTML = '';
@@ -471,15 +479,17 @@
     const back = opener;
     opener = null;
     if (back && back.isConnected && back.focus) back.focus();
+    // Nothing to go back to (the opener is gone, or there never was one): the editor, not nowhere. Focus may
+    // still read as a button of the screen just hidden; that counts as nowhere.
+    if (!doc.activeElement || doc.activeElement === doc.body || dlg.contains(doc.activeElement)) {
+      const next = /** @type {HTMLElement | null} */ (doc.querySelector('#hudModes a[aria-current]') || doc.getElementById('stage'));
+      if (next && next.focus) next.focus();
+    }
   }
   /** The screen closes over a project that is now open: focus goes to the editor. */
   function leave() {
     opener = null;
     close();
-    if (!doc.activeElement || doc.activeElement === doc.body) {
-      const next = /** @type {HTMLElement | null} */ (doc.querySelector('#hudModes a[aria-current]') || doc.getElementById('stage'));
-      if (next && next.focus) next.focus();
-    }
   }
   /** @param {string} id */
   async function openProject(id) {

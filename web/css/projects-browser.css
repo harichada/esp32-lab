@@ -101,7 +101,8 @@
 #projDlg.pjb .pjb-srv li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--x-rule);max-width:560px}
 
 /* The box for one project. */
-#projDlg.pjb .pjb-veil{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:#1d1b1680}
+/* Above everything in the screen behind it, the tiles' ticks included. */
+#projDlg.pjb .pjb-veil{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:#1d1b1680}
 #projDlg.pjb .pjb-sheet{display:flex;flex-direction:column;width:min(680px,100%);max-height:100%;background:var(--x-paper);border:1px solid var(--x-rule);border-radius:22px;
   box-shadow:0 24px 60px #1d1b1640;overflow:hidden}
 #projDlg.pjb .pjb-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 8px 24px}
