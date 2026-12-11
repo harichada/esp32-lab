@@ -394,6 +394,219 @@ class AuthTests(unittest.TestCase):
         gone, _ = self._session(jar)
         self.assertFalse(gone['signed_in'])
 
+    def _account(self, jar, csrf, action, ids, confirm=None, token='same', content='application/json'):
+        payload = {'ids': ids, 'csrf': csrf if token == 'same' else token}
+        if confirm is not None:
+            payload['confirm'] = confirm
+        headers = {'Cookie': self._jar_header(jar), 'Content-Type': content}
+        if token == 'same':
+            headers['X-CSRF-Token'] = csrf
+        return self._req('POST', '/auth/projects/' + action, headers=headers, body=json.dumps(payload).encode())
+
+    def _save_to_account(self, jar, csrf, pairs):
+        items = [{'id': pid, 'name': name, 'proj': {'id': pid, 'name': name, 'parts': [{'type': 'esp32'}], 'wires': []}} for pid, name in pairs]
+        status, _pairs, body = self._req(
+            'POST', '/auth/projects/import',
+            headers={'Cookie': self._jar_header(jar), 'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
+            body=json.dumps({'csrf': csrf, 'projects': items}).encode(),
+        )
+        self.assertEqual(status, 200, body)
+        return json.loads(body)
+
+    def _listed(self, jar, query=''):
+        status, _pairs, body = self._req('GET', '/auth/projects' + query, headers={'Cookie': self._jar_header(jar)})
+        self.assertEqual(status, 200, body)
+        return json.loads(body)
+
+    def _own_account(self, github_id):
+        """Sign in as an account no other test uses; the usual test user is put back afterwards."""
+        self.idp.github_id = github_id
+        self.addCleanup(setattr, self.idp, 'github_id', 4242)
+        jar, _old, _landed, _body = self._finish('github', '/')
+        return jar
+
+    def test_account_projects_archive_restore_copy_zip_and_delete_for_good(self):
+        jar = self._own_account(881001)
+        view, _pairs = self._session(jar)
+        csrf = view['csrf']
+        self._save_to_account(jar, csrf, [('lamp', 'Lamp'), ('desk', 'Desk'), ('fan', 'Fan')])
+
+        page = self._listed(jar, '?bodies=1&limit=2')
+        self.assertEqual(page['total'], 3)
+        self.assertEqual(len(page['projects']), 2)
+        self.assertEqual(page['projects'][0]['proj']['parts'], [{'type': 'esp32'}])
+        self.assertNotIn('proj', self._listed(jar)['projects'][0])
+
+        status, _pairs, body = self._account(jar, csrf, 'archive', ['lamp', 'nope', '../x'])
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)['archived'], ['lamp'])
+        self.assertEqual((json.loads(body)['live_total'], json.loads(body)['archived_total']), (2, 1))
+        self.assertEqual((self._listed(jar)['live_total'], self._listed(jar)['archived_total']), (2, 1))
+        self.assertEqual(sorted(r['id'] for r in self._listed(jar)['projects']), ['desk', 'fan'])
+        kept = self._listed(jar, '?archived=1')['projects']
+        self.assertEqual([(r['id'], r['days_left']) for r in kept], [('lamp', 30)])
+        status, _pairs, body = self._req('GET', '/auth/projects/lamp', headers={'Cookie': self._jar_header(jar)})
+        self.assertIn('archived', json.loads(body))
+
+        # Saving the same project again brings it back from the archive.
+        again = self._save_to_account(jar, csrf, [('lamp', 'Lamp')])
+        self.assertEqual((again['imported'], again['unchanged'], again['restored']), (0, 1, 1))
+        self.assertEqual(self._save_to_account(jar, csrf, [('lamp', 'Lamp')])['restored'], 0)
+        self.assertEqual(self._listed(jar, '?archived=1')['projects'], [])
+
+        status, _pairs, body = self._account(jar, csrf, 'copy', ['lamp'])
+        self.assertEqual(status, 200, body)
+        answer = json.loads(body)
+        copied = answer['copied']
+        self.assertEqual([c['name'] for c in copied], ['Lamp (copy)'])
+        self.assertEqual(copied[0]['proj']['parts'], [{'type': 'esp32'}])
+        self.assertEqual((answer['live_total'], answer['archived_total']), (4, 0))
+        self.assertEqual(self._listed(jar)['total'], 4)
+
+        status, pairs, body = self._account(jar, csrf, 'zip', ['lamp', 'desk', 'nope'])
+        self.assertEqual(status, 200, body[:200])
+        self.assertEqual(_header(pairs, 'content-type'), 'application/zip')
+        self.assertIn('attachment', _header(pairs, 'content-disposition'))
+        self.assertEqual(_header(pairs, 'x-projects-included'), '2')
+        import io
+        import zipfile
+        with zipfile.ZipFile(io.BytesIO(body)) as z:
+            self.assertEqual(z.namelist(), ['Lamp.json', 'Desk.json'])
+        status, _pairs, body = self._account(jar, csrf, 'zip', ['nope'])
+        self.assertEqual(status, 404, body)
+
+        status, _pairs, body = self._account(jar, csrf, 'purge', ['desk'])
+        self.assertEqual(json.loads(body)['purged'], [], 'a live project is not deleted for good')
+        self._account(jar, csrf, 'archive', ['desk'])
+        status, _pairs, body = self._account(jar, csrf, 'restore', ['desk'])
+        self.assertEqual(json.loads(body)['restored'], ['desk'])
+        self._account(jar, csrf, 'archive', ['desk'])
+        status, _pairs, body = self._account(jar, csrf, 'purge', ['desk'])
+        self.assertEqual(json.loads(body)['purged'], ['desk'])
+        status, _pairs, body = self._req('GET', '/auth/projects/desk', headers={'Cookie': self._jar_header(jar)})
+        self.assertEqual(status, 404, body)
+        # Deleted for good, then saved again: it is stored again, not reported as already saved.
+        self.assertEqual(self._save_to_account(jar, csrf, [('desk', 'Desk')])['imported'], 1)
+
+    def test_account_actions_need_the_owner_the_token_and_a_post(self):
+        jar = self._own_account(881002)
+        view, _pairs = self._session(jar)
+        csrf = view['csrf']
+        self._save_to_account(jar, csrf, [('lamp', 'Lamp')])
+        for action in ('archive', 'restore', 'purge', 'copy', 'zip'):
+            with self.subTest(action=action):
+                status, _pairs, body = self._req('POST', '/auth/projects/' + action, headers={'Content-Type': 'application/json'},
+                                                 body=json.dumps({'ids': ['lamp']}).encode())
+                self.assertEqual(status, 401, body)
+                status, _pairs, body = self._account(jar, csrf, action, ['lamp'], token='wrong')
+                self.assertEqual(status, 403, body)
+                status, _pairs, body = self._account(jar, csrf, action, ['lamp'], token=None)
+                self.assertEqual(status, 403, body)
+                status, _pairs, body = self._account(jar, csrf, action, ['lamp'], content='text/plain')
+                self.assertEqual(status, 415, body)
+                status, _pairs, body = self._account(jar, csrf, action, ['p%d' % n for n in range(101)])
+                self.assertEqual(status, 400, body)
+                status, _pairs, body = self._account(jar, csrf, action, 'lamp')
+                self.assertEqual((status, json.loads(body)['error']), (400, 'ids'), body)
+                headers = {'Cookie': self._jar_header(jar), 'Content-Type': 'application/json', 'X-CSRF-Token': csrf}
+                status, _pairs, body = self._req('POST', '/auth/projects/' + action, headers=headers, body=b'[' * 5000)
+                self.assertEqual(status, 400, 'deeply nested input is refused, not a crash')
+                status, _pairs, body = self._req('POST', '/auth/projects/' + action, headers=headers, body=b'{"ids":["' + b'a' * 20000 + b'"]}')
+                self.assertEqual(status, 413, body)
+                status, _pairs, body = self._req('GET', '/auth/projects/' + action, headers={'Cookie': self._jar_header(jar)})
+                self.assertEqual(status, 404, 'with GET the word is only a project id, and there is no such project')
+        status, _pairs, body = self._req('POST', '/auth/projects/zip', headers={'Content-Type': 'application/json'}, body=b'[' * 5000)
+        self.assertEqual(status, 401, 'a visitor who is not signed in is turned away before the body is read')
+        for query in ('?bodies=1&limit=%C2%B2&offset=1e3', '?bodies=1&limit=99999999&offset=-1', '?archived=1&bodies=1&limit=0'):
+            self.assertEqual(self._listed(jar, query)['live_total'], 1, query)
+        self.assertEqual([r['id'] for r in self._listed(jar)['projects']], ['lamp'], 'no refused request changed anything')
+        self.assertEqual(self._listed(jar, '?archived=1')['projects'], [])
+
+        other = self._own_account(881003)
+        theirs, _pairs = self._session(other)
+        for action in ('archive', 'copy'):
+            status, _pairs, body = self._account(other, theirs['csrf'], action, ['lamp'])
+            self.assertEqual(status, 200, body)
+        status, _pairs, body = self._account(other, theirs['csrf'], 'zip', ['lamp'])
+        self.assertEqual(status, 404, body)
+        self.assertEqual(self._listed(other)['projects'], [])
+        self.assertEqual([r['id'] for r in self._listed(jar)['projects']], ['lamp'], "another account cannot reach this one's project")
+
+    def test_a_project_named_like_an_action_can_still_be_opened(self):
+        jar = self._own_account(881005)
+        view, _pairs = self._session(jar)
+        self._save_to_account(jar, view['csrf'], [('copy', 'Copy'), ('zip', 'Zip')])
+        for pid in ('copy', 'zip'):
+            status, _pairs, body = self._req('GET', '/auth/projects/' + pid, headers={'Cookie': self._jar_header(jar)})
+            self.assertEqual(status, 200, body)
+            self.assertEqual(json.loads(body)['id'], pid)
+
+    def test_saving_an_archived_project_again_restores_it_on_every_path(self):
+        jar = self._own_account(881006)
+        view, _pairs = self._session(jar)
+        csrf = view['csrf']
+        self._save_to_account(jar, csrf, [('lamp', 'Lamp')])
+        self._account(jar, csrf, 'archive', ['lamp'])
+        # The record of the first save is gone (as after an older server version): the body still matches.
+        import auth
+        auth._db_call(lambda conn: conn.execute("DELETE FROM imports WHERE project_id = 'lamp'"))
+        again = self._save_to_account(jar, csrf, [('lamp', 'Lamp')])
+        self.assertEqual((again['unchanged'], again['restored']), (1, 1))
+        self.assertEqual(self._listed(jar)['live_total'], 1)
+        # An edited project saved while the old one is archived: a new live project, the archived one stays.
+        self._account(jar, csrf, 'archive', ['lamp'])
+        edited = {'id': 'lamp', 'name': 'Lamp', 'proj': {'id': 'lamp', 'name': 'Lamp', 'parts': [{'type': 'led'}], 'wires': []}}
+        headers = {'Cookie': self._jar_header(jar), 'Content-Type': 'application/json', 'X-CSRF-Token': csrf}
+        status, _pairs, body = self._req('POST', '/auth/projects/import', headers=headers, body=json.dumps({'csrf': csrf, 'projects': [edited]}).encode())
+        self.assertEqual((json.loads(body)['imported'], json.loads(body)['restored']), (1, 0), body)
+        self.assertEqual((self._listed(jar)['live_total'], self._listed(jar)['archived_total']), (1, 1))
+
+    def test_an_archived_project_past_its_30_days_cannot_be_opened(self):
+        import accountprojects
+        import auth
+        import time
+        jar = self._own_account(881007)
+        view, _pairs = self._session(jar)
+        self._save_to_account(jar, view['csrf'], [('lamp', 'Lamp')])
+        self._account(jar, view['csrf'], 'archive', ['lamp'])
+        long_ago = int(time.time()) - accountprojects.ARCHIVE_DAYS * 86400 - 5
+        auth._db_call(lambda conn: conn.execute("UPDATE owned_projects SET archived = ? WHERE project_id = 'lamp' AND archived IS NOT NULL", (long_ago,)))
+        status, _pairs, body = self._req('GET', '/auth/projects/lamp', headers={'Cookie': self._jar_header(jar)})
+        self.assertEqual(status, 404, body)
+        status, _pairs, body = self._account(jar, view['csrf'], 'zip', ['lamp'])
+        self.assertEqual(status, 404, body)
+        # Another account's request is enough for the hourly sweep to remove the row itself.
+        other = self._own_account(881008)
+        auth._archive_swept = 0.0
+        self._listed(other)
+        self.assertEqual(auth._db_call(lambda conn: conn.execute("SELECT COUNT(*) FROM owned_projects WHERE project_id = 'lamp' AND archived <= ?", (long_ago,)).fetchone()[0]), 0)
+        status, _pairs, body = self._account(jar, view['csrf'], 'zip', ['lamp'])
+        self.assertEqual(status, 404, body)
+        self.assertEqual(self._listed(jar, '?archived=1')['projects'], [])
+
+    def test_a_full_account_archive_asks_before_dropping(self):
+        import accountprojects
+        jar = self._own_account(881004)
+        view, _pairs = self._session(jar)
+        csrf = view['csrf']
+        names = [('p%02d' % n, 'P%02d' % n) for n in range(accountprojects.ARCHIVE_MAX + 1)]
+        for at in range(0, len(names), 40):
+            self._save_to_account(jar, csrf, names[at:at + 40])
+        status, _pairs, body = self._account(jar, csrf, 'archive', [pid for pid, _n in names[:accountprojects.ARCHIVE_MAX]])
+        self.assertEqual(status, 200, body)
+        last = names[-1][0]
+        status, _pairs, body = self._account(jar, csrf, 'archive', [last])
+        self.assertEqual(status, 409, body)
+        asked = json.loads(body)
+        self.assertEqual(asked['error'], 'archive_full')
+        self.assertEqual(len(asked['would_drop']), 1)
+        self.assertEqual([r['id'] for r in self._listed(jar)['projects']], [last], 'nothing changed without a yes')
+        status, _pairs, body = self._account(jar, csrf, 'archive', [last], confirm=True)
+        self.assertEqual(status, 200, body)
+        done = json.loads(body)
+        self.assertEqual((done['archived'], done['dropped']), ([last], [asked['would_drop'][0]['id']]))
+        self.assertEqual(self._listed(jar, '?archived=1')['total'], accountprojects.ARCHIVE_MAX)
+
     def test_import_is_idempotent_and_keeps_a_changed_body(self):
         jar, _old, _landed, _body = self._finish('github', '/')
         view, _pairs = self._session(jar)
@@ -935,6 +1148,11 @@ class AuthTests(unittest.TestCase):
             ('GET', '/auth/projects/lamp1'),
             ('POST', '/auth/logout'),
             ('POST', '/auth/projects/import'),
+            ('POST', '/auth/projects/archive'),
+            ('POST', '/auth/projects/restore'),
+            ('POST', '/auth/projects/purge'),
+            ('POST', '/auth/projects/copy'),
+            ('POST', '/auth/projects/zip'),
             ('POST', '/auth/google'),
             ('POST', '/auth/github/callback'),
         )

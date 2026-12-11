@@ -38,6 +38,7 @@ import base64, contextvars, hashlib, hmac, ipaddress, json, os, re, secrets, smt
 from email.message import EmailMessage
 from pathlib import Path
 
+import accountprojects
 import https
 
 LIVE_HOSTS = frozenset({'esp32lab.duckdns.org', 'opensourcebox.com'})
@@ -51,6 +52,7 @@ IMPORT_CAP = 1_000_000
 PROJECT_CAP = 100_000
 IMPORT_BATCH = 40
 PROJECT_MAX = 500
+ACTION_CAP = 16_000         # an action names ids only: 100 ids of 40 characters fit several times over
 CODE_MAX = 512
 NEXT_MAX = 512
 PLACE_RE = re.compile(r'[A-Za-z0-9_-]{1,32}')
@@ -681,7 +683,8 @@ def _rsa_pkcs1_sha256(n, e, message, signature):
 def _json_bytes(raw):
     try:
         return json.loads(raw.decode('utf-8'))
-    except (UnicodeError, json.JSONDecodeError, AttributeError):
+    except (UnicodeError, ValueError, AttributeError, RecursionError):
+        # RecursionError: a few thousand nested brackets, sent to make the parser fall over.
         return None
 
 
@@ -990,6 +993,7 @@ def _open_db():
         'user_id INTEGER NOT NULL, local_id TEXT NOT NULL, body_hash TEXT NOT NULL, '
         'project_id TEXT NOT NULL, PRIMARY KEY (user_id, local_id, body_hash))'
     )
+    accountprojects.migrate(conn)
     conn.execute(
         'CREATE TABLE IF NOT EXISTS email_codes ('
         'token_hash TEXT PRIMARY KEY, session_id TEXT NOT NULL, email TEXT NOT NULL, '
@@ -1364,9 +1368,18 @@ def import_projects(sid, token, items):
         if row is None or not row['user_id'] or not _ct_eq(row['csrf'], token or ''):
             return None
         user_id = row['user_id']
-        imported = unchanged = last_saved = 0
+        imported = unchanged = restored = last_saved = 0
         rejected = []
         now = int(time.time())
+
+        def revive(project_id):
+            # Saving a project that sits in the archive is asking for it back.
+            # It still counts as "unchanged" (the page checks that the counts add up); "restored"
+            # says how many of those came back.
+            return conn.execute(
+                'UPDATE owned_projects SET archived = NULL WHERE user_id = ? AND project_id = ? AND archived IS NOT NULL',
+                (user_id, project_id),
+            ).rowcount
         for item in items:
             parsed, reason = _project_item(item)
             if not parsed:
@@ -1382,6 +1395,7 @@ def import_projects(sid, token, items):
                 (user_id, local_id, digest),
             ).fetchone()
             if seen is not None:
+                restored += revive(seen['project_id'])
                 unchanged += 1
                 saved = conn.execute(
                     'SELECT updated FROM owned_projects WHERE user_id = ? AND project_id = ?',
@@ -1401,6 +1415,7 @@ def import_projects(sid, token, items):
             if current is not None and current['body_hash'] != digest:
                 stored_id = local_id[:31] + '-' + digest[:8]
             if current is not None and current['body_hash'] == digest:
+                restored += revive(local_id)
                 conn.execute(
                     'INSERT OR IGNORE INTO imports (user_id, local_id, body_hash, project_id) VALUES (?,?,?,?)',
                     (user_id, local_id, digest, local_id),
@@ -1417,6 +1432,7 @@ def import_projects(sid, token, items):
                 (user_id, stored_id),
             ).fetchone()
             if occupied is not None and occupied['body_hash'] == digest:
+                restored += revive(stored_id)
                 conn.execute(
                     'INSERT OR IGNORE INTO imports (user_id, local_id, body_hash, project_id) VALUES (?,?,?,?)',
                     (user_id, local_id, digest, stored_id),
@@ -1444,7 +1460,7 @@ def import_projects(sid, token, items):
             )
             imported += 1
             last_saved = max(last_saved, now)
-        return {'imported': imported, 'unchanged': unchanged, 'rejected': rejected, 'last_saved': last_saved}
+        return {'imported': imported, 'unchanged': unchanged, 'restored': restored, 'rejected': rejected, 'last_saved': last_saved}
     return _db_call(run)
 
 
@@ -1462,7 +1478,7 @@ def get_project(sid, project_id):
         if row is None or not row['user_id']:
             return None
         found = conn.execute(
-            'SELECT name, body, updated FROM owned_projects WHERE user_id = ? AND project_id = ?',
+            'SELECT name, body, updated, archived FROM owned_projects WHERE user_id = ? AND project_id = ?',
             (row['user_id'], project_id),
         ).fetchone()
         if found is None:
@@ -1478,22 +1494,80 @@ def get_project(sid, project_id):
             return None
         proj['id'] = project_id
         proj['name'] = found['name']
-        return {'id': project_id, 'name': found['name'], 'updated': found['updated'], 'proj': proj}
+        if accountprojects.is_expired(found['archived']):
+            return None
+        out = {'id': project_id, 'name': found['name'], 'updated': found['updated'], 'proj': proj}
+        if found['archived'] is not None:
+            out['archived'] = found['archived']
+        return out
     return _db_call(run)
 
 
-def list_projects(sid):
+ARCHIVE_SWEEP_S = 3600     # how often the archive of every account is cleared of expired projects
+_archive_swept = 0.0
+
+
+def _sweep_archive(conn):
+    """At most once an hour, on the back of an account request: no timer thread to look after."""
+    global _archive_swept
+    if time.monotonic() - _archive_swept < ARCHIVE_SWEEP_S and _archive_swept:
+        return
+    _archive_swept = time.monotonic()
+    try:
+        gone = accountprojects.purge_expired_all(conn)
+        if gone:
+            _log('archive sweep removed %d expired projects' % gone)
+    except sqlite3.Error:
+        _log('archive sweep could not run')
+
+
+def list_projects(sid, archived=False, bodies=False, offset=0, limit=None):
+    """This session's account projects: {'projects': [...], 'total': n, 'live_total': n,
+    'archived_total': n}. Live ones unless `archived`; with `bodies`, one page of rows that
+    carry their project. None when the store cannot be read."""
     def run(conn):
         row = _session_row(conn, sid)
         if row is None or not row['user_id']:
-            return []
-        rows = conn.execute(
-            'SELECT project_id, name, updated FROM owned_projects WHERE user_id = ? ORDER BY updated DESC, rowid DESC',
-            (row['user_id'],),
-        ).fetchall()
-        return [{'id': r['project_id'], 'name': r['name'], 'updated': r['updated']} for r in rows]
-    found = _db_call(run)
-    return found if found is not None else []
+            return {'projects': [], 'total': 0, 'live_total': 0, 'archived_total': 0}
+        _sweep_archive(conn)
+        return accountprojects.listing(conn, row['user_id'], archived=archived, bodies=bodies, offset=offset, limit=limit)
+    return _db_call(run)
+
+
+ACCOUNT_ACTIONS = ('archive', 'restore', 'purge', 'copy', 'zip')
+
+
+def change_projects(sid, token, action, ids, confirm=False):
+    """Archive, restore, delete for good or copy this session's account projects, or collect
+    them for a zip ({'items': [(name, project), ...]}: the caller builds the file, so the
+    store is not held meanwhile). Every other answer carries the account's two counts.
+
+    None when the session is not signed in or the request-forgery token does not match;
+    {'unavailable': True} when the store cannot be reached.
+    """
+    if action not in ACCOUNT_ACTIONS:
+        return None
+
+    def run(conn):
+        row = _session_row(conn, sid)
+        if row is None or not row['user_id'] or not _ct_eq(row['csrf'], token or ''):
+            return False
+        user_id = row['user_id']
+        if action == 'zip':
+            return {'items': accountprojects.zip_items(conn, user_id, ids)}
+        if action == 'archive':
+            done = accountprojects.archive(conn, user_id, ids, confirm=confirm)
+        elif action == 'restore':
+            done = {'restored': accountprojects.restore(conn, user_id, ids)}
+        elif action == 'purge':
+            done = {'purged': accountprojects.purge(conn, user_id, ids)}
+        else:
+            done = accountprojects.copy(conn, user_id, ids, project_max=PROJECT_MAX, project_cap=PROJECT_CAP)
+        return {**done, **accountprojects.totals(conn, user_id)}
+    done = _db_call(run)
+    if done is False:
+        return None
+    return done if done is not None else {'unavailable': True}
 
 
 def _origin_value(url):
@@ -2147,6 +2221,11 @@ def _account_denied():
     )
 
 
+def _query_int(query, key):
+    raw = (query.get(key) or [''])[0]
+    return int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 7 else None
+
+
 def _account_list(scope):
     if cross_site(scope):
         return _cross_site_rejected()
@@ -2156,7 +2235,71 @@ def _account_list(scope):
         return _json({'ok': False, 'error': 'store', 'message': view['message']}, 503)
     if not view.get('signed_in'):
         return _account_denied()
-    return _json({'projects': list_projects(sid)})
+    query = urllib.parse.parse_qs((scope.get('query_string') or b'').decode('latin-1')[:200])
+    found = list_projects(
+        sid,
+        archived=(query.get('archived') or [''])[0] == '1',
+        bodies=(query.get('bodies') or [''])[0] == '1',
+        offset=_query_int(query, 'offset') or 0,
+        limit=_query_int(query, 'limit'),
+    )
+    if found is None:
+        # Never an empty list here: it would read as "your account has no projects".
+        return _json({'ok': False, 'error': 'store', 'message': 'Your account could not be reached. Try again.'}, 503)
+    return _json(found)
+
+
+async def _handle_account_action(scope, receive, action):
+    """POST /auth/projects/<action>: {"ids": [...], "csrf": "...", "confirm": bool}."""
+    from starlette.concurrency import run_in_threadpool
+    if cross_site(scope):
+        return _cross_site_rejected()
+    body = await _read_body(receive, ACTION_CAP)
+    if body is None:
+        return _json({'ok': False, 'error': 'closed'}, 400)
+    if body is False:
+        return _json({'ok': False, 'error': 'size', 'message': 'That request is too large.'}, 413)
+    if _header(scope, 'content-type').split(';', 1)[0].strip().lower() != 'application/json':
+        return _json({'ok': False, 'error': 'type'}, 415)
+    # Who is asking comes before reading what they sent.
+    sid = _cookies(scope).get(COOKIE, '')
+    view = await run_in_threadpool(session_view, sid)
+    if view.get('unavailable'):
+        return _json({'ok': False, 'error': 'store', 'message': view['message']}, 503)
+    if not view.get('signed_in'):
+        return _account_denied()
+    parsed = _json_bytes(body)
+    if not isinstance(parsed, dict):
+        return _json({'ok': False, 'error': 'body'}, 400)
+    if not isinstance(parsed.get('ids'), list):
+        return _json({'ok': False, 'error': 'ids', 'message': 'Choose the projects first.'}, 400)
+    ids = accountprojects.clean_ids(parsed['ids'])
+    if ids is None:
+        return _json({'ok': False, 'error': 'batch', 'message': 'Choose at most %d projects at once.' % accountprojects.ACTION_BATCH}, 400)
+    token = _csrf_from(_header(scope, 'x-csrf-token'), parsed.get('csrf'))
+    # Off the event loop: a copy or a zip of a hundred projects takes long enough to stall every other visitor.
+    done = await run_in_threadpool(change_projects, sid, token, action, ids, parsed.get('confirm') is True)
+    if done is None:
+        return _json({'ok': False, 'error': 'csrf', 'message': 'Sign in again before changing the projects in your account.'}, 403)
+    if done.get('unavailable'):
+        return _json({'ok': False, 'error': 'store', 'message': 'Your account could not be reached. Try again.'}, 503)
+    if action == 'zip':
+        packed = await run_in_threadpool(accountprojects.build_zip, done['items'])
+        if not packed:
+            return _json({'ok': False, 'error': 'missing', 'message': 'Those projects are not in your account.'}, 404)
+        from starlette.responses import Response
+        return Response(packed, media_type='application/zip', headers={
+            'Content-Disposition': 'attachment; filename="projects.zip"',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            # Fewer than asked for means some were not found or could not be read.
+            'X-Projects-Included': str(len(done['items'])),
+        })
+    if action == 'archive' and done['would_drop']:
+        # Nothing was changed: the page asks the visitor, then sends the same request with "confirm".
+        return _json({'ok': False, 'error': 'archive_full', **done,
+                      'message': 'The archive is full. Archiving these removes the oldest archived projects for good.'}, 409)
+    return _json({'ok': True, **done})
 
 
 def _account_one(scope, raw_id):
@@ -2194,6 +2337,10 @@ def _dispatch(method, path, scope, receive):
         return _handle_email_start(scope, receive) if path.endswith('/start') else _handle_email_verify(scope, receive)
     if path == '/auth/projects' and method == 'GET':
         return _account_list(scope)
+    action = path[len('/auth/projects/'):] if path.startswith('/auth/projects/') else ''
+    if action in ACCOUNT_ACTIONS and method == 'POST':
+        # POST only, so a project whose id happens to be "copy" or "zip" can still be opened with GET.
+        return _handle_account_action(scope, receive, action)
     if path.startswith('/auth/projects/') and path != '/auth/projects/import' and method == 'GET':
         return _account_one(scope, path[len('/auth/projects/'):])
     if path == '/auth/google' and method == 'GET':
