@@ -263,6 +263,57 @@
     });
   }
 
+  // ---------------- where the tools live ----------------
+  /** A look can ask for the canvas tools in the project row by setting --hud-tools-place:row on <body>
+   * (css/afterglow/compact.css). They go there only while they fit: if the row would overflow, or squeeze the
+   * project name, they stay on the canvas. A marker keeps their place in the canvas for the way back. */
+  /** @type {Comment | null} */
+  let toolsHome = null;
+  /** @type {MutationObserver | null} */
+  let toolsWatch = null;
+  let toolsQueued = 0;
+  function rowFits(/** @type {HTMLElement} */ top) {
+    if (top.scrollWidth > top.clientWidth + 1) return false;
+    const name = doc.getElementById('projTitle');
+    return !name || name.scrollWidth <= name.clientWidth + 1 || name.clientWidth >= 120;
+  }
+  function placeTools() {
+    toolsQueued = 0;
+    const tools = /** @type {HTMLElement | null} */ (doc.querySelector('.canvas-tools')), top = doc.getElementById('top');
+    if (!tools || !top || !root.getComputedStyle) return;
+    const want = !phone() && root.getComputedStyle(doc.body).getPropertyValue('--hud-tools-place').trim() === 'row';
+    const inRow = tools.parentNode === top;
+    if (!want && !inRow) return;
+    const held = doc.activeElement && tools.contains(doc.activeElement) ? /** @type {HTMLElement} */ (doc.activeElement) : null;
+    const toCanvas = () => { if (toolsHome && toolsHome.parentNode) toolsHome.parentNode.insertBefore(tools, toolsHome.nextSibling); };
+    if (want) {
+      if (!inRow) {
+        if (!toolsHome) toolsHome = doc.createComment('canvas-tools');
+        if (!toolsHome.parentNode && tools.parentNode) tools.parentNode.insertBefore(toolsHome, tools);
+        const crumb = top.querySelector('.crumb');
+        top.insertBefore(tools, crumb ? crumb.nextSibling : top.firstChild);
+      }
+      if (!rowFits(top)) toCanvas();
+    } else toCanvas();
+    if (held && doc.activeElement !== held) held.focus();
+    if (toolsWatch) toolsWatch.takeRecords();
+  }
+  function queueTools() {
+    if (toolsQueued) return;
+    toolsQueued = root.requestAnimationFrame ? root.requestAnimationFrame(placeTools) : root.setTimeout(placeTools, 16);
+  }
+  function watchTools() {
+    placeTools();
+    root.addEventListener('resize', queueTools);
+    if (typeof MutationObserver !== 'function') return;
+    // The row's own contents change its fit (a longer project name, a chip, Sign out); so does the mode.
+    toolsWatch = new MutationObserver(queueTools);
+    const top = doc.getElementById('top');
+    if (top) toolsWatch.observe(top, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+    toolsWatch.observe(doc.body, { attributes: true, attributeFilter: ['class', 'data-hud-mode'] });
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(queueTools);
+  }
+
   function boot() {
     if (built) return;
     built = true;
@@ -272,6 +323,7 @@
     if (stage && root.HudBench3D) root.HudBench3D.mount(stage);
     if (stage && root.HudStimulus) root.HudStimulus.mount(stage);
     paintView();
+    watchTools();
 
     // The legacy collapse and reopen buttons would store "collapsed" for every interface. Here they only move the flyouts.
     doc.addEventListener('click', (e) => {

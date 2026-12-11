@@ -1,4 +1,4 @@
-// Afterglow desktop workbench: slim header rows, no second "Sign in", and the canvas tools on the bottom tray.
+// Afterglow desktop workbench: slim header rows, no second "Sign in", and icon-only canvas tools in the project row.
 // Static files only; /api and /auth are mocked.
 import { test, expect, type Page, type Route } from '@playwright/test';
 
@@ -49,7 +49,6 @@ async function reachable(page: Page) {
     return bad;
   }, TOOLS);
 }
-const overlap = (a: Box, b: Box) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 
 test('the header rows are slim and touch, and only the top bar offers Sign in', async ({ page }) => {
   const errors = await open(page, { width: 1440, height: 900 });
@@ -73,20 +72,6 @@ test('the header rows are slim and touch, and only the top bar offers Sign in', 
   expect(errors).toEqual([]);
 });
 
-for (const width of [860, 1024, 1200]) {
-  test('at ' + width + 'px the tools rest on the bottom tray and nothing covers them', async ({ page }) => {
-    const errors = await open(page, { width, height: 900 });
-    const tools = await box(page, '.canvas-tools'), dock = await box(page, '#dock'), stage = await box(page, '#stageWrap');
-    expect(tools.bottom).toBeLessThanOrEqual(dock.top);
-    expect(dock.top - tools.bottom).toBeLessThanOrEqual(8);
-    expect(tools.top - stage.top, 'the tools are in the lower half of the canvas').toBeGreaterThan(stage.height / 2);
-    expect(await reachable(page)).toEqual([]);
-    expect(overlap(tools, await box(page, '.hint'))).toBe(false);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    expect(errors).toEqual([]);
-  });
-}
-
 test('the text tools are icon-only, and each keeps its name and a tip', async ({ page }) => {
   await open(page, { width: 1440, height: 900 });
   const tools = await page.evaluate(() => Array.from(document.querySelectorAll('.canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button)')).map((b) => {
@@ -104,40 +89,76 @@ test('the text tools are icon-only, and each keeps its name and a tip', async ({
   await expect(page.getByRole('button', { name: 'Breadboard' })).toBeVisible();
 });
 
-for (const width of [1280, 1440, 1920]) test('at ' + width + 'px the tools share the line of the Code tabs, and step up when the tray opens', async ({ page }) => {
-  const errors = await open(page, { width, height: 1000 });
-  let tools = await box(page, '.canvas-tools'), dock = await box(page, '#dock');
-  expect(Math.abs((tools.top + tools.bottom) / 2 - (dock.top + dock.bottom) / 2)).toBeLessThanOrEqual(1);
-  expect(tools.left).toBeGreaterThanOrEqual(dock.right);
+const home = (page: Page) => page.evaluate(() => document.querySelector('.canvas-tools')!.parentElement!.id);
+
+for (const width of [1280, 1440, 1920]) test('at ' + width + 'px the tools are part of the project row', async ({ page }) => {
+  const errors = await open(page, { width, height: 900 });
+  await expect.poll(() => home(page)).toBe('top');
+  const tools = await box(page, '.canvas-tools'), row = await box(page, 'header#top');
+  expect(tools.top).toBeGreaterThanOrEqual(row.top - 0.5);
+  expect(tools.bottom).toBeLessThanOrEqual(row.bottom + 0.5);
   expect(await reachable(page)).toEqual([]);
-  // The tools still work from there.
+  // Nothing in the row is pushed out or laid over something else.
+  const row2 = await page.evaluate(() => {
+    const top = document.getElementById('top')!, kids = Array.from(top.querySelectorAll(':scope > *, .tb button')).filter((n) => (n as HTMLElement).offsetParent && getComputedStyle(n).position !== 'absolute');
+    const boxes = Array.from(top.children).filter((n) => (n as HTMLElement).offsetParent && getComputedStyle(n).position !== 'absolute').map((n) => ({ id: n.id || String(n.className), r: n.getBoundingClientRect() }));
+    const clash: string[] = [];
+    for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) if (boxes[a].r.left < boxes[b].r.right - 1 && boxes[b].r.left < boxes[a].r.right - 1) clash.push(boxes[a].id + ' / ' + boxes[b].id);
+    const name = document.getElementById('projTitle')!;
+    return { over: top.scrollWidth - top.clientWidth, out: kids.filter((n) => n.getBoundingClientRect().right > innerWidth + 0.5).length, clash, nameCut: name.scrollWidth - name.clientWidth, page: document.documentElement.scrollWidth - innerWidth };
+  });
+  expect(row2).toEqual({ over: 0, out: 0, clash: [], nameCut: 0, page: 0 });
+  // The tools still work from there, and the canvas under the row is free of them.
   await page.locator('#hudViewSwitch button', { hasText: /^sch$/i }).click();
   await expect.poll(() => page.evaluate(() => document.body.getAttribute('data-hud-view'))).toBe('sch');
   await page.locator('#hudViewSwitch button', { hasText: /^2d$/i }).click();
   await expect.poll(() => page.evaluate(() => document.body.getAttribute('data-hud-view'))).toBe('2d');
-  // Open the tray: it takes the full width, and the tools rest on top of it.
-  await page.locator('#hudDockToggle').click();
-  await expect.poll(() => page.evaluate(() => document.body.getAttribute('data-hud-dock'))).not.toBe('closed');
-  await expect.poll(async () => (await box(page, '#dock')).width).toBeGreaterThan(width - 40);
-  await expect.poll(async () => { const t = await box(page, '.canvas-tools'), d = await box(page, '#dock'); return d.top - t.bottom; }).toBeGreaterThanOrEqual(0);
-  tools = await box(page, '.canvas-tools'); dock = await box(page, '#dock');
-  expect(dock.top - tools.bottom).toBeLessThanOrEqual(8);
-  expect(await reachable(page)).toEqual([]);
-  expect(overlap(tools, await box(page, '.hint'))).toBe(false);
+  await page.locator('#hudPartsBtn').click();
+  await expect(page.locator('#palette')).toBeVisible();
+  await page.locator('#hudPartsBtn').click();
+  expect(await page.evaluate(() => document.querySelectorAll('#stageWrap .canvas-tools').length)).toBe(0);
   expect(errors).toEqual([]);
 });
 
-for (const width of [1024, 1440]) {
-  test('at ' + width + 'px the tools stay where they are while the compile strip shows', async ({ page }) => {
-    await open(page, { width, height: 1000 });
-    const before = await box(page, '.canvas-tools');
-    await page.evaluate(() => { document.getElementById('compileStrip')!.hidden = false; });
-    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.canvas-tools')!).transform)).toBe('none');
-    const after = await box(page, '.canvas-tools');
-    expect(Math.round(after.top)).toBe(Math.round(before.top));
-    expect(await reachable(page)).toEqual([]);
-  });
-}
+// Between the phone layout and 1280px the row sheds labels in steps, so the tools fit at some widths and not at
+// others. Wherever they land, they are whole and the row is not overfull.
+for (const width of [860, 1024, 1100, 1200]) test('at ' + width + 'px the tools are in the row or on the canvas, whole either way', async ({ page }) => {
+  const errors = await open(page, { width, height: 900 });
+  expect(['top', 'stageWrap']).toContain(await home(page));
+  if (width === 860) expect(await home(page)).toBe('stageWrap');
+  expect(await reachable(page)).toEqual([]);
+  expect(await page.evaluate(() => { const t = document.getElementById('top')!; return [t.scrollWidth - t.clientWidth, document.documentElement.scrollWidth - innerWidth]; })).toEqual([0, 0]);
+  expect(errors).toEqual([]);
+});
+
+test('the tools follow the room: a long project name, a narrower window, another mode', async ({ page }) => {
+  await open(page, { width: 1440, height: 900 });
+  await expect.poll(() => home(page)).toBe('top');
+  // A long name is cut short before the tools give way, but never below a readable width.
+  await page.evaluate(() => { document.getElementById('projTitle')!.textContent = 'Greenhouse monitor with soil probes, a pump relay and a very long name'; });
+  await expect.poll(() => page.evaluate(() => { const t = document.getElementById('top')!, n = document.getElementById('projTitle')!; return t.scrollWidth <= t.clientWidth + 1 && n.clientWidth >= 120; })).toBe(true);
+  // Narrow the window: the tools go back to the canvas, in their old place among its children. Widen: they return.
+  await page.setViewportSize({ width: 860, height: 900 });
+  await expect.poll(() => home(page)).toBe('stageWrap');
+  expect(await reachable(page)).toEqual([]);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect.poll(() => home(page)).toBe('top');
+  // The keyboard stays on a tool that moves with the bar.
+  await page.locator('#bUndo').focus();
+  await page.setViewportSize({ width: 860, height: 900 });
+  await expect.poll(() => home(page)).toBe('stageWrap');
+  expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe('bUndo');
+});
+
+test('the compile strip does not move tools that are in the row', async ({ page }) => {
+  await open(page, { width: 1440, height: 900 });
+  await expect.poll(() => home(page)).toBe('top');
+  const before = await box(page, '.canvas-tools');
+  await page.evaluate(() => { document.getElementById('compileStrip')!.hidden = false; });
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.canvas-tools')!).transform)).toBe('none');
+  expect(Math.round((await box(page, '.canvas-tools')).top)).toBe(Math.round(before.top));
+  expect(await reachable(page)).toEqual([]);
+});
 
 test('the sign-in window hands the keyboard back even when the click did not focus the button', async ({ page }) => {
   await open(page, { width: 1440, height: 900 });
@@ -154,5 +175,6 @@ test('a phone keeps its own layout', async ({ page }) => {
   const errors = await open(page, { width: 390, height: 844 });
   expect(await page.evaluate(() => document.body.classList.contains('m'))).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.querySelector('.canvas-tools')!.parentElement!.id)).toBe('stageWrap');
   expect(errors).toEqual([]);
 });
