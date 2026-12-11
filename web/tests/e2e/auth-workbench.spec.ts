@@ -26,7 +26,7 @@ const project = (index = 0, code = 'void setup() {}\nvoid loop() { delay(1000); 
   } };
 };
 
-async function install(page: Page, options: { signedIn?: boolean; seeds?: Saved[]; email?: boolean; sessionFailure?: boolean } = {}) {
+async function install(page: Page, options: { signedIn?: boolean; seeds?: Saved[]; email?: boolean; sessionFailure?: boolean; switches?: string } = {}) {
   const model: Model = {
     signedIn: !!options.signedIn, emailEnabled: options.email !== false, sessionFailure: !!options.sessionFailure,
     importFailure: '', sendFailure: false, sessionRequests: 0, sendRequests: 0, uploads: [],
@@ -45,7 +45,7 @@ async function install(page: Page, options: { signedIn?: boolean; seeds?: Saved[
     if (!['localhost', '127.0.0.1'].includes(url.hostname)) return route.abort();
     if (request.resourceType() === 'document' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const response = await route.fetch();
-      const body = (await response.text()).replace('<head>', '<head><meta name="cl-auth" content="1">');
+      const body = (await response.text()).replace('<head>', '<head><meta name="cl-auth" content="1">' + (options.switches ? '<meta name="features" content="' + options.switches + '">' : ''));
       return route.fulfill({ response, body });
     }
     if (url.pathname === '/auth/session') {
@@ -57,6 +57,16 @@ async function install(page: Page, options: { signedIn?: boolean; seeds?: Saved[
         providers: { google: true, github: true, email: model.emailEnabled },
         limits: { import_batch: 40, import_bytes: 1000000, project_bytes: 100000 },
       } });
+    }
+    if (url.pathname === '/auth/google') {
+      // What the server does after the provider says yes: back to `next` with the flag, keeping a plain "#name".
+      // The real server rule is tested in auth_test.py; this stand-in lets the page and home page half run here.
+      model.next = url.searchParams.get('next') || '/';
+      model.signedIn = true;
+      const next = new URL(model.next, url.origin); next.searchParams.set('auth_error', 'ok');
+      const place = /^#[A-Za-z0-9_-]{1,32}$/.test(next.hash) ? next.hash : '';
+      // The server answers 302. A redirect made here would skip this route for the next page, so a tiny page moves on instead.
+      return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script>location.replace(' + JSON.stringify(next.pathname + next.search + place) + ')</script>' });
     }
     if (url.pathname === '/auth/email/start') {
       model.sendRequests++;
@@ -309,5 +319,36 @@ test('email delivery errors retain the address and a pending code survives a pag
   await page.locator('#authEmailChange').click();
   await expect(page.locator('#authEmailForm')).toBeVisible();
   await expect(page.locator('#authEmailAddress')).toHaveValue('learner@example.test');
+  expect(model.errors).toEqual([]);
+});
+
+test('signing in from the editor comes back to the editor, not the home page', async ({ page }) => {
+  const seed = project();
+  const model = await install(page, { seeds: [seed], switches: 'home=1' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?ui=6&resume=0&p=' + seed.id);
+  await page.waitForFunction(() => !!(window as AuthWindow).app?.proj);
+  // A first visit opens on the home page; the visitor goes on to the editor and builds.
+  await expect(page.locator('#homeTitle')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#workbench'; });
+  await expect(page.locator('#homeTitle')).toBeHidden();
+  const target = await page.evaluate(() => (window as unknown as { clAuth: { returnTarget(): string } }).clAuth.returnTarget());
+  expect(target).toBe('/?ui=6&resume=0&p=' + seed.id + '#workbench');
+  // An address that is not a plain name is not passed on.
+  expect(await page.evaluate(() => {
+    history.replaceState(null, '', location.pathname + location.search + '#a/b<c>');
+    const t = (window as unknown as { clAuth: { returnTarget(): string } }).clAuth.returnTarget();
+    history.replaceState(null, '', location.pathname + location.search + '#workbench');
+    return t;
+  })).toBe('/?ui=6&resume=0&p=' + seed.id);
+  await page.waitForFunction(() => (window as unknown as { clAuth: { getState(): { status: string } } }).clAuth.getState().status === 'ready');
+  await page.evaluate(() => (window as unknown as { clAuth: { begin(p: string, b: HTMLElement): void } }).clAuth.begin('google', document.createElement('button')));
+  await page.waitForURL(/auth_error=ok/);
+  await page.waitForFunction(() => !!(window as AuthWindow).app?.proj && (window as unknown as { clAuth: { getState(): { signed_in: boolean } } }).clAuth.getState().signed_in);
+  await page.waitForFunction(() => !/auth_error/.test(location.search));
+  expect(model.next).toBe(target);
+  expect(new URL(page.url()).hash).toBe('#workbench');
+  await expect(page.locator('#homeTitle')).toBeHidden();
+  expect(await page.evaluate(() => (window as AuthWindow).app.proj.id)).toBe(seed.id);
   expect(model.errors).toEqual([]);
 });

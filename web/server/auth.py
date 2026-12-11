@@ -53,6 +53,7 @@ IMPORT_BATCH = 40
 PROJECT_MAX = 500
 CODE_MAX = 512
 NEXT_MAX = 512
+PLACE_RE = re.compile(r'[A-Za-z0-9_-]{1,32}')
 EMAIL_CODE_S = 600
 EMAIL_RESEND_S = 60
 EMAIL_ATTEMPTS = 5
@@ -1828,7 +1829,10 @@ def _with_flag(nxt, flag):
     query = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
     query = [(k, v) for k, v in query if k not in ('auth_error', 'signin')]
     query.append(('auth_error', flag))
-    return urllib.parse.urlunsplit(('', '', parts.path, urllib.parse.urlencode(query), ''))
+    # The part after "#" names the view the visitor was in (workbench, learn, ...). The browser never sends
+    # it, so the page puts it in `next`; only a plain name goes back out, anything else is dropped.
+    place = parts.fragment if PLACE_RE.fullmatch(parts.fragment) else ''
+    return urllib.parse.urlunsplit(('', '', parts.path, urllib.parse.urlencode(query), place))
 
 
 async def _read_body(receive, limit):
