@@ -89,6 +89,14 @@
     out.push([b.x, by + lift, b.z], [b.x, by, b.z]);
     return out;
   }
+  /** One sRGB channel, 0 to 1, as the linear value the renderer lights with. @param {number} v */
+  const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  /**
+   * A palette colour as linear [r, g, b]. The renderer encodes to sRGB on output, so a palette value used
+   * as it is would be encoded twice and come out pale.
+   * @param {number} hex 0xRRGGBB as picked in the 2D editor @returns {number[]}
+   */
+  function cableColor(hex) { return [toLinear(((hex >> 16) & 255) / 255), toLinear(((hex >> 8) & 255) / 255), toLinear((hex & 255) / 255)]; }
   /** Current markers on a cable of this length. @param {number} lenMm */
   function pulseCount(lenMm) { return clamp(Math.round(lenMm / 9), 2, 8); }
   /** Marker speed in mm/s: faster with more current, on a log scale so microamps still move. @param {number} mA */
@@ -125,7 +133,7 @@
       const pts = curve.getSpacedPoints(n), frames = curve.computeFrenetFrames(n, false);
       const table = new Float32Array((n + 1) * 3);
       const base = pos.length / 3, tri0 = idx.length / 3;
-      c.setHex(w.color);
+      const rgb = cableColor(w.color);
       for (let i = 0; i <= n; i++) {
         const p = pts[i], N = frames.normals[i], B = frames.binormals[i];
         table[i * 3] = p.x; table[i * 3 + 1] = p.y; table[i * 3 + 2] = p.z;
@@ -134,7 +142,7 @@
           const nx = cs * N.x + sn * B.x, ny = cs * N.y + sn * B.y, nz = cs * N.z + sn * B.z;
           pos.push(p.x + nx * TUBE_R, p.y + ny * TUBE_R, p.z + nz * TUBE_R);
           nor.push(nx, ny, nz);
-          col.push(c.r, c.g, c.b);
+          col.push(rgb[0], rgb[1], rgb[2]);
         }
       }
       for (let i = 0; i < n; i++) {
@@ -175,13 +183,15 @@
       group.add(pin, housing);
       bin.track(pin); bin.track(housing);
 
-      // Current markers. Unlit and outside tone mapping, so the two signal colours stay exact.
+      // Current markers. Unlit and outside tone mapping; with the colours made linear like the cables',
+      // the two signal colours reach the screen as written.
       pulses = new T.InstancedMesh(bin.track(new T.SphereGeometry(0.95, 10, 8)), bin.track(new T.MeshBasicMaterial({ toneMapped: false })), pulseTotal);
       pulses.frustumCulled = false;
       const m = pulses.instanceMatrix.array;
       m.fill(0);
       list.forEach((w, i) => {
-        c.setHex(w.power ? POWER : SIGNAL);
+        const rgb = cableColor(w.power ? POWER : SIGNAL);
+        c.setRGB(rgb[0], rgb[1], rgb[2]);
         for (let k = 0; k < wires[i].count; k++) pulses.setColorAt(wires[i].first + k, c);
       });
       pulses.instanceColor.needsUpdate = true;
@@ -258,6 +268,6 @@
   }
 
   Lab3D.buildWires = buildWires;
-  Lab3D.wireMath = { controlPoints: controlPoints, pulseCount: pulseCount, pulseSpeed: pulseSpeed, CONN_H: CONN_H, SIGNAL: SIGNAL, POWER: POWER, MIN_MA: MIN_MA };
+  Lab3D.wireMath = { controlPoints: controlPoints, cableColor: cableColor, pulseCount: pulseCount, pulseSpeed: pulseSpeed, CONN_H: CONN_H, SIGNAL: SIGNAL, POWER: POWER, MIN_MA: MIN_MA };
   if (typeof module !== 'undefined' && module && module.exports) module.exports = Lab3D.wireMath;
 })(typeof window !== 'undefined' ? window : globalThis);
