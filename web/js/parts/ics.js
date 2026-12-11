@@ -191,7 +191,9 @@
         cx.add({ kind: 'R', a: v, b: g, r: 5 / 0.0007, main: true }, p);
         for (const k of [1, 2]) cx.add({ kind: 'OA', p: cx.node(p, 'IN' + k + '+'), n: cx.node(p, 'IN' + k + '-'), o: cx.node(p, 'OUT' + k), vp: v, vn: g, oc, a: 2e4, ro: oc ? 45 : 20, hi: 1.5, lo: 0.02, snk: oc ? undefined : LM358_SNK, tag: 'oa' + k }, p);
       },
-      readout(p, cx) { return [1, 2].map((k) => `OUT${k}=${fmt(cx.pinV(p, 'OUT' + k) - cx.pinV(p, 'GND'), 'V')}`).join(' · ') + (oc ? ' (open collector: add a pull-up)' : ''); },
+      // outputs are shown against circuit ground (the Scope / DMM reference): on a ±9 V split supply the V− pin sits at −9 V, and OUT − V−
+      // would read 23 V for a 14 V output (and 9 V for an idle 0 V one). A lifted V− pin is reported separately.
+      readout(p, cx) { const vg = cx.pinV(p, 'GND'); return [1, 2].map((k) => 'OUT' + k + '=' + fmt(cx.pinV(p, 'OUT' + k), 'V')).join(' · ') + (Math.abs(vg) > 0.05 ? ' · V−=' + fmt(vg, 'V') : '') + (oc ? ' (open collector: add a pull-up)' : ''); },
       warn(p, cx) { if (cx.pinV(p, 'VCC') - cx.pinV(p, 'GND') > 32) return 'supply above 32 V!'; },
     }, { bom: () => ({ key: type, name: label + ' (DIP-8)', q }) });
   }

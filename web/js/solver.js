@@ -201,7 +201,10 @@
       }
     }
 
+    // anneal: after 12 iterations shrink the per-iteration node-voltage step limit (0.6 V → 0.02 V) so a Newton limit cycle
+    // (the clamped step flipping sign every iteration, far from any solution) is forced to settle instead of burning all maxIter
     _newton(x, h, dc, maxIter) {
+      const anneal = this._anneal;
       const n = this.size, A = this._A, z = this._z;
       for (const e of this.el) if (e.kind === 'OA') e._uIt = undefined;
       let ok = false, it = 0;
@@ -213,7 +216,7 @@
         for (let i = 0; i < n; i++) {
           let d = xn[i] - x[i];
           if (i < this.n - 1) {           // node voltages: damp big steps (junction limiting)
-            const lim = 0.6;
+            const lim = anneal && it > 12 ? Math.max(0.02, 0.6 * Math.pow(0.93, it - 12)) : 0.6;
             if (d > lim) d = lim; else if (d < -lim) d = -lim;
           }
           x[i] += d; maxd = Math.max(maxd, Math.abs(d) / (1 + Math.abs(x[i]) * 1e-3));
@@ -244,12 +247,32 @@
       const Y = (nd) => (nd > 0 ? y[nd - 1] : 0), t = Math.tanh(u), dv = (e.a || 2e4) * (1 - t * t);
       return 1 + dv * (Y(e.p) - Y(e.n)) < 0;
     }
+    // A failed Newton solve used to be kept as the circuit state: garbage node voltages (far outside the rails) that the next
+    // step then started from, so one bad solve (e.g. stale state carried over a netlist rebuild) could fail forever.
+    // Now a failure is retried from a clean start (all nodes 0 V, then with the annealed step limit) and, if nothing converges,
+    // the last converged solution is kept instead of the garbage.
     solve(h = 1e-4, dc = false, maxIter = 120) {
       this._index();
       const n = this.size;
       if (!this._A || this._A.length !== n * n) { this._A = new Float64Array(n * n); this._z = new Float64Array(n); }
       this._tEval = dc ? this.t : this.t + h;
-      const x0 = this.x.slice();
+      const start = this.x.slice();
+      let r = this._solveFrom(start, h, dc, maxIter, false);
+      if (!r.ok) {
+        const zero = new Float64Array(n);
+        for (const [xs, ann] of [[start, true], [zero, false], [zero, true]]) {
+          const rr = this._solveFrom(xs.slice(), h, dc, maxIter, ann);
+          if (rr.ok) { r = rr; break; }
+        }
+      }
+      if (r.ok) this._good = r.x.slice();
+      else r = { x: this._good && this._good.length === n ? this._good.slice() : new Float64Array(n), ok: false, it: r.it };
+      this._anneal = false;
+      this.x = r.x; this.converged = r.ok; this.iters = r.it;
+      return r.ok;
+    }
+    _solveFrom(x0, h, dc, maxIter, anneal) {
+      this._anneal = anneal;
       const oas = this.el.filter((e) => e.kind === 'OA' && !e.oc && e.o > 0);
       for (const e of oas) e._force = 0;
       let r = this._newton(x0.slice(), h, dc, maxIter);
@@ -279,8 +302,7 @@
         }
         for (const e of oas) { e._force = 0; e._u = this._oaU(e, r.x); }
       }
-      this.x = r.x; this.converged = r.ok; this.iters = r.it;
-      return r.ok;
+      return r;
     }
     // advance transient by h: solve, then latch capacitor voltages
     step(h) {
