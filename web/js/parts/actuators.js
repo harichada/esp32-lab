@@ -249,7 +249,14 @@
       const st = cx.state(p), g = cx.node(p, '-'), on = st.on || [];
       cx.add({ kind: 'R', a: cx.node(p, '+'), b: g, r: 5 / 0.002, main: true }, p);
       ['IN1', 'IN2', 'IN3', 'IN4'].forEach((n) => cx.add({ kind: 'R', a: cx.node(p, n), b: g, r: 3.3e3 }, p));   // 2.7k base resistor + LED
-      st.oe = ['A', 'B', 'C', 'D'].map((o, k) => (on[k] ? cx.add({ kind: 'R', a: cx.node(p, o), b: g, r: 1.0 }, p) : null));
+      // each ON output is a Darlington sink: VCE(sat) ≈ 0.9 V @100 mA, 1.0 V @200 mA, 1.2 V @350 mA (TI ULN2003A typ) —
+      // modelled as a junction (≈0.70 V @100 mA) plus 1.4 Ω; the series R is what st.oe reads the channel current from
+      st.oe = ['A', 'B', 'C', 'D'].map((o, k) => {
+        if (!on[k]) return null; const x = cx.inode ? cx.inode() : 0;
+        if (!(x > 0)) return cx.add({ kind: 'R', a: cx.node(p, o), b: g, r: 5.0 }, p);
+        cx.add({ kind: 'D', a: cx.node(p, o), k: x, is: 1.7e-13, n: 1 }, p);
+        return cx.add({ kind: 'R', a: x, b: g, r: 1.4 }, p);
+      });
     },
     measure(p, cx, dt) { const st = cx.state(p); st.io = (st.oe || []).map((e) => (e ? Math.abs(cx.I(e)) : 0)); if (burnCheck(st, st.io.some((i) => i > 0.7), dt, 0.3)) cx.log(`💥 ${p.id} ULN2003 channel burned (> 500 mA)`); },
     readout(p, cx) { const st = cx.state(p); return 'outputs ' + (st.on || []).map((o, i) => 'ABCD'[i] + (o ? '●' : '○')).join(' ') + ' · ' + (st.io || []).map((i) => fmt(i, 'A')).join(' '); },

@@ -144,6 +144,7 @@
       const cx = {
         node: (p, name) => { const n = self.pinNet.get(p.id + ':' + name); return n === undefined || n < 0 ? 0 : n; },
         add: (e, p) => { C.add(e); owner.set(e, p.id); if (e.main) mains.set(p.id, e); if (e.kind === 'C') { const k = p.id + ':' + (e.idx = (e.idx || 0)); e._key = p.id; e.vprev = self._capV.get(p.id) || 0; } return e; },
+        inode: () => C.n++,   // private internal node for a part's sub-circuit (e.g. the TIP120 Darlington's middle node)
         join() {}, markGround() {},
         esp: (p) => self.espRuntime(p), state: (p) => self.partState(p),
         probe: (p, node) => { self.probes[P.scopeChannel(p.props.ch)] = node; },

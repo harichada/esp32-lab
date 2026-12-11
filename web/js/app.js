@@ -1729,7 +1729,7 @@ async function fetchRetry(u, o, n = 4) {
         let v = inp.type === 'checkbox' ? inp.checked : inp.value;
         if (inp.type === 'range') v = inp.dataset.log ? Math.pow(10, +v) : +v; else if (inp.dataset.t === 'num') v = +v;
         if (inp.type !== 'range') app.editor.push(); else beforeEdit();
-        p.props[k] = v; app.sim.dirty = true; app.editor.refreshDynamic(); if (inp.type !== 'range') app.editor.render(); autosave();
+        p.props[k] = v; const reload = !!(d.onProp && d.onProp(p, k, v)); app.sim.dirty = true; app.editor.refreshDynamic(); if (inp.type !== 'range') app.editor.render(); autosave(); if (reload) renderInspector(sel);
       });
     });
     $('#iRot').onclick = () => app.editor.rotateSel();
@@ -2415,7 +2415,7 @@ async function fetchRetry(u, o, n = 4) {
     setupViewToggle();
     app.cmd = { run: startRun, stop: stopRun, restart: () => { stopRun(); startRun(); }, save, projects: projectsDialog, loadExample, makeCopy: () => makeCopy(false), toast, download, view3d: () => setViewMode('3d'), view2d: () => setViewMode('2d'), viewSch: () => setViewMode('schematic'),
       // The same steps as an Inspector slider: used by the Glass HUD's environment controls.
-      setProp: (id, k, v) => { const q = app.proj && app.proj.parts.find((x) => x.id === id); if (!q || !q.props || !Object.prototype.hasOwnProperty.call(q.props, k)) return false; if (beforeEdit() === false) return false; const t = app.proj.parts.find((x) => x.id === id); if (!t) return false; t.props[k] = v; app.sim.dirty = true; app.editor.refreshDynamic(); autosave(); return true; } };
+      setProp: (id, k, v) => { const q = app.proj && app.proj.parts.find((x) => x.id === id); if (!q || !q.props || !Object.prototype.hasOwnProperty.call(q.props, k)) return false; if (beforeEdit() === false) return false; const t = app.proj.parts.find((x) => x.id === id); if (!t) return false; t.props[k] = v; { const d = P.T[t.type]; if (d && d.onProp) d.onProp(t, k, v); } app.sim.dirty = true; app.editor.refreshDynamic(); autosave(); return true; } };
     $('#cbOrtho').checked = clStorage.local.getItem('esp32lab.ortho') !== '0'; app.editor.ortho = $('#cbOrtho').checked; $('#cbOrtho').onchange = (e) => { app.editor.ortho = e.target.checked; clStorage.local.setItem('esp32lab.ortho', e.target.checked ? '1' : '0'); };
     app.editor.setHint();
     $('#code').addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); if (!beforeEdit()) return; const t = e.target, s = t.selectionStart; t.setRangeText('  ', s, t.selectionEnd, 'end'); syncCode(); autosave(); } });

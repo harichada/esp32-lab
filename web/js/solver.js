@@ -10,8 +10,10 @@
  *   C  {a,b,c}                    capacitor (BE companion in transient, open in DC unless dcShort)
  *   D  {a,k,is,n,rs?,bv?}         Shockley diode (+ optional reverse breakdown bv for zener)
  *   Q  {c,b,e,type:'npn'|'pnp', is, bf, br}   Ebers-Moll transport model
- *   M  {d,g,s,type:'n'|'p', vth, k, lambda}   square-law MOSFET
- *   LDO {in,out,gnd,vreg,drop}    behavioural regulator: Vout = clamp(Vin - drop, 0, vreg), current drawn from VIN
+ *   M  {d,g,s,type:'n'|'p', vth, k, lambda, theta?}   square-law MOSFET; theta (1/V) = mobility degradation, Id/(1+theta·Vov),
+ *                                 which acts like a fixed series resistance theta/k in the linear region (trench power FETs)
+ *   LDO {in,out,gnd,vreg,drop,ilim?} behavioural regulator: Vout = clamp(Vin - drop, 0, vreg), current drawn from VIN;
+ *                                 ilim (A) = output current limit: past it the output becomes a constant-current source (short circuit)
  *   G  {a,b,g}                    conductance (stamped like R)
  *   OA {p,n,o,vp,vn,a,ro,hi,lo,oc} behavioural op-amp / comparator output (tanh-limited between rails; oc = open collector).
  *                                 The output stage is memoryless, so a regenerative (positive-feedback) loop has an extra,
@@ -146,11 +148,12 @@
             let vgs = s * (V(e.g) - V(so)), vds = s * (V(d) - V(so));
             let swap = false;
             if (vds < 0) { swap = true; [d, so] = [so, d]; vgs = s * (V(e.g) - V(so)); vds = -vds; }
-            const vov = vgs - e.vth, lam = e.lambda || 0.01;
+            const vov = vgs - e.vth, lam = e.lambda || 0.01, th = e.theta || 0;
             let id = 0, gm = 0, gds = 0;
             if (vov > 0) {
               if (vds < vov) { id = e.k * (vov * vds - vds * vds / 2) * (1 + lam * vds); gm = e.k * vds * (1 + lam * vds); gds = e.k * (vov - vds) * (1 + lam * vds) + e.k * (vov * vds - vds * vds / 2) * lam; }
               else { id = 0.5 * e.k * vov * vov * (1 + lam * vds); gm = e.k * vov * (1 + lam * vds); gds = 0.5 * e.k * vov * vov * lam; }
+              if (th > 0) { const D = 1 + th * vov; gm = gm / D - id * th / (D * D); gds /= D; id /= D; }   // mobility degradation
             }
             gds += 1e-9;
             // id flows d -> s (n-type sense). Linearize: id = id0 + gm*(dvgs) + gds*(dvds)
@@ -167,11 +170,17 @@
             const raw = vin - e.drop;
             let vt, dv;
             if (raw >= e.vreg) { vt = e.vreg; dv = 0; } else if (raw > 0) { vt = raw; dv = 1; } else { vt = 0; dv = 0; }
-            // equation: V(out)-V(gnd) - dv*(Vin - Vgnd) = vt - dv*vin
-            if (e.out > 0) addAr(k, e.out - 1, 1);
-            if (e.gnd > 0) addAr(k, e.gnd - 1, -1 + dv);
-            if (e.in > 0) addAr(k, e.in - 1, -dv);
-            z[k] += vt - dv * vin;
+            // current limit: a regulated output that would source more than ilim becomes a constant-current source; it goes back
+            // to regulating once the limited current lifts the output above the voltage it would regulate to (load removed)
+            if (e.ilim > 0) { const j = x[k] || 0, vo = V(e.out) - V(e.gnd); if (!e._cl && j > e.ilim) e._cl = true; else if (e._cl && vo > vt + 1e-6) e._cl = false; } else e._cl = false;
+            if (e._cl) { addAr(k, k, 1); z[k] += e.ilim; }
+            else {
+              // equation: V(out)-V(gnd) - dv*(Vin - Vgnd) = vt - dv*vin
+              if (e.out > 0) addAr(k, e.out - 1, 1);
+              if (e.gnd > 0) addAr(k, e.gnd - 1, -1 + dv);
+              if (e.in > 0) addAr(k, e.in - 1, -dv);
+              z[k] += vt - dv * vin;
+            }
             // branch current j leaves IN, enters OUT
             if (e.out > 0) addAr(e.out - 1, k, -1);
             if (e.in > 0) addAr(e.in - 1, k, 1);

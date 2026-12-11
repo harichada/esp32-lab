@@ -49,13 +49,20 @@
     svg(p, st) { st = st || {}; return to220([0, 10, 20], 'TIP120', 'NPN DARL.', Math.max(0, ((st.tj || 25) - 70) / 120)) + (st.burned ? smoke(10, -62) : '') + dots(this.pins(p)) + lbls(['B', 'C', 'E'], [0, 10, 20], 10) + K.plbl(10, -64, `${Math.round(st.tj || 25)}°C`); },
     stamp(p, cx) {
       if (cx.state(p).burned) return; const c = cx.node(p, 'C'), b = cx.node(p, 'B'), e = cx.node(p, 'E');
-      // single-transistor equivalent: β ≈ 1000, Vbe(on) ≈ 1.3–1.4 V (two junctions)
-      cx.add({ kind: 'Q', type: 'npn', c, b, e, is: 2e-25, bf: 1000, br: 2, main: true }, p);
-      cx.add({ kind: 'R', a: b, b: e, r: 8e3 }, p);   // internal R1/R2 bleeders
+      // real Darlington pair (onsemi TIP120): driver Q1 feeds the base of output Q2 through an internal node, so VCE(sat) can never
+      // drop below Q2's VBE (≈ 0.8–1.0 V @1–3 A) and VBE(on) is two junctions (≈ 1.4–1.6 V). Internal R1 ≈ 8 kΩ, R2 ≈ 120 Ω.
+      const x = cx.inode ? cx.inode() : 0, st = cx.state(p);
+      if (x > 0) {
+        st.q1 = cx.add({ kind: 'Q', type: 'npn', c, b, e: x, is: 1.4e-13, bf: 60, br: 2 }, p);
+        cx.add({ kind: 'Q', type: 'npn', c, b: x, e, is: 1.6e-14, bf: 40, br: 2, main: true }, p);
+        cx.add({ kind: 'R', a: b, b: x, r: 8e3 }, p); cx.add({ kind: 'R', a: x, b: e, r: 120 }, p);
+      } else {   // host without internal nodes: single-transistor equivalent
+        st.q1 = null; cx.add({ kind: 'Q', type: 'npn', c, b, e, is: 2e-25, bf: 1000, br: 2, main: true }, p); cx.add({ kind: 'R', a: b, b: e, r: 8e3 }, p);
+      }
       cx.add({ kind: 'D', a: e, k: c, is: 1e-11, n: 1.6 }, p);   // built-in flyback diode
     },
     measure(p, cx, dt) {
-      const st = cx.state(p), e = cx.main(p); if (!e) return; const r = cx.I(e); st.ic = r.ic; st.ib = r.ib; st.vce = cx.V(e.c) - cx.V(e.e); st.pd = Math.max(0, r.ic * st.vce);
+      const st = cx.state(p), e = cx.main(p); if (!e) return; const r = cx.I(e), r1 = st.q1 ? cx.I(st.q1) : null; st.ic = r.ic + (r1 ? r1.ic : 0); st.ib = r1 ? r1.ib : r.ib; st.vce = cx.V(e.c) - cx.V(e.e); st.pd = Math.max(0, st.ic * st.vce);
       const rth = p.props.heatsink ? 4 : 62.5, tgt = 25 + st.pd * rth; st.tj = (st.tj || 25) + (tgt - (st.tj || 25)) * (1 - Math.exp(-dt / 4));
       if (burnCheck(st, st.tj > 175 || r.ic > 8, dt, 0.1)) cx.log(`💥 ${p.id} TIP120 burned (Tj ${Math.round(st.tj)}°C)`);
     },

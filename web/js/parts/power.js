@@ -16,7 +16,7 @@
         const st = cx.state(p), g = cx.node(p, 'GND'), vi = cx.node(p, 'IN');
         cx.add({ kind: 'R', a: vi, b: g, r: o.vq }, p);   // quiescent current
         if (st.burned || st.shut) { cx.add({ kind: 'G', a: cx.node(p, 'OUT'), b: g, g: 1e-9 }, p); return; }
-        cx.add({ kind: 'LDO', in: vi, out: cx.node(p, 'OUT'), gnd: g, vreg: o.vout, drop: o.drop, main: true }, p);
+        cx.add({ kind: 'LDO', in: vi, out: cx.node(p, 'OUT'), gnd: g, vreg: o.vout, drop: o.drop, ilim: o.isc, main: true }, p);   // isc: internal short-circuit current limit
       },
       measure(p, cx, dt) {
         const st = cx.state(p), e = cx.main(p), vin = cx.pinV(p, 'IN') - cx.pinV(p, 'GND');
@@ -25,7 +25,6 @@
         const was = !!st.shut; if (st.tj > 150) st.shut = true; else if (st.tj < 125) st.shut = false; st.shut = !!st.shut;
         if (st.shut !== was) { cx.log(st.shut ? `🔥 ${p.id} thermal shutdown (Tj ${Math.round(st.tj)}°C, ${fmt(st.pd, 'W')})` : `${p.id} cooled down, output back on`); st.__dirty = true; }
         if (burnCheck(st, vin > o.vmax, dt, 0.05)) cx.log(`💥 ${p.id} destroyed: VIN ${fmt(vin, 'V')} > ${o.vmax} V`);
-        if (i > o.ilim) st.i = o.ilim;   // current-limit (approximate)
       },
       tick(p, c) { const st = c.state(p); if (st.__dirty) { st.__dirty = false; return true; } return false; },
       readout(p, cx) { const st = cx.state(p); return `Vout ${fmt(st.vout || 0, 'V')} · Iout ${fmt(st.i || 0, 'A')} · Pd ${fmt(st.pd || 0, 'W')} · Tj ${Math.round(st.tj || 25)}°C`; },
@@ -38,12 +37,12 @@
     }, { bom: o.bom });
   }
   linReg('lm7805', {
-    label: 'Regulator LM7805 5 V 1.5 A (TO-220)', short: 'LM7805', vout: 5, drop: 2.0, ilim: 1.5, vmax: 35, vq: 1.5e3, rth: 65, rthHs: 12, tau: 6, lblY: -64,
+    label: 'Regulator LM7805 5 V 1.5 A (TO-220)', short: 'LM7805', vout: 5, drop: 2.0, ilim: 1.5, isc: 2.1, vmax: 35, vq: 1.5e3, rth: 65, rthHs: 12, tau: 6, lblY: -64,
     pins: ['IN', 'GND', 'OUT'], art: (p, st, hot) => to220([0, 10, 20], 'L7805CV', '5V 1.5A', hot) + (p.props.heatsink ? `<rect x="-12" y="-74" width="44" height="18" fill="#1a1c20" stroke="#000" stroke-width=".4"/>${Array.from({ length: 7 }, (_, k) => `<rect x="${-10 + k * 6}" y="-74" width="3" height="16" fill="#30343a"/>`).join('')}` : ''),
     bom: () => ({ key: 'lm7805', name: 'LM7805 5 V regulator (TO-220)', q: 'LM7805 voltage regulator TO-220' }),
   });
   linReg('ams1117', {
-    label: 'Regulator AMS1117-3.3 (SOT-223)', short: 'AMS1117', vout: 3.3, drop: 1.1, ilim: 1.0, vmax: 15, vq: 1e3, rth: 90, rthHs: 45, tau: 3, lblY: -36,
+    label: 'Regulator AMS1117-3.3 (SOT-223)', short: 'AMS1117', vout: 3.3, drop: 1.1, ilim: 1.0, isc: 1.1, vmax: 15, vq: 1e3, rth: 90, rthHs: 45, tau: 3, lblY: -36,
     pins: ['GND', 'OUT', 'IN'], art: (p, st, hot) => [0, 10, 20].map((x) => lead(x, 0, -6)).join('') + `<rect x="-6" y="-30" width="32" height="24" rx="1.5" fill="#1d5fd0" stroke="#0b2a5e" stroke-width=".5" filter="url(#fShadow)"/>` +
       `<rect x="2" y="-27" width="16" height="4" fill="url(#hkMetal)"/><rect x="0" y="-23" width="20" height="10" rx=".8" fill="url(#hkBlk)"/>` + silk(10, -16.5, 'AMS1117', 3) + silk(10, -9, '3.3V', 2.6) +
       (hot ? `<rect x="-6" y="-30" width="32" height="24" fill="#ff5a1a" opacity="${Math.min(0.55, hot)}" filter="url(#fGlow)" pointer-events="none"/>` : ''),
