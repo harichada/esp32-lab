@@ -247,7 +247,14 @@
     byId('hudCmdk').addEventListener('click', () => { if (root.app && root.app.openCommandPalette) root.app.openCommandPalette(); });
     byId('hudTheme').addEventListener('click', () => { const legacy = doc.getElementById('bTheme'); if (legacy) legacy.click(); });
     byId('hudHelp').addEventListener('click', () => { const legacy = doc.getElementById('bHelp'); if (legacy) legacy.click(); else root.open('help/index.html', '_blank', 'noopener'); });
-    byId('hudSignIn').addEventListener('click', () => { const legacy = doc.getElementById('bSignIn'); if (legacy) legacy.click(); });
+    byId('hudSignIn').addEventListener('click', () => {
+      const legacy = doc.getElementById('bSignIn');
+      if (!legacy) return;
+      // Some browsers do not focus a button on a mouse click. The sign-in window hands the keyboard back to the
+      // focused control when the legacy button is hidden, so make sure that is this one.
+      byId('hudSignIn').focus();
+      legacy.click();
+    });
   }
 
   function boot() {

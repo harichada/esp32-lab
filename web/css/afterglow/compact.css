@@ -31,6 +31,9 @@ html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode=
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button){font-size:11px!important;letter-spacing:.08em!important;padding:0 8px!important}
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools .vsep{margin:0 2px}
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) #dock .tabs > button{padding-left:10px;padding-right:10px}
+/* The compile strip opens at the top of the canvas and used to push the tools down out of its way. They are no
+   longer under it, so they stay put. (The base rule has an id inside :has(), hence the matching selector.) */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m):has(#compileStrip:not([hidden])) .canvas-tools{transform:none}
 /* What used to sit under the tools moves up into their place; what rests on the tray makes room for the row. */
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .projbanner{top:14px;right:240px;width:auto}
 @media (max-width:1639px){

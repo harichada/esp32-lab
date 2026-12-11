@@ -110,6 +110,28 @@ test('on a wide window the tools share the line of the Code tabs, and step up wh
   expect(errors).toEqual([]);
 });
 
+for (const width of [1440, 1920]) {
+  test('at ' + width + 'px the tools stay where they are while the compile strip shows', async ({ page }) => {
+    await open(page, { width, height: 1000 });
+    const before = await box(page, '.canvas-tools');
+    await page.evaluate(() => { document.getElementById('compileStrip')!.hidden = false; });
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.canvas-tools')!).transform)).toBe('none');
+    const after = await box(page, '.canvas-tools');
+    expect(Math.round(after.top)).toBe(Math.round(before.top));
+    expect(await reachable(page)).toEqual([]);
+  });
+}
+
+test('the sign-in window hands the keyboard back even when the click did not focus the button', async ({ page }) => {
+  await open(page, { width: 1440, height: 900 });
+  // What Safari does: the click reaches the button, focus stays on the page.
+  await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); document.getElementById('hudSignIn')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  await expect(page.locator('#authDlg')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#authDlg')).toBeHidden();
+  expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe('hudSignIn');
+});
+
 test('a phone keeps its own layout', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, { width: 390, height: 844 });
