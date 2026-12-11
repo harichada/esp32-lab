@@ -15,6 +15,7 @@
     none: 'No projects yet. Start a blank one, or open an example and edit it: your changes are saved here as your own copy.',
     noArchive: 'The archive is empty. Projects you delete wait here before they are removed for good.',
     openFail: 'Could not open this project. Your current circuit is unchanged; try again.',
+    unsure: 'Nothing was deleted: the archive could not be checked. Close this screen and open it again.',
     gone: 'That project is no longer there. It may have been changed in another tab.',
     full: 'Your browser storage is full, so nothing was changed. Download a project to keep it, then delete projects for good from the archive.',
   };
@@ -32,6 +33,11 @@
   /** What the last delete moved to the archive, for Undo. @type {string[]} */ let undoIds = [];
   let opening = false;
   /** Where the last press began. @type {EventTarget | null} */ let pressedOn = null;
+  /** The ticked projects, the last one ticked (where a Shift-click range starts), and a question about them.
+   * @type {string[]} */ let sel = [];
+  /** @type {string | null} */ let anchor = null;
+  /** @type {{ title: string, text: string, yes: string, run: () => void } | null} */ let asking = null;
+  /** The button that raised the question: focus goes back to it on Cancel. @type {HTMLElement | null} */ let asker = null;
 
   /** @param {any} s */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
@@ -44,6 +50,7 @@
     try { return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; }
   }
   const days = () => (root.Projects && root.Projects.ARCHIVE ? root.Projects.ARCHIVE.days : 30);
+  const archiveMax = () => (root.Projects && root.Projects.ARCHIVE ? root.Projects.ARCHIVE.max : 50);
 
   // ---------------- data ----------------
   /** @returns {{ live: Row[], kept: Row[] }} */
@@ -66,7 +73,8 @@
       '<div class="pjb-scroll" id="pjbScroll">' +
       '<p class="pjb-status" id="pjbStatus" role="status"></p><p class="pjb-alert" id="pjbAlert" role="alert"></p>' +
       '<ul class="pjb-grid" id="pjbGrid" role="list"></ul><p class="pjb-empty" id="pjbEmpty" hidden></p>' +
-      '<div class="pjb-extra" id="pjbExtra"></div><div id="authProj" class="pjb-account"></div></div></div>' +
+      '<div class="pjb-extra" id="pjbExtra"></div><div id="authProj" class="pjb-account"></div></div>' +
+      '<div class="pjb-picked" id="pjbPicked" role="group" aria-label="Selected projects" hidden><p id="pjbCount" role="status"></p><p class="pjb-alert" id="pjbBarAlert" role="alert"></p><div class="pjb-row" id="pjbBulk"></div></div></div>' +
       '<div class="pjb-veil" id="pjbVeil" hidden><div class="pjb-sheet" id="pjbSheet" role="dialog" aria-modal="true" aria-labelledby="pjbSheetTitle"></div></div>';
   }
   /** @param {number} live @param {number} kept */
@@ -81,7 +89,9 @@
     const current = view === 'live' && host.currentId() === r.id;
     const when = view === 'archive' ? M.daysLabel(Number(r.daysLeft)) : dateText(r.updated);
     const spoken = [r.name, board, current ? 'open now' : '', when].filter(Boolean).join(', ');
-    return '<li class="pjb-tile' + (current ? ' is-current' : '') + '">' +
+    const on = sel.indexOf(r.id) !== -1;
+    return '<li class="pjb-tile' + (current ? ' is-current' : '') + (on ? ' is-picked' : '') + '">' +
+      '<label class="pjb-pick"><input type="checkbox" data-pick="' + esc(r.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc('Select ' + r.name) + '"></label>' +
       '<button type="button" class="pjb-open" data-a="box" data-id="' + esc(r.id) + '" aria-haspopup="dialog" aria-label="' + esc(spoken) + '">' +
       '<span class="pjb-well" data-well="' + esc(r.id) + '"><span class="pjb-wait">Loading picture…</span></span>' +
       '<span class="pjb-name">' + esc(r.name) + '</span>' +
@@ -114,15 +124,21 @@
         '<div class="pjb-row">' + btn('back', 'Keep it', '') + btn('purge-yes', 'Delete for good', 'is-danger', 'pjbAsk') + '</div>';
     }
     if (boxMode === 'drop') {
-      let gone = [];
-      try { gone = host.store.wouldDrop([r.id]); } catch (e) { gone = []; }
       return '<p class="pjb-ask" id="pjbAsk">The archive is full. Deleting this project removes the oldest archived one for good: ' +
-        esc(gone.map((/** @type {any} */ g) => g.name || 'Untitled').join(', ')) + '.</p>' +
+        esc(nameList(dropsFor([r.id]) || [])) + '.</p>' +
         '<div class="pjb-row">' + btn('back', 'Cancel', '') + btn('delete-yes', 'Delete anyway', 'is-danger', 'pjbAsk') + '</div>';
     }
     if (view === 'archive') return '<div class="pjb-row">' + btn('restore', 'Restore', 'is-main') + btn('purge', 'Delete for good', '') + '</div>';
     return '<div class="pjb-row">' + btn('open', 'Open project', 'is-main') + btn('rename', 'Rename', '') + btn('copy', 'Make a copy', '') +
       btn('download', 'Download', '') + btn('delete', 'Delete', '') + '</div>';
+  }
+  function askHtml() {
+    const q = asking || { title: '', text: '', yes: '' };
+    return '<div class="pjb-sheet-head"><h3 id="pjbSheetTitle">' + esc(q.title) + '</h3>' +
+      '<button type="button" class="pjb-close" data-a="ask-no" aria-label="Cancel"><span aria-hidden="true">×</span></button></div>' +
+      '<div class="pjb-sheet-body"><p class="pjb-ask" id="pjbAsk">' + esc(q.text) + '</p><p class="pjb-alert" id="pjbBoxAlert" role="alert"></p>' +
+      '<div class="pjb-row" id="pjbActions"><button type="button" class="pjb-btn" data-a="ask-no">Cancel</button>' +
+      '<button type="button" class="pjb-btn is-danger" data-a="ask-yes" aria-describedby="pjbAsk">' + esc(q.yes) + '</button></div></div>';
   }
   /** @param {Row} r */
   function sheetHtml(r) {
@@ -146,7 +162,23 @@
     } else undoIds = [];
   }
   /** @param {string} text */
-  function alertWith(text) { const el = $(boxId ? '#pjbBoxAlert' : '#pjbAlert'); if (el) el.textContent = text; }
+  /** Say what went wrong where the visitor is looking: in the open box, in the bar of ticked projects, or at the top. */
+  function alertWith(text) {
+    for (const id of ['#pjbBoxAlert', '#pjbBarAlert', '#pjbAlert']) { const old = $(id); if (old) old.textContent = ''; }
+    const el = $(boxId || asking ? '#pjbBoxAlert' : sel.length ? '#pjbBarAlert' : '#pjbAlert');
+    if (!el || !text) return;
+    el.textContent = text;
+    if (el.id === 'pjbAlert' && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }
+  /** A short list of names for a question: the first few, then how many more. @param {any[]} list */
+  function nameList(list) {
+    const names = list.map((g) => String((g && g.name) || 'Untitled').slice(0, 60));
+    return names.slice(0, 5).join(', ') + (names.length > 5 ? ' and ' + (names.length - 5) + ' more' : '');
+  }
+  /** What deleting these would push out of a full archive; null when that cannot be worked out. @param {string[]} ids */
+  function dropsFor(ids) {
+    try { return host.store.wouldDrop(ids); } catch (e) { return null; }
+  }
   /** @param {Element} well @param {any} proj */
   function drawInto(well, proj) {
     const V = root.HomePreview;
@@ -180,6 +212,7 @@
     // The archive's "last changed" order is the order things were deleted in, newest first.
     if (view === 'archive' && sort !== 'name') shown = shown.slice().sort((a, b) => Number(b.archived) - Number(a.archived));
     byId = new Map(shown.map((r) => [r.id, r]));
+    sel = M.prune(sel, shown.map((r) => r.id));
     views.innerHTML = viewsHtml(data.live.length, data.kept.length);
     if (watcher) watcher.disconnect();
     grid.innerHTML = shown.map(tileHtml).join('');
@@ -188,7 +221,30 @@
     empty.textContent = shown.length ? '' : (query.trim() ? 'No project name matches “' + query.trim() + '”.' : view === 'archive' ? TEXT.noArchive : TEXT.none);
     const note = $('#pjbNote');
     if (note) note.hidden = view !== 'archive';
+    paintPicked();
     watchWells();
+  }
+  /** The bar for the ticked projects, and each tile's tick. The tiles are not redrawn. */
+  function paintPicked() {
+    const bar = $('#pjbPicked'), count = $('#pjbCount'), bulk = $('#pjbBulk');
+    if (!dlg || !bar || !count || !bulk) return;
+    for (const box of /** @type {HTMLInputElement[]} */ (Array.from(dlg.querySelectorAll('[data-pick]')))) {
+      const on = sel.indexOf(String(box.getAttribute('data-pick'))) !== -1;
+      box.checked = on;
+      const tile = box.closest('.pjb-tile');
+      if (tile) tile.classList.toggle('is-picked', on);
+    }
+    const was = bar.hidden;
+    bar.hidden = !sel.length;
+    count.textContent = sel.length ? M.countLabel(sel.length) : '';
+    if (!sel.length) { bulk.innerHTML = ''; return; }
+    const kind = view === 'archive' ? 'archive' : 'live';
+    if (!was && bulk.getAttribute('data-kind') === kind) return;       // the buttons are already there: keep focus where it is
+    const btn = (/** @type {string} */ a, /** @type {string} */ label) => '<button type="button" class="pjb-btn" data-a="' + a + '">' + label + '</button>';
+    bulk.setAttribute('data-kind', kind);
+    bulk.innerHTML = btn('all', 'Select all') + (kind === 'archive'
+      ? btn('bulk-restore', 'Restore') + btn('bulk-purge', 'Delete for good')
+      : btn('bulk-copy', 'Make copies') + btn('bulk-zip', 'Download') + btn('bulk-delete', 'Delete')) + btn('none', 'Clear selection');
   }
   function paintExtra() {
     const extra = $('#pjbExtra');
@@ -232,19 +288,19 @@
   }
   /** @param {string} [focusId] */
   function closeBox(focusId) {
-    const veil = $('#pjbVeil'), sheet = $('#pjbSheet'), was = boxId;
-    boxId = ''; boxMode = '';
+    const veil = $('#pjbVeil'), sheet = $('#pjbSheet'), was = boxId, from = asking ? asker : null;
+    boxId = ''; boxMode = ''; asking = null; asker = null;
     if (veil) veil.hidden = true;
     if (sheet) sheet.innerHTML = '';
     holdBack(false);
-    focusTile(focusId || was);
+    if (from && from.isConnected && !focusId) from.focus(); else focusTile(focusId || was);
   }
 
   // ---------------- actions ----------------
   function close() {
     if (!dlg || dlg.hidden || opening) return;
     dlg.hidden = true;
-    boxId = ''; boxMode = ''; undoIds = [];
+    boxId = ''; boxMode = ''; undoIds = []; sel = []; anchor = null; asking = null;
     if (watcher) watcher.disconnect();
     const grid = $('#pjbGrid'), veil = $('#pjbVeil'), sheet = $('#pjbSheet');
     if (grid) grid.innerHTML = '';
@@ -287,6 +343,76 @@
     say('Moved “' + row.name + '” to the archive. It is kept for ' + days() + ' days.', true);
     focusTile('');
   }
+  /** Ask before something that cannot be undone. The answer starts on Cancel.
+   * @param {{ title: string, text: string, yes: string, run: () => void }} q */
+  function ask(q) {
+    const veil = $('#pjbVeil'), sheet = $('#pjbSheet');
+    if (!veil || !sheet) return;
+    asker = /** @type {HTMLElement | null} */ (doc.activeElement);
+    asking = q; boxId = ''; boxMode = '';
+    sheet.innerHTML = askHtml();
+    veil.hidden = false;
+    holdBack(true);
+    const no = /** @type {HTMLElement | null} */ (sheet.querySelector('#pjbActions [data-a="ask-no"]'));
+    if (no) no.focus();
+  }
+  /** After a bulk action: nothing stays ticked, and focus has somewhere to be. @param {string} text @param {boolean} [undo] */
+  function afterBulk(text, undo) {
+    sel = []; anchor = null;
+    closeBox();
+    alertWith('');
+    paint();
+    say(text, undo);
+    focusTile('');
+  }
+  const plural = (/** @type {number} */ n) => n + (n === 1 ? ' project' : ' projects');
+  /** @param {string[]} ids */
+  function bulkDelete(ids) {
+    const out = host.archive(ids);
+    if (!out) { alertWith(TEXT.full); return; }
+    if (!out.archived.length) { afterBulk(TEXT.gone); return; }
+    undoIds = out.archived.slice();
+    afterBulk('Moved ' + plural(out.archived.length) + ' to the archive. They are kept for ' + days() + ' days.' +
+      (out.skipped.length ? ' The archive is full, so ' + plural(out.skipped.length) + ' stayed in Projects.' : ''), true);
+  }
+  /** @param {string} what */
+  function bulkAction(what) {
+    const ids = sel.slice();
+    if (!ids.length) return;
+    alertWith('');
+    if (what === 'bulk-copy') {
+      const made = host.copy(ids);
+      if (!made) { alertWith(TEXT.full); return; }
+      afterBulk(made.length ? 'Made ' + (made.length === 1 ? 'a copy.' : made.length + ' copies.') : TEXT.gone);
+    } else if (what === 'bulk-zip') {
+      const n = host.zip(ids);
+      if (!n) { alertWith('The selected projects could not be downloaded.'); return; }
+      say(n === 1 ? 'Downloaded 1 project.' : 'Downloaded ' + n + ' projects in one zip file.');
+    } else if (what === 'bulk-delete') {
+      const gone = dropsFor(ids);
+      if (!gone) { alertWith(TEXT.unsure); return; }
+      if (!gone.length) { bulkDelete(ids); return; }
+      ask({ title: 'The archive is full', yes: 'Delete anyway', run: () => bulkDelete(ids),
+        text: 'Deleting ' + plural(Math.min(ids.length, archiveMax())) + ' removes the oldest archived ones for good: ' + nameList(gone) + '.' });
+    } else if (what === 'bulk-restore') {
+      const back = host.restore(ids);
+      if (!back) { alertWith(TEXT.full); return; }
+      afterBulk(back.length ? 'Restored ' + plural(back.length) + '.' : TEXT.gone);
+    } else if (what === 'bulk-purge') {
+      ask({ title: 'Delete ' + plural(ids.length) + ' for good?', yes: 'Delete for good', text: 'This cannot be undone.', run: () => {
+        const gone = host.purge(ids);
+        if (!gone) { alertWith(TEXT.full); return; }
+        afterBulk(gone.length ? 'Deleted ' + plural(gone.length) + ' for good.' : TEXT.gone);
+      } });
+    }
+  }
+  /** Tick or untick one tile; with Shift, everything from the last one ticked to this one. @param {string} id @param {boolean} far */
+  function pick(id, far) {
+    const order = shown.map((r) => r.id);
+    sel = far && anchor && sel.indexOf(anchor) !== -1 ? M.range(sel, order, anchor, id) : M.toggle(sel, id);
+    anchor = sel.indexOf(id) !== -1 ? id : null;
+    paintPicked();
+  }
   /** @param {string} what */
   function boxAction(what) {
     const row = byId.get(boxId);
@@ -304,9 +430,8 @@
       say('Made a copy: “' + made[0].name + '”.');
       focusTile(made[0].id);
     } else if (what === 'delete') {
-      let gone = [];
-      try { gone = host.store.wouldDrop([row.id]); } catch (e) { gone = []; }
-      if (gone.length) paintBox('drop'); else archive(row);
+      const gone = dropsFor([row.id]);
+      if (!gone) alertWith(TEXT.unsure); else if (gone.length) paintBox('drop'); else archive(row);
     } else if (what === 'delete-yes') archive(row);
     else if (what === 'restore') {
       const back = host.restore([row.id]);
@@ -359,12 +484,23 @@
     const t = /** @type {HTMLElement} */ (e.target);
     if (t === dlg) { close(); return; }
     if (t.id === 'pjbVeil') { if (pressedOn === t) closeBox(); return; }
+    const tick = t.closest ? /** @type {HTMLElement | null} */ (t.closest('input[data-pick]')) : null;
+    if (tick) { pick(String(tick.getAttribute('data-pick')), /** @type {MouseEvent} */ (e).shiftKey); return; }
     const hit = t.closest ? /** @type {HTMLElement | null} */ (t.closest('[data-a]')) : null;
     if (!hit || !dlg || !dlg.contains(hit) || hit.closest('#authProj')) return;
     const what = String(hit.getAttribute('data-a'));
     if (what === 'close') close();
+    else if (what === 'ask-no') closeBox();
+    else if (/-yes$/.test(what) && /** @type {MouseEvent} */ (e).detail > 1) return;   // the second click of a double-click decides nothing
+    else if (what === 'ask-yes') { if (asking) asking.run(); }
+    else if (what === 'all') { sel = M.all(shown.map((r) => r.id)); anchor = null; paintPicked(); }
+    else if (what === 'none') { sel = []; anchor = null; paintPicked(); focusTile(''); }
+    else if (what.indexOf('bulk-') === 0) bulkAction(what);
+    // While anything is ticked, a tile ticks: the box is for one project at a time.
+    else if (what === 'box' && sel.length) pick(String(hit.getAttribute('data-id')), /** @type {MouseEvent} */ (e).shiftKey);
     else if (what === 'view') {
       view = hit.getAttribute('data-view') === 'archive' ? 'archive' : 'live';
+      sel = []; anchor = null;
       say(''); alertWith(''); paint();
       const on = $('[data-view="' + view + '"]');
       if (on) on.focus();
@@ -373,12 +509,13 @@
     else if (what === 'undo') {
       const back = undoIds.slice(), done = back.length ? host.restore(back) : null;
       if (done) { paint(); say(done.length ? 'Restored. It is back in Projects.' : TEXT.gone); focusTile(back[0]); }
+      else if (back.length) alertWith(TEXT.full);
     } else if (what === 'srv' || what === 'pull') serverAction(hit);
     else if (boxId) boxAction(what);
   }
   function focusables() {
     if (!dlg) return [];
-    const scope = boxId ? $('#pjbSheet') : dlg.querySelector('.pjb-box');
+    const scope = boxId || asking ? $('#pjbSheet') : dlg.querySelector('.pjb-box');
     if (!scope) return [];
     return /** @type {HTMLElement[]} */ (Array.from(scope.querySelectorAll('button, input, select, a[href], [tabindex="0"]'))).filter((n) => n.tabIndex >= 0 && n.offsetParent !== null);
   }
@@ -388,9 +525,21 @@
     if (!dlg || dlg.hidden) return;
     e.stopPropagation();
     if (opening) { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') e.preventDefault(); return; }
+    const field = /** @type {HTMLElement | null} */ (e.target);
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (boxMode) boxAction('back'); else if (boxId) closeBox(); else close();
+      if (boxMode) boxAction('back'); else if (boxId || asking) closeBox();
+      else if (field && field.id === 'pjbSearch' && query) { query = ''; /** @type {HTMLInputElement} */ (field).value = ''; paint(); }
+      else if (sel.length) {
+        const inBar = !!(field && field.closest && field.closest('#pjbPicked'));
+        sel = []; anchor = null; alertWith(''); paintPicked();
+        if (inBar) focusTile('');
+      } else close();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A') && !boxId && !asking && !(field && /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName) && /** @type {any} */ (field).type !== 'checkbox')) {
+      e.preventDefault();
+      sel = M.all(shown.map((r) => r.id)); anchor = null; paintPicked();
       return;
     }
     if (e.key !== 'Tab') return;
@@ -452,7 +601,7 @@
       if (!dlg.hidden) { if (!dlg.contains(doc.activeElement)) { const f = focusables()[0]; if (f) f.focus(); } return; }
       {
         opener = /** @type {HTMLElement | null} */ (doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null);
-        view = 'live'; query = ''; boxId = ''; boxMode = ''; undoIds = [];
+        view = 'live'; query = ''; boxId = ''; boxMode = ''; undoIds = []; sel = []; anchor = null; asking = null;
         const input = /** @type {HTMLInputElement | null} */ ($('#pjbSearch'));
         if (input) input.value = '';
         say('');

@@ -57,6 +57,16 @@
 
 /* Tiles: the circuit is the picture; the name and one line of facts sit under it. */
 #projDlg.pjb .pjb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:24px 20px;margin-top:18px}
+#projDlg.pjb .pjb-tile{position:relative}
+/* The tick sits on the picture's corner: a 44px target around a 22px box. */
+#projDlg.pjb .pjb-pick{position:absolute;top:0;left:0;z-index:1;display:grid;place-items:center;width:44px;height:44px;cursor:pointer}
+/* A plain native box on the light picture, the same in both tones. */
+#projDlg.pjb .pjb-pick input{appearance:auto;-webkit-appearance:auto;width:24px;height:24px;margin:0;padding:0;border:0;background:none;color-scheme:light;accent-color:#0B6772;cursor:pointer}
+#projDlg.pjb .is-picked .pjb-well{border-color:var(--x-main);box-shadow:0 0 0 2px var(--x-main)}
+#projDlg.pjb .pjb-picked{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 32px;border-top:1px solid var(--x-rule);background:var(--x-low)}
+#projDlg.pjb .pjb-picked p{font-weight:600;font-variant-numeric:tabular-nums}
+#projDlg.pjb .pjb-picked .pjb-alert{flex:1 1 100%;order:-1;margin-top:0;font-weight:500}
+#projDlg.pjb .pjb-picked .pjb-row{margin-top:0;margin-left:auto}
 #projDlg.pjb .pjb-open{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;border-radius:14px}
 #projDlg.pjb .pjb-well{display:grid;place-items:center;width:100%;height:164px;padding:10px;border:1px solid var(--x-rule);border-radius:14px;background:var(--x-well);overflow:hidden}
 #projDlg.pjb .pjb-well svg{width:100%;height:100%;pointer-events:none}
@@ -110,6 +120,9 @@
   #projDlg.pjb .pjb-sheet-body{padding:0 16px max(20px,env(safe-area-inset-bottom))}
   #projDlg.pjb .pjb-big{height:190px}
   #projDlg.pjb .pjb-row .pjb-btn{flex:1 1 calc(50% - 4px)}
+  #projDlg.pjb .pjb-picked{padding:10px 16px max(10px,env(safe-area-inset-bottom))}
+  #projDlg.pjb .pjb-picked .pjb-row{margin-left:0;width:100%}
+  #projDlg.pjb .pjb-picked .pjb-btn{flex:1 1 30%;padding:0 8px;font-size:14px}
 }
 @media (prefers-reduced-motion:reduce){
   #projDlg.pjb{animation:none}

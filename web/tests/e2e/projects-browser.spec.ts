@@ -329,3 +329,179 @@ test('Afterglow look: the screen keeps its own colours and passes the accessibil
   await shot(page, 'projects-afterglow-box-1440');
   expect(errors).toEqual([]);
 });
+
+const picks = (page: Page) => page.locator('#projDlg [data-pick]');
+const picked = (page: Page) => page.locator('#projDlg [data-pick]:checked').count();
+
+test('several projects can be ticked: one at a time, a Shift range, Select all, and Escape clears', async ({ page }) => {
+  await open(page, '/?ui=0');
+  await seed(page, ['A one', 'B two', 'C three', 'D four']);
+  await show(page);
+  await expect(page.locator('#pjbPicked')).toBeHidden();
+  await picks(page).nth(0).check();
+  await expect(page.locator('#pjbCount')).toHaveText('1 project selected');
+  expect(await page.locator('#pjbBulk button').allTextContents()).toEqual(['Select all', 'Make copies', 'Download', 'Delete', 'Clear selection']);
+  await picks(page).nth(2).click({ modifiers: ['Shift'] });
+  await expect(page.locator('#pjbCount')).toHaveText('3 projects selected');
+  expect(await picked(page)).toBe(3);
+  // While anything is ticked a tile ticks; it does not open the box.
+  await tiles(page).nth(3).click();
+  await expect(page.locator('#pjbSheet')).toBeHidden();
+  await expect(page.locator('#pjbCount')).toHaveText('4 projects selected');
+  await tiles(page).nth(3).click();
+  await expect(page.locator('#pjbCount')).toHaveText('3 projects selected');
+  await page.locator('#pjbBulk [data-a="none"]').click();
+  await expect(page.locator('#pjbPicked')).toBeHidden();
+  expect(await picked(page)).toBe(0);
+  await tiles(page).first().focus();
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('#pjbCount')).toHaveText('4 projects selected');
+  await axe(page);
+  await shot(page, 'projects-selected-1440');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pjbPicked')).toBeHidden();
+  await expect(page.locator('#projDlg.pjb')).toBeVisible();
+  // Ctrl+A in the search field selects its text, not the tiles.
+  await page.locator('#pjbSearch').fill('two');
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('#pjbPicked')).toBeHidden();
+  // Escape in the search field clears the search first and leaves the ticks and the focus alone.
+  await picks(page).nth(0).check();
+  await page.locator('#pjbSearch').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pjbSearch')).toHaveValue('');
+  await expect(tiles(page)).toHaveCount(4);
+  await expect(page.locator('#pjbCount')).toHaveText('1 project selected');
+  await expect(page.locator('#pjbSearch')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pjbPicked')).toBeHidden();
+  await expect(page.locator('#pjbSearch')).toBeFocused();
+  // A search drops ticks that are no longer shown.
+  await page.locator('#pjbSearch').fill('');
+  await page.locator('#projDlg .pjb-tile', { hasText: 'A one' }).locator('[data-pick]').check();
+  await page.locator('#projDlg .pjb-tile', { hasText: 'B two' }).locator('[data-pick]').check();
+  await page.locator('#pjbSearch').fill('one');
+  await expect(page.locator('#pjbCount')).toHaveText('1 project selected');
+});
+
+test('bulk copy, and a zip download written in the browser', async ({ page }) => {
+  await open(page, '/?ui=0');
+  await seed(page, ['Alpha', 'Beta', 'Gamma']);
+  await show(page);
+  await page.locator('#projDlg [data-pick]').nth(0).check();
+  await page.locator('#projDlg [data-pick]').nth(1).check();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#pjbBulk [data-a="bulk-zip"]').click()]);
+  expect(file.suggestedFilename()).toMatch(/^projects-\d{4}-\d{2}-\d{2}\.zip$/);
+  await expect(page.locator('#pjbStatus')).toHaveText('Downloaded 2 projects in one zip file.');
+  const bytes = fs.readFileSync(await file.path());
+  expect(bytes.subarray(0, 4).toString('latin1')).toBe('PK\u0003\u0004');
+  expect(bytes.readUInt16LE(bytes.length - 12)).toBe(2);                       // entries in the end record
+  const text = bytes.toString('latin1');
+  expect(text).toContain('Gamma.json'); expect(text).toContain('Beta.json'); expect(text).not.toContain('Alpha.json');
+  expect(text).toContain('"name": "Gamma"');
+  expect(await picked(page)).toBe(2);                                          // a download leaves the selection as it was
+
+  await page.locator('#pjbBulk [data-a="bulk-copy"]').click();
+  await expect(page.locator('#pjbStatus')).toHaveText('Made 2 copies.');
+  await expect(tiles(page)).toHaveCount(5);
+  expect((await names(page)).sort()).toEqual(['Alpha', 'Beta', 'Beta (copy)', 'Gamma', 'Gamma (copy)']);
+  await expect(page.locator('#pjbPicked')).toBeHidden();
+});
+
+test('bulk delete goes to the archive with Undo; bulk restore; bulk delete for good asks first', async ({ page }) => {
+  await open(page, '/?ui=0');
+  await seed(page, ['Alpha', 'Beta', 'Gamma']);
+  await show(page);
+  await page.keyboard.press('Control+a');
+  await page.locator('#pjbBulk [data-a="bulk-delete"]').click();
+  await expect(page.locator('#pjbStatus')).toContainText('Moved 3 projects to the archive. They are kept for 30 days.');
+  await expect(tiles(page)).toHaveCount(0);
+  await page.locator('#pjbStatus [data-a="undo"]').click();
+  await expect(tiles(page)).toHaveCount(3);
+
+  await page.keyboard.press('Control+a');
+  await page.locator('#pjbBulk [data-a="bulk-delete"]').click();
+  await page.locator('#projDlg [data-view="archive"]').click();
+  await expect(tiles(page)).toHaveCount(3);
+  await picks(page).nth(0).check();
+  expect(await page.locator('#pjbBulk button').allTextContents()).toEqual(['Select all', 'Restore', 'Delete for good', 'Clear selection']);
+  await page.locator('#pjbBulk [data-a="bulk-restore"]').click();
+  await expect(page.locator('#pjbStatus')).toHaveText('Restored 1 project.');
+  await expect(tiles(page)).toHaveCount(2);
+
+  await picks(page).nth(0).check(); await picks(page).nth(1).check();
+  await page.locator('#pjbBulk [data-a="bulk-purge"]').click();
+  await expect(page.locator('#pjbSheetTitle')).toHaveText('Delete 2 projects for good?');
+  await expect(page.locator('#pjbSheet [data-a="ask-no"]').last()).toBeFocused();
+  await axe(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pjbSheet')).toBeHidden();
+  await expect(tiles(page)).toHaveCount(2);
+  expect(await picked(page)).toBe(2);
+  await expect(page.locator('#pjbBulk [data-a="bulk-purge"]')).toBeFocused();   // Cancel returns to the button that asked
+  await page.locator('#pjbBulk [data-a="bulk-purge"]').click();
+  await page.locator('#pjbSheet [data-a="ask-yes"]').click();
+  await expect(page.locator('#pjbStatus')).toHaveText('Deleted 2 projects for good.');
+  await expect(tiles(page)).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('esp32lab.projects.v1') || '{}')).length)).toBe(1);
+});
+
+test('a full archive: bulk delete names what would be lost and waits for an answer', async ({ page }) => {
+  await open(page, '/?ui=0');
+  await seed(page, ['Alpha', 'Beta']);
+  // Fill the archive to its limit with small projects, oldest first.
+  await page.evaluate(() => {
+    const w = window as unknown as W, max = w.Projects.ARCHIVE.max;
+    const ids = Array.from({ length: max }, (_, i) => w.app.store.save({ name: 'Old ' + i, code: '', parts: [], wires: [] }));
+    const t0 = Date.now() - max * 1000;
+    ids.forEach((id, i) => w.app.store.archiveMany([id], t0 + i * 1000));
+  });
+  await page.evaluate(() => (window as unknown as W).app.openProject((window as unknown as W).app.store.list().find((e: any) => e.name === 'Beta').id));
+  await show(page);
+  await page.locator('#projDlg .pjb-tile', { hasText: 'Alpha' }).locator('[data-pick]').check();
+  await page.locator('#pjbBulk [data-a="bulk-delete"]').click();
+  await expect(page.locator('#pjbSheetTitle')).toHaveText('The archive is full');
+  await expect(page.locator('#pjbAsk')).toHaveText('Deleting 1 project removes the oldest archived ones for good: Old 0.');
+  await page.locator('#pjbSheet [data-a="ask-no"]').last().click();
+  await expect(tiles(page)).toHaveCount(2);
+  await page.locator('#pjbBulk [data-a="bulk-delete"]').click();
+  await page.locator('#pjbSheet [data-a="ask-yes"]').click();
+  await expect(page.locator('#pjbStatus')).toContainText('Moved 1 project to the archive.');
+  const kept = await page.evaluate(() => (window as unknown as W).app.store.listArchived().map((e: any) => e.name));
+  expect(kept.length).toBe(50); expect(kept).toContain('Alpha'); expect(kept).not.toContain('Old 0');
+});
+
+test('phone: the selection bar fits and its buttons are large enough', async ({ page }) => {
+  await open(page, '/?ui=6', { size: { width: 390, height: 844 } });
+  await seed(page);
+  await show(page);
+  await picks(page).nth(0).check(); await picks(page).nth(1).check();
+  const m = await page.evaluate(() => {
+    const d = document.getElementById('projDlg') as HTMLElement, bar = document.getElementById('pjbPicked') as HTMLElement;
+    const r = bar.getBoundingClientRect();
+    const small = Array.from(bar.querySelectorAll('button')).filter((b) => b.getBoundingClientRect().height < 44).length;
+    const tick = (d.querySelector('.pjb-pick') as HTMLElement).getBoundingClientRect();
+    return { inside: r.left >= 0 && r.right <= 390 && r.bottom <= 844, wide: bar.scrollWidth > bar.clientWidth, small, tick: Math.round(tick.width) + 'x' + Math.round(tick.height) };
+  });
+  expect(m).toEqual({ inside: true, wide: false, small: 0, tick: '44x44' });
+  await axe(page);
+  await shot(page, 'projects-selected-390');
+});
+
+test('a failed bulk action says so beside the buttons, and a later success clears it', async ({ page }) => {
+  await open(page, '/?ui=0');
+  await seed(page, ['Alpha', 'Beta']);
+  await show(page);
+  await page.keyboard.press('Control+a');
+  // The browser store refuses writes, as it does when it is full.
+  await page.evaluate(() => { const real = Storage.prototype.setItem; (window as any).__real = real; Storage.prototype.setItem = function (k: string, v: string) { if (k === 'esp32lab.projects.v1') { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; } return real.call(this, k, v); }; });
+  await page.locator('#pjbBulk [data-a="bulk-copy"]').click();
+  await expect(page.locator('#pjbBarAlert')).toContainText('Your browser storage is full, so nothing was changed.');
+  await expect(tiles(page)).toHaveCount(2);
+  expect(await picked(page)).toBe(2);
+  await page.evaluate(() => { Storage.prototype.setItem = (window as any).__real; const b = document.getElementById('storageFull'); if (b) b.remove(); document.body.classList.remove('storage-full'); });
+  await page.locator('#pjbBulk [data-a="bulk-copy"]').click();
+  await expect(page.locator('#pjbStatus')).toHaveText('Made 2 copies.');
+  await expect(page.locator('#pjbAlert')).toHaveText('');
+  await expect(tiles(page)).toHaveCount(4);
+});

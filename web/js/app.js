@@ -354,6 +354,23 @@ async function fetchRetry(u, o, n = 4) {
         setTimeout(() => URL.revokeObjectURL(l.href), 1000);
         return true;
       },
+      // Several projects leave as one zip file, written in the browser. Returns how many were put in it.
+      zip: (ids) => {
+        if (app.proj && ids.indexOf(app.proj.id) !== -1 && !app.readOnly && !flushAutosave()) return 0;
+        if (!window.ProjectsZip || !window.ProjectsModel) return 0;
+        // A stored entry that is not a project object is left out, not allowed to stop the rest.
+        const nameOf = (t) => { try { const o = JSON.parse(t); return o && typeof o === 'object' ? String(o.name || '') : null; } catch (e) { return null; } };
+        const found = ids.map((id) => { let t = null; try { t = store.exportJson(id); } catch (e) { t = null; } return t ? { text: t, name: nameOf(t) } : null; }).filter((f) => f && f.name !== null);
+        const texts = found.map((f) => f.text);
+        if (!texts.length) return 0;
+        const names = ProjectsModel.fileNames(found.map((f) => f.name));
+        const one = texts.length === 1;
+        const blob = one ? new Blob([texts[0]], { type: 'application/json' })
+          : new Blob([ProjectsZip.build(texts.map((t, i) => ({ name: names[i], text: t })), new Date())], { type: 'application/zip' });
+        const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = one ? names[0] : ProjectsZip.fileName(new Date()); l.click();
+        setTimeout(() => URL.revokeObjectURL(l.href), 1000);
+        return texts.length;
+      },
       newBlank: (btn, done) => newBlankDialog(btn, (kind) => { Promise.resolve(importProject(Examples.newBlank(kind))).then((ok) => { if (ok) done(); }); }),
       importFile: (file, done) => openFile(file, done),
       setServerCopy: (on) => { store.serverSync = !!on; if (on && !app.readOnly) save(); },
