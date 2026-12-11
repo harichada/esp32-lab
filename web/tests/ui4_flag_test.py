@@ -7,6 +7,7 @@ from pathlib import Path
 os.environ['SIM_PREWARM'] = '0'
 os.environ['SIM_NETSTACK_WARM'] = '0'
 os.environ.pop('SIM_UI4', None)
+os.environ.pop('SIM_CLEAN_PATHS', None)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
 import server
 

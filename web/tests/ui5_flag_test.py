@@ -8,7 +8,7 @@ os.environ['SIM_PREWARM'] = '0'
 os.environ['SIM_NETSTACK_WARM'] = '0'
 for _name in (
     'SIM_UI5', 'SIM_UI5_3D', 'SIM_UI5_LEARN', 'SIM_UI5_LIB', 'SIM_UI5_PREFLIGHT',
-    'SIM_UI5_VERIFY', 'SIM_UI5_PROGRESS', 'SIM_UI5_EXPORT',
+    'SIM_UI5_VERIFY', 'SIM_UI5_PROGRESS', 'SIM_UI5_EXPORT', 'SIM_CLEAN_PATHS',
 ):
     os.environ.pop(_name, None)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
@@ -32,6 +32,7 @@ class Ui5FlagTests(unittest.TestCase):
     def tearDown(self):
         for name, _meta in (('SIM_UI5', b''),) + SUBS:
             os.environ.pop(name, None)
+        os.environ.pop('SIM_CLEAN_PATHS', None)
 
     def test_default_is_the_file(self):
         self.assertFalse(server._ui5_on())

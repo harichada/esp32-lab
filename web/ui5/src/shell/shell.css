@@ -1,0 +1,404 @@
+#ui5-root {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--space-topbar);
+  overflow: visible;
+  z-index: 50;
+}
+
+html[data-ui="5"] #ui5-top {
+  display: block;
+  height: 100%;
+}
+
+html[data-ui="5"] #ui5-logo {
+  width: max-content;
+  height: auto;
+  min-width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+html[data-ui="5"] #stageWrap {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px);
+  background-size:
+    var(--grid-minor-size) var(--grid-minor-size),
+    var(--grid-minor-size) var(--grid-minor-size),
+    var(--grid-major-size) var(--grid-major-size),
+    var(--grid-major-size) var(--grid-major-size);
+}
+
+html[data-ui="5"] body.m,
+html[data-ui="5"] body.m #main,
+html[data-ui="5"] body.m #center,
+html[data-ui="5"] body.m #stageWrap {
+  background-color: var(--paper);
+}
+
+html[data-ui="5"] body.m #stageWrap::before,
+html[data-ui="5"] body.m #stageWrap::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  animation: none !important;
+}
+
+html[data-ui="5"] body.view3d #stageWrap {
+  background: #07090d;
+  background-image: none;
+}
+
+html[data-ui="5"] #bCopy {
+  background-color: var(--accent-fill) !important;
+  background-image: linear-gradient(var(--accent-fill), var(--accent-fill)) !important;
+  color: var(--on-accent) !important;
+  -webkit-text-fill-color: var(--on-accent) !important;
+  border: 0 !important;
+  border-radius: var(--r-pill) !important;
+  box-shadow: none !important;
+  font-family: var(--font-ui) !important;
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+html[data-ui="5"] #ui5-sheet #bTheme {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  width: auto !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  margin: 8px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  background: var(--raised);
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+}
+
+html[data-ui="5"] #ui5-sheet #bTheme .tb-lab {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  clip: auto;
+}
+
+html[data-ui="5"] #uiSwitch {
+  display: none !important;
+}
+
+html[data-ui="5"][data-theme="dark"] #boardHome button,
+html[data-ui="5"][data-theme="dark"] #boardHome button * {
+  color: #EDE8DC !important;
+  -webkit-text-fill-color: #EDE8DC !important;
+}
+
+html[data-ui="5"][data-theme="dark"] #boardHome button {
+  background-color: #1B2531 !important;
+  background-image: linear-gradient(#1B2531, #1B2531) !important;
+}
+
+html[data-ui="5"] header#top,
+html[data-ui="5"] #compileStrip,
+html[data-ui="5"] body #mDial,
+html[data-ui="5"] body.m #mDial.m-only,
+html[data-ui="5"] body.m #mIgnite.m-only,
+html[data-ui="5"] body.m #mTicker.m-only,
+html[data-ui="5"] body.m #mParts.m-only,
+html[data-ui="5"] body.m #mScrim.m-only,
+html[data-ui="5"] body.m #mMenu.m-only,
+html[data-ui="5"] #mCount,
+html[data-ui="5"] #mFlash,
+html[data-ui="5"] #mMore {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+html[data-ui="5"] #ui5-top button,
+html[data-ui="5"] #ui5-dockhead button,
+html[data-ui="5"] #ui5-phone button {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+html[data-ui="5"] #ui5-tools,
+html[data-ui="5"] #ui5-save,
+html[data-ui="5"] #ui5-share,
+html[data-ui="5"] #ui5-mode {
+  background-color: var(--raised) !important;
+  color: var(--ink) !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  opacity: 1 !important;
+}
+
+html[data-ui="5"] #main {
+  margin-top: var(--space-topbar);
+  height: calc(100% - var(--space-topbar) - var(--ui5-dock-h, 280px));
+}
+
+html[data-ui="5"] #dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--ui5-dock-h, 280px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding-top: 120px;
+  background: var(--card);
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  box-shadow: var(--e2);
+}
+
+html[data-ui="5"] #tabs { display: none !important; }
+
+html[data-ui="5"] #ui5-slot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+html[data-ui="5"] body.m #main {
+  top: var(--space-topbar) !important;
+  bottom: var(--ui5-dock-h, 280px) !important;
+  height: auto !important;
+  display: grid !important;
+}
+
+html[data-ui="5"] body.m #dock {
+  transform: none !important;
+  visibility: visible !important;
+  top: auto !important;
+  height: var(--ui5-dock-h, 280px) !important;
+  max-height: none !important;
+}
+
+html[data-ui="5"] #ui5-tools-panel .tb,
+html[data-ui="5"] #ui5-sheet .tb {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0;
+}
+
+html[data-ui="5"] #ui5-tools-panel #bExamples,
+html[data-ui="5"] #ui5-tools-panel #bMore,
+html[data-ui="5"] #ui5-sheet #bExamples,
+html[data-ui="5"] #ui5-sheet #bMore {
+  display: inline-flex !important;
+}
+
+html[data-ui="5"] #ui5-tools-panel #selExample,
+html[data-ui="5"] #ui5-sheet #selExample {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+html[data-ui="5"] #ui5-tools-panel .tb :is(button, label.btn),
+html[data-ui="5"] #ui5-sheet .tb :is(button, label.btn) {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+html[data-ui="5"] #ui5-tools-panel :is(.tb-lab, .ex-lab, #bProjects span, .cmdk span, .cmdk kbd),
+html[data-ui="5"] #ui5-sheet :is(.tb-lab, .ex-lab, #bProjects span, .cmdk span, .cmdk kbd) {
+  position: static !important;
+  display: inline !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+}
+
+html[data-ui="5"] #ui5-tools-panel #tbMore,
+html[data-ui="5"] #ui5-sheet #tbMore {
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+html[data-ui="5"] #ui5-tools-panel #tbMore.open,
+html[data-ui="5"] #ui5-sheet #tbMore.open {
+  display: flex;
+}
+
+html[data-ui="5"] #ui5-tools-panel .ex-list,
+html[data-ui="5"] #ui5-sheet .ex-list {
+  z-index: 90;
+}
+
+html[data-ui="5"] body.c-dock {
+  --ui5-dock-h: 0px;
+}
+
+html[data-ui="5"] body.c-dock #dock,
+html[data-ui="5"] body.c-dock #dockResizer,
+html[data-ui="5"] body.m.c-dock #dock,
+html[data-ui="5"] body.c-dock #dock.ui5-in-sheet {
+  display: none !important;
+}
+
+html[data-ui="5"] body.c-palette #palette,
+html[data-ui="5"] body.m.c-palette #palette,
+html[data-ui="5"] body.c-palette #palette.ui5-in-sheet {
+  display: none !important;
+}
+
+html[data-ui="5"] body.c-side #side,
+html[data-ui="5"] body.c-side #sideResizer,
+html[data-ui="5"] body.m.c-side #side {
+  display: none !important;
+}
+
+html[data-ui="5"] .reopen {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--ui5-dock-h, 280px) + 12px);
+  z-index: 80;
+}
+
+html[data-ui="5"] body.c-dock .reopen {
+  bottom: 12px;
+}
+
+html[data-ui="5"] #ui5-dockhead [data-collapse="dock"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+@media (max-width: 640px) {
+  html[data-ui="5"] {
+    --space-topbar: 52px;
+  }
+  html[data-ui="5"] #main,
+  html[data-ui="5"] body.m #main {
+    margin-top: 0;
+    top: var(--space-topbar) !important;
+    bottom: var(--space-bottomBarPhone) !important;
+    height: auto !important;
+    display: block !important;
+  }
+  html[data-ui="5"] #dock,
+  html[data-ui="5"] body.m #dock {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  html[data-ui="5"] #dock.ui5-in-sheet,
+  html[data-ui="5"] #palette.ui5-in-sheet,
+  html[data-ui="5"] body.m #dock.ui5-in-sheet,
+  html[data-ui="5"] body.m #palette.ui5-in-sheet {
+    display: flex !important;
+    position: relative !important;
+    visibility: visible !important;
+    transform: none !important;
+    inset: auto !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding-top: 120px !important;
+    overflow: auto !important;
+  }
+  html[data-ui="5"] #palette.ui5-in-sheet,
+  html[data-ui="5"] body.m #palette.ui5-in-sheet {
+    padding-top: 0 !important;
+    height: auto !important;
+  }
+  html[data-ui="5"] body.m #palette .panel-h,
+  html[data-ui="5"] body.m #side .panel-h,
+  html[data-ui="5"] body.m #ui5-dockhead [data-collapse="dock"] {
+    display: flex !important;
+  }
+  html[data-ui="5"] body.m #side.m-sheet {
+    display: flex !important;
+    visibility: visible !important;
+    transform: none !important;
+    position: fixed !important;
+    left: 8px;
+    right: 8px;
+    top: auto !important;
+    bottom: calc(var(--space-bottomBarPhone) + 8px);
+    height: 180px;
+    max-height: 32%;
+    z-index: 32;
+    padding: 0 !important;
+    border-radius: var(--r-md);
+  }
+  html[data-ui="5"] body.m.c-side #side.m-sheet {
+    display: none !important;
+  }
+  html[data-ui="5"] .reopen {
+    bottom: calc(var(--space-bottomBarPhone) + 8px);
+  }
+  html[data-ui="5"] body.m.c-palette .reopen,
+  html[data-ui="5"] body.m.c-dock .reopen,
+  html[data-ui="5"] body.m.c-side .reopen {
+    display: flex !important;
+  }
+  html[data-ui="5"] body.m.c-dock #dock.ui5-in-sheet,
+  html[data-ui="5"] body.m.c-palette #palette.ui5-in-sheet {
+    display: none !important;
+  }
+  html[data-ui="5"] .tb button,
+  html[data-ui="5"] .tb .iconbtn,
+  html[data-ui="5"] .tb label.btn,
+  html[data-ui="5"] #ui5-sheet button,
+  html[data-ui="5"] #ui5-sheet .grab,
+  html[data-ui="5"] #dock.ui5-in-sheet button,
+  html[data-ui="5"] #ui5-dock-collapse {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    height: auto !important;
+  }
+}
+
+@media (max-width: 600px) {
+  html[data-ui="5"] {
+    --space-topbar: 52px;
+  }
+}
+
+html[data-ui="5"] body { overflow-x: hidden; }
