@@ -187,6 +187,28 @@ test('keyboard only: open a box, step back, tick projects, act on them, and leav
   expect(await page.evaluate(() => document.activeElement !== document.body), 'focus lands somewhere on the page').toBe(true);
 });
 
+test('test site on a phone: the pinned banner does not cover the title or the Close button', async ({ page }) => {
+  await open(page, { size: { width: 390, height: 844 }, theme: 'dark' });
+  // The banner as the test site's looks pin it: fixed to the top, above every layer. Then open the screen afresh.
+  await page.evaluate(() => {
+    const w = window as unknown as { ProjectsBrowser: any; app: any };
+    w.ProjectsBrowser.close();
+    const st = document.createElement('style');
+    st.textContent = '#stageBanner{display:flex!important;position:fixed!important;top:0;left:0;right:0;height:56px;z-index:80}';
+    document.head.appendChild(st);
+    w.app.cmd.projects();
+  });
+  expect(await page.evaluate(() => Math.round(document.getElementById('projDlg')!.getBoundingClientRect().top))).toBe(56);
+  const onTop = await page.evaluate(() => ['.pjb-close', '#pjbTitle'].map((sel) => {
+    const el = document.querySelector('#projDlg ' + sel)!, r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && (hit === el || el.contains(hit));
+  }));
+  expect(onTop).toEqual([true, true]);
+  await page.locator('#projDlg .pjb-close').click();
+  await expect(page.locator('#projDlg')).toBeHidden();
+});
+
 test('reduced motion: the screen does not animate', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, { size: { width: 1280, height: 800 }, theme: 'light' });

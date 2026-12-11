@@ -463,6 +463,19 @@
     if (from && from.isConnected && !focusId) from.focus(); else focusTile(focusId || was);
   }
 
+  /** The test site pins a banner to the top of the window in some looks, above every layer. The screen
+   * starts below it, so its title and Close button are never underneath. */
+  function clearBanner() {
+    if (!dlg) return;
+    const banner = doc.getElementById('stageBanner');
+    let top = 0;
+    if (banner && root.getComputedStyle) {
+      const cs = root.getComputedStyle(banner), r = banner.getBoundingClientRect();
+      if (cs.position === 'fixed' && cs.display !== 'none' && r.height > 0 && r.top <= 0) top = Math.round(r.bottom);
+    }
+    dlg.style.top = top > 0 ? top + 'px' : '';
+  }
+
   // ---------------- actions ----------------
   function close() {
     if (!dlg || dlg.hidden || opening) return;
@@ -793,6 +806,7 @@
       if (items.length) (e.shiftKey ? items[items.length - 1] : items[0]).focus();
     }, true);
     root.addEventListener('popstate', () => close());
+    root.addEventListener('resize', () => { if (dlg && !dlg.hidden) clearBanner(); });
   }
 
   const api = {
@@ -815,6 +829,7 @@
         try { host.store.purgeExpired(); } catch (e) { /* the clean-up runs again next time */ }
       }
       dlg.setAttribute('data-tone', editorTone());
+      clearBanner();
       dlg.hidden = false;
       paintExtra();
       paint();
