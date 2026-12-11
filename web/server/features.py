@@ -65,6 +65,9 @@ REGISTRY: tuple[Feature, ...] = (
     Feature('exbrowser', 'Looks', 'Examples browser',
             'The Examples button and the start screen open the full Examples dialog (previews, search, levels) '
             'in place of the small list and the start-screen cards. Glass HUD and classic.', _always(False), client=True),
+    Feature('projbrowser', 'Looks', 'Projects screen',
+            'The Projects button opens a full screen of project tiles with circuit pictures, and Delete moves a project '
+            'to an archive (kept 30 days) in place of removing it. Every look.', _always(False), client=True),
     Feature('uitoggle', 'Looks', '"Try new UI" link', 'The link that switches between the looks of the site.', _always(True), client=True),
     Feature('missions', 'Learning', 'Missions', 'Guided builds in the Workbench.', _env_on('SIM_MISSIONS'), 'SIM_MISSIONS', hud=True),
     Feature('lessons', 'Learning', 'Lessons (Learn)', 'The Learn mode and lesson notes.', _env_on('SIM_LESSONS'), 'SIM_LESSONS', hud=True),

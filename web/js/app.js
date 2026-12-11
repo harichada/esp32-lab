@@ -323,7 +323,46 @@ async function fetchRetry(u, o, n = 4) {
     toast('Saved “' + app.proj.name + '” locally in My Projects');
     return true;
   }
+  // The Projects screen (js/projects/browser.js) asks for each action here, so saving and the read-only rules stay in one place.
+  function projectsHost() {
+    const guard = (fn) => { try { return fn(); } catch (e) { showStorageFull(); return null; } };
+    const leaveCurrent = (ids) => { if (app.proj && ids.indexOf(app.proj.id) !== -1) { clearTimeout(saveT); saveT = 0; pendingSave = null; loadExample('blink'); } };
+    return {
+      store,
+      currentId: () => (app.proj && !app.readOnly ? app.proj.id : ''),
+      serverAllowed: serverCopyAllowed,
+      open: openProject,
+      rename: (id, name) => {
+        if (app.proj && app.proj.id === id) { app.proj.name = String(name).slice(0, 80); return !!save(); }
+        return guard(() => store.rename(id, name)) === true;
+      },
+      copy: (ids) => (flushAutosave() ? guard(() => store.duplicateMany(ids)) : null),
+      // Unsaved edits are written first, so the archived copy is the latest one.
+      archive: (ids) => {
+        if (!flushAutosave()) return null;
+        const out = guard(() => store.archiveMany(ids));
+        if (out) leaveCurrent(out.archived.concat(out.dropped));
+        return out;
+      },
+      restore: (ids) => guard(() => store.restoreMany(ids)),
+      purge: (ids) => guard(() => store.purgeMany(ids)),
+      download: (id) => {
+        if (app.proj && app.proj.id === id && !app.readOnly && !flushAutosave()) return false;   // the file holds the latest edits
+        const t = store.exportJson(id); if (!t) return false;
+        const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([t], { type: 'application/json' }));
+        l.download = (window.ProjectsModel ? ProjectsModel.fileNames([JSON.parse(t).name])[0] : 'project.json'); l.click();
+        setTimeout(() => URL.revokeObjectURL(l.href), 1000);
+        return true;
+      },
+      newBlank: (btn, done) => newBlankDialog(btn, (kind) => { Promise.resolve(importProject(Examples.newBlank(kind))).then((ok) => { if (ok) done(); }); }),
+      importFile: (file, done) => openFile(file, done),
+      setServerCopy: (on) => { store.serverSync = !!on; if (on && !app.readOnly) save(); },
+      listServer: () => store.listServer(),
+      pullServer: async (id) => { try { await store.pullServer(id, flushAutosave); return (await Promise.resolve(openProject(id))) === true; } catch (er) { toast(er.message, true); return false; } },
+    };
+  }
   function projectsDialog() {
+    if (window.ProjectsBrowser && window.Features && Features.on('projbrowser')) { ProjectsBrowser.open(projectsHost()); return; }
     let d = $('#projDlg'); if (!d) { d = document.createElement('div'); d.id = 'projDlg'; d.className = 'modal'; document.body.appendChild(d); }
     if (d._onEsc) window.removeEventListener('keydown', d._onEsc, true);
     const L = store.list();
@@ -2824,7 +2863,7 @@ async function fetchRetry(u, o, n = 4) {
     if (bs) bs.onclick = () => setViewMode('schematic');
     const ex = $('#bExit3d'); if (ex) ex.onclick = () => setViewMode('2d');
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || viewMode !== '3d' || document.querySelector('#newBlankDlg:not([hidden])')) return;
+      if (e.key !== 'Escape' || viewMode !== '3d' || document.querySelector('#newBlankDlg:not([hidden]), #projDlg.pjb:not([hidden])')) return;
       // Studio Dark: Escape clears a 3D selection and stays in the view. A second
       // Escape, with nothing selected, still leaves 3D. Classic always leaves.
       if (document.documentElement.getAttribute('data-ui') === '3' && app.editor && app.editor.sel) {

@@ -1,7 +1,7 @@
 /* Afterglow skin entry point (SIM_THEME=afterglow). The server adds this file last in <head>, after every other
    stylesheet, so its rules win ties. Order: tokens, shared components, per-screen fixes, home scene, separate pages. */
 @import url("tokens.css?v=9");
-@import url("components.css?v=9");
+@import url("components.css?v=10");
 @import url("screens.css?v=9");
 @import url("home.css?v=9");
 @import url("pages.css?v=9");
