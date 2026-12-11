@@ -707,6 +707,18 @@ class AuthTests(unittest.TestCase):
         self.assertTrue(all(GOOGLE_SECRET not in line for line in self.logs))
         os.environ.pop('GOOGLE_CLIENT_SECRET', None)
 
+    def test_return_address_keeps_the_place_on_the_page(self):
+        # The lab's views are named after the "#": without it the home page covers a circuit in progress.
+        self.assertEqual(auth._with_flag('/?ex=blink#workbench', 'ok'), '/?ex=blink&auth_error=ok#workbench')
+        self.assertEqual(auth._with_flag('/#learn', 'cancelled'), '/?auth_error=cancelled#learn')
+        self.assertEqual(auth._with_flag('/?p=a%23b', 'ok'), '/?p=a%23b&auth_error=ok')
+        self.assertEqual(auth._with_flag('/', 'ok'), '/?auth_error=ok')
+        # Only a plain name is carried; anything else is dropped, never passed on.
+        for odd in ('/#', '/#a b', '/#a/b', '/#<img>', '/#x%2F%2Fevil', '/#' + 'a' * 33, '/#a#b', '/#javascript:alert(1)', '/#caf\u00e9'):
+            self.assertEqual(auth._with_flag(odd, 'ok'), '/?auth_error=ok', odd)
+        self.assertEqual(auth.safe_next('/?ui=6#workbench'), '/?ui=6#workbench')
+        self.assertIn('next=%2F%3Fui%3D6%23workbench', auth._again('google', '/?ui=6#workbench'))
+
     def test_safe_next_rejects_off_origin_targets(self):
         self.assertIsNone(auth.safe_next('//evil'))
         self.assertIsNone(auth.safe_next('https://evil'))
