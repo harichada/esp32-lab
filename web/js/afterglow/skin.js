@@ -112,12 +112,34 @@
       node.appendChild(s);
     });
   }
-  function gpioText() {
+  // The board a project really has, from its parts: the ESP32 if there is one, else a Pico, else none.
+  // The explorer's #hudBoard is the board picked on the Boards screen, not the project's, so the workbench
+  // must not read it.
+  function projectBoard(proj) {
+    var parts = proj && Array.isArray(proj.parts) ? proj.parts : [];
+    var pico = null;
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (!p) continue;
+      if (p.type === 'esp32') return { kind: 'esp32', label: 'ESP32-WROOM-32 DevKit' };
+      if (p.type === 'pico' && !pico) pico = p;
+    }
+    if (pico) return { kind: 'pico', label: pico.props && pico.props.variant === 'picow' ? 'Raspberry Pi Pico W' : 'RP2040 Raspberry Pi Pico' };
+    return null;
+  }
+  // The board the explorer last selected, for the Learn / Boards 3D scene only.
+  function explorerBoard() {
+    var sel = doc.getElementById('hudBoard');
+    var label = sel && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+    var v = (sel && sel.value) || label;
+    return { kind: /pico/i.test(v) ? 'pico' : /esp32/i.test(v) ? 'esp32' : '', label: label };
+  }
+  function gpioText(kind) {
     try {
       var lab = root.app || (typeof app !== 'undefined' ? app : null);
       if (!lab || !lab.proj || !lab.sim || !lab.sim.state) return '';
       var parts = lab.proj.parts || [];
-      for (var i = 0; i < parts.length; i++) if (parts[i].type === 'esp32') {
+      for (var i = 0; i < parts.length; i++) if (parts[i].type === kind) {
         var st = lab.sim.state[parts[i].id], lv = st && st.pinLevel;
         if (!lv) return '';
         var hi = Object.keys(lv).filter(function (g) { return lv[g]; });
@@ -127,10 +149,18 @@
     } catch (e) { /* decorative only */ }
     return '';
   }
+  // Second line of the corner readout for one board: name, VCC, clock and, while running, the GPIO line.
+  function hudLine2(b, st, running) {
+    var l2 = [], kind = b && b.kind;
+    if (b && b.label) l2.push([b.label, true]);
+    l2.push(['VCC 3.3 V', false]);
+    if (kind === 'esp32') l2.push(['CLK 240 MHz', false]);
+    else if (kind === 'pico') l2.push(['CLK 133 MHz', false]);
+    if (running && (kind === 'esp32' || kind === 'pico')) { var g = gpioText(kind); if (g) l2.push([g, true]); }
+    if (st) l2.push([st, false, 'st', true]);
+    return l2;
+  }
   function wbhud() {
-    var sel = doc.getElementById('hudBoard');
-    var board = sel && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
-    var isEsp = /esp32/i.test((sel && sel.value) || board);
     var badge = doc.getElementById('hudBadge');
     var st = badge ? (badge.textContent || '').trim() : '';
     var running = !!(doc.body && doc.body.classList.contains('running'));
@@ -144,12 +174,10 @@
     var view = doc.querySelector('#hudViewSwitch button[aria-pressed="true"]');
     var vtext = view ? (view.textContent || '').trim() : '';
     var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    var l2 = [];
-    if (board) l2.push([board, true]);
-    l2.push(['VCC 3.3 V', false]);
-    if (isEsp) l2.push(['CLK 240 MHz', false]);
-    if (running && isEsp) { var g = gpioText(); if (g) l2.push([g, true]); }
-    if (st) l2.push([st, false, 'st', true]);
+    // Workbench: the project's own board. Learn / Boards 3D: the board picked in the explorer.
+    var lab = root.app || null;
+    var wb2 = hudLine2(projectBoard(lab && lab.proj), st, running);
+    var ex2 = hudLine2(explorerBoard(), st, running);
     var boardsEl = doc.getElementById('hudBoards');
     var learnOn = boardsEl && boardsEl.getClientRects().length && !boardsEl.hidden;
     var hosts = [];
@@ -164,7 +192,7 @@
       if (name) l1.push([name.toUpperCase(), false]);
       if (h[1] && h[0] === wrap) l1.push([h[1], false]);
       setText(el.querySelector('.l1'), l1);
-      setText(el.querySelector('.l2'), l2);
+      setText(el.querySelector('.l2'), h[0] === wrap ? wb2 : ex2);
       if (h[0] === wrap) {
         var tabs = doc.querySelector('.tabs');
         if (tabs && tabs.getClientRects().length) {
@@ -193,5 +221,5 @@
     if (!host || typeof host.appendChild !== 'function') return;
     host.appendChild(s);
   })();
-  root.AfterglowSkin = { on: true, landing: function () { return landingUrl && landingUrl.href; } };
+  root.AfterglowSkin = { on: true, projectBoard: projectBoard, hudLine2: hudLine2, landing: function () { return landingUrl && landingUrl.href; } };
 })(typeof window !== 'undefined' ? window : globalThis);
