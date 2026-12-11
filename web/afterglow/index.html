@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" class="nojs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Source Box · Build real circuits in your browser</title>
+<meta name="description" content="Open Source Box is a browser lab for students and makers. Place an ESP32 on a breadboard, wire it, and run real Arduino code on it. No board to buy, nothing to install.">
+<meta name="theme-color" content="#06080d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect x=%273%27 y=%273%27 width=%2718%27 height=%2718%27 rx=%273%27 fill=%27%2306080d%27 stroke=%27%23eef1f6%27/%3E%3Cpath d=%27M8 12h3l1.5-3 1.5 6 1.5-3%27 stroke=%27%23ffb24a%27 fill=%27none%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
+<link rel="preload" href="../fonts/HankenGrotesk-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../img/afterglow/poster-mobile.webp" as="image" media="(max-width: 760px)" fetchpriority="high">
+<link rel="preload" href="../img/afterglow/poster-desktop.webp" as="image" media="(min-width: 761px)" fetchpriority="high">
+<link rel="stylesheet" href="landing.css?v=1">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="stage" aria-hidden="true"><div class="poster"></div><canvas id="gl"></canvas><div class="vig"></div><div class="grain"></div><div class="lbx"></div></div>
+
+<header class="top">
+ <a class="brand" href="#top" aria-label="Open Source Box, back to top"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke="#eef1f6" stroke-width="1.3"/><path d="M8 12h3.2l1.6-3.2 1.6 6.4L16 12" stroke="#ffb24a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Open Source Box</a>
+ <nav class="nav" aria-label="Sections"><a href="#views">Views</a><a href="#run">Firmware</a><a href="#examples">Examples</a><a href="#boards">Boards</a><a href="#faq">FAQ</a><a href="../#signin" data-ag="signin">Sign in</a></nav>
+ <a class="btn btn-p" href="../#workbench" data-ag="editor">Open the lab</a>
+</header>
+
+<div class="hud" aria-hidden="true">
+ <i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i>
+ <div class="tl"><span><b id="hSec">01</b> / 06 · <span id="hName">BOOT</span></span><div class="ticks" id="hTicks"><i class="a"></i><i></i><i></i><i></i><i></i><i></i></div><span class="pc"><b id="hPct">0%</b></span></div>
+ <div class="tr" id="hudR"><span>GPIO2 <b class="lv" id="hLv">HIGH</b></span><span class="x">VCC <b>3.3 V</b></span><span class="x">CLK <b>240 MHz</b></span><span class="x">T+ <b id="hT">00:00.0</b></span></div>
+ <div class="br"><span>CAM <b id="hCam">X 0.00 Y 0.00 Z 0.00</b></span><span>FOV 32 · FOG 0.030</span></div>
+</div>
+
+<main id="main">
+<section class="s s-hero" id="top" data-stage="0" data-name="BOOT" aria-labelledby="h1">
+ <div class="card">
+  <p class="eyebrow rv"><span class="dot" aria-hidden="true"></span>Virtual microcontroller lab</p>
+  <h1 id="h1" class="rv d1">Build real circuits. <span>In your browser.</span></h1>
+  <p class="lede rv d2">Open Source Box is a browser lab for students and makers. Place an ESP32 on a breadboard, wire it, and run real Arduino code on it. No board to buy, nothing to install.</p>
+  <div class="ctas rv d3"><a class="btn btn-p" href="../#workbench" data-ag="editor">Open the lab <span aria-hidden="true">→</span></a><a class="btn btn-g" href="#views">See how it works</a></div>
+  <div class="meta rv d3"><span><b>Arduino C++</b>real firmware</span><span><b>42 examples</b>ESP32 DevKit</span><span><b>3 boards</b>ESP32 · Pico · Pico W</span></div>
+ </div>
+</section>
+
+<section class="s tall" id="views" data-stage="1" data-name="VIEWS" aria-labelledby="h-v">
+ <div class="card glass-m pane">
+  <p class="eyebrow rv"><span class="n">02</span> Views</p>
+  <h2 id="h-v" class="rv">One circuit. <span>Three ways to see it.</span></h2>
+  <ul class="vlist rv d1">
+   <li><span class="k">2D</span><div><h3>2D editor</h3><p>Drop parts on a breadboard. Click a pin, then another pin, to wire.</p></div></li>
+   <li><span class="k">SCH</span><div><h3>Schematic</h3><p>The same circuit drawn as an electronic schematic.</p></div></li>
+   <li><span class="k">3D</span><div><h3>3D view</h3><p>Orbit your build and check every connection.</p></div></li>
+  </ul>
+  <div class="shots">
+   <figure><img src="../img/afterglow/view-2d.webp" width="1000" height="345" loading="lazy" decoding="async" alt="The 2D editor: an ESP32 on a breadboard wired to a resistor and an LED."><figcaption>2D editor · real screenshot</figcaption></figure>
+   <figure><img src="../img/afterglow/view-schematic.webp" width="1000" height="526" loading="lazy" decoding="async" alt="The same Blink circuit drawn as a schematic."><figcaption>Schematic · real screenshot</figcaption></figure>
+   <figure><img src="../img/afterglow/view-3d.webp" width="1000" height="660" loading="lazy" decoding="async" alt="The 3D view of the ESP32, breadboard, resistor and LED."><figcaption>3D view · real screenshot</figcaption></figure>
+  </div>
+ </div>
+</section>
+
+<section class="s tall" id="run" data-stage="2" data-name="FIRMWARE" aria-labelledby="h-r">
+ <div class="card glass-m wide pane">
+  <p class="eyebrow rv"><span class="n">03</span> Real firmware</p>
+  <h2 id="h-r" class="rv">Press Run. <span>Watch it glow.</span></h2>
+  <p class="lede rv d1">Write Arduino C++. It is compiled with arduino-cli and runs on a virtual ESP32 in Espressif QEMU.</p>
+  <div class="run rv d2">
+   <div class="console glass"><div class="hd"><span>blink.ino · loop()</span><span>Arduino C++</span></div>
+<pre class="code"><code><span class="ln"><span class="kw">void</span> loop() {</span><span class="ln" data-on="1">  digitalWrite(LED_BUILTIN, HIGH);</span><span class="ln" data-w="1">  delay(1000);</span><span class="ln" data-on="0">  digitalWrite(LED_BUILTIN, LOW);</span><span class="ln" data-w="0">  delay(1000);</span><span class="ln">}</span></code></pre></div>
+   <div class="console glass"><div class="hd"><span>Pin trace · GPIO2</span><span id="cS">HIGH</span></div><ul class="log" id="log"></ul><canvas class="scope" id="scope" width="560" height="64"></canvas></div>
+   <p class="note">Illustration of the unmodified Arduino Blink example. On the ESP32 DevKit, LED_BUILTIN is GPIO2.</p>
+  </div>
+  <ul class="feat">
+   <li><h3>Scope, serial, inspector</h3><p>Read Serial, watch signals on the scope, and see live voltages and pin states.</p></li>
+   <li><h3>Network log</h3><p>Follow Wi-Fi, DHCP, DNS, HTTP and UDP traffic from your emulated board.</p></li>
+  </ul>
+ </div>
+</section>
+
+<section class="s r" id="examples" data-stage="3" data-name="EXAMPLES" aria-labelledby="h-e">
+ <div class="card" style="max-width:40rem">
+  <p class="eyebrow rv"><span class="n">04</span> Examples</p>
+  <h2 id="h-e" class="rv">Start from something <span>that already works.</span></h2>
+  <p class="lede rv d1">Open an example and it stays intact. Edit it and the lab saves your changes as your own copy. Some examples ask you to sign in first.</p>
+  <div class="glass exwrap rv d2"><ul class="exl">
+<li class="ex"><span class="exn">01</span><div class="exm"><h3>Blink</h3><p>The classic. GPIO2 drives an LED through a 220 ohm resistor.</p><p class="exp"><span class="sr-only">Parts used: </span>ESP32 · 220 ohm resistor · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=blink#workbench" data-ag="example" data-ex="blink">Open<span class="sr-only"> Blink</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">02</span><div class="exm"><h3>Button + LED</h3><p>Press a pushbutton, light an LED. Click it, or hold the “b” key.</p><p class="exp"><span class="sr-only">Parts used: </span>Pushbutton · 10 kilohm pull-down · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=button#workbench" data-ag="example" data-ex="button">Open<span class="sr-only"> Button + LED</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">03</span><div class="exm"><h3>Potentiometer to LED</h3><p>Turn the knob and the LED dims. Real analogRead and PWM.</p><p class="exp"><span class="sr-only">Parts used: </span>Potentiometer · 220 ohm resistor · LED</p></div><span class="lvl">Beginner</span><a class="exa" href="../?ex=pot#workbench" data-ag="example" data-ex="pot">Open<span class="sr-only"> Potentiometer to LED</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">04</span><div class="exm"><h3>LED fade</h3><p>Smooth fades from the ESP32’s hardware fade engine (LEDC).</p><p class="exp"><span class="sr-only">Parts used: </span>LEDC fade · LED</p></div><span class="lvl">Intermediate</span><a class="exa" href="../?ex=fade#workbench" data-ag="example" data-ex="fade">Open<span class="sr-only"> LED fade</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">05</span><div class="exm"><h3>Morse code transceiver</h3><p>Type a message in Serial and watch it blink out at 15 WPM.</p><p class="exp"><span class="sr-only">Parts used: </span>LED · Buzzer · Serial</p></div><span class="lvl">Intermediate</span><a class="exa" href="../?ex=morse#workbench" data-ag="example" data-ex="morse">Open<span class="sr-only"> Morse code transceiver</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">06</span><div class="exm"><h3>OLED + BME280 + MPU6050</h3><p>Three I²C parts on one bus, with a live OLED.</p><p class="exp"><span class="sr-only">Parts used: </span>OLED · BME280 · MPU6050</p></div><span class="lvl">Intermediate</span><a class="exa" href="../#workbench" data-ag="editor">Sign in<span class="sr-only"> to open OLED + BME280 + MPU6050</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">07</span><div class="exm"><h3>Traffic light + walk button</h3><p>A millis() state machine: green until someone presses WALK.</p><p class="exp"><span class="sr-only">Parts used: </span>LEDs · Pushbutton</p></div><span class="lvl">Advanced</span><a class="exa" href="../?ex=traffic#workbench" data-ag="example" data-ex="traffic">Open<span class="sr-only"> Traffic light + walk button</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">08</span><div class="exm"><h3>Simon memory game</h3><p>Watch the sequence, then repeat it. Each colour has a note.</p><p class="exp"><span class="sr-only">Parts used: </span>LEDs · Buzzer · Buttons</p></div><span class="lvl">Advanced</span><a class="exa" href="../?ex=simon#workbench" data-ag="example" data-ex="simon">Open<span class="sr-only"> Simon memory game</span><span aria-hidden="true">→</span></a></li>
+<li class="ex"><span class="exn">09</span><div class="exm"><h3>Wi-Fi / IR TV remote</h3><p>Real remote firmware. Watch Wi-Fi traffic in the network log.</p><p class="exp"><span class="sr-only">Parts used: </span>Wi-Fi · IR LED · Keypad</p></div><span class="lvl">Advanced</span><a class="exa" href="../#workbench" data-ag="editor">Sign in<span class="sr-only"> to open Wi-Fi / IR TV remote</span><span aria-hidden="true">→</span></a></li>
+  </ul></div>
+ </div>
+</section>
+
+<section class="s tall r" id="boards" data-stage="4" data-name="BOARDS" aria-labelledby="h-b">
+ <div class="card glass-m wide pane">
+  <p class="eyebrow rv"><span class="n">05</span> Boards &amp; learning</p>
+  <h2 id="h-b" class="rv">Pick a board. <span>Break nothing.</span></h2>
+  <div class="boards rv d1">
+   <div><span class="tag">ESP32</span><h3><a class="bl" href="../#boards" data-ag="boards">ESP32 DevKit</a></h3><p>Arduino C++ on a virtual ESP32, with 42 examples.</p></div>
+   <div><span class="tag">RP2040</span><h3><a class="bl" href="../#boards" data-ag="boards">Raspberry Pi Pico</a></h3><p>RP2040 sketches that run in the browser.</p></div>
+   <div><span class="tag">RP2040</span><h3><a class="bl" href="../#boards" data-ag="boards">Raspberry Pi Pico W</a></h3><p>Pico W layout in browser simulation. The radio is not emulated.</p></div>
+  </div>
+  <p class="lede rv" style="font-size:16px;margin-top:20px">No kits to buy and nothing to install. If you burn out a virtual LED, reset the simulation and try again. Guided missions walk beginners through each build:</p>
+  <ol class="missions rv"><li><span>01</span>Blink an external LED</li><li><span>02</span>Button to LED</li><li><span>03</span>Pot dimmer</li><li><span>04</span>Serial hello</li><li><span>05</span>Buzzer beep</li><li><span>06</span>Light sensor</li></ol>
+  <p class="ph rv"><strong>Placeholder · classrooms</strong>Classroom accounts, teacher tools and school plans are not described on the live site. Add real details here once they exist.</p>
+ </div>
+</section>
+
+<section class="s fin" id="faq" data-stage="5" data-name="START" aria-labelledby="h-q">
+ <div class="card glass-m faqcard">
+  <p class="eyebrow rv"><span class="n">06</span> FAQ</p>
+  <h2 id="h-q" class="rv">Quick answers.</h2>
+  <div class="faq rv d1">
+   <details><summary>Do I need any hardware?</summary><div class="a">No. Arduino C++ is compiled on the server and runs on a virtual ESP32, so no physical board is needed.</div></details>
+   <details><summary>Which boards are supported?</summary><div class="a">The ESP32 DevKit (ESP32-WROOM-32 DevKit V1), the Raspberry Pi Pico and the Raspberry Pi Pico W. The ESP32 runs Arduino C++ and has 42 examples. The Pico boards run browser JavaScript, and the Pico W radio is not emulated.</div></details>
+   <details><summary>Is it free?</summary><div class="a"><p class="ph" style="margin:0 0 10px"><strong>Placeholder · pricing</strong>The live site does not state pricing or plans, so this answer needs Hari to confirm.</p>What we can say today: you can open the lab and several examples without signing in, and the app has a Support link.</div></details>
+   <details><summary>Do I need to sign in?</summary><div class="a">Not to start. Blink, Button + LED, Potentiometer to LED, LED fade, Morse code, the traffic light and Simon all open without it. Signing in lets you save projects to My Projects and open the other examples.</div></details>
+   <details><summary>Can I change an example?</summary><div class="a">Yes. Examples open read-only, and the first edit makes your own copy.</div></details>
+  </div>
+ </div>
+ <div class="cta">
+  <h2 class="rv">Your first circuit is <span>one click away.</span></h2>
+  <div class="ctas"><a class="btn btn-p rv d1" href="../#workbench" data-ag="editor">Open the lab <span aria-hidden="true">→</span></a><a class="btn btn-g rv d1" href="../#examples" data-ag="examples">Browse all examples</a></div>
+ </div>
+</section>
+</main>
+<footer>
+ <div class="ft"><span>Open Source Box</span><nav aria-label="Footer"><a href="../#workbench" data-ag="editor">Open the lab</a><a href="../#examples" data-ag="examples">Examples</a><a href="../#boards" data-ag="boards">Boards</a><a href="../#signin" data-ag="signin">Sign in</a><a href="#faq">FAQ</a></nav></div>
+ <p>© 2026 Hari Kishore Chada. Not affiliated with or endorsed by Espressif Systems, Raspberry Pi Ltd, Arduino SA, or Wokwi. ESP32, Raspberry Pi, Arduino and Wokwi are trademarks of their respective owners.</p>
+ <p>3D scene rendered live with three.js (MIT), bundled with this page.</p>
+</footer>
+
+<script src="landing.js?v=1"></script>
+</body>
+</html>

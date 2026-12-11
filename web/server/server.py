@@ -65,6 +65,18 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       SIM_UI6 (default 0). 1, true, yes, or on puts <meta name="ui6" content="1"> on the lab page so
       the client loads the Glass HUD (css/hud.css, js/lab/, js/lab3d/, js/hud/). ?ui=6 forces it for one
       visit; ?ui=0, 1, 2, 3, or 4 wins over the tag. Off, the page is served unchanged.
+      SIM_THEME (default unset). afterglow puts <meta name="skin" content="afterglow">, the Afterglow
+      stylesheet (css/afterglow/afterglow.css) and its loader (js/afterglow/skin.js) on the lab page,
+      and the same stylesheet on the help pages, the notices page and the 404 page. ?skin=off turns it
+      off for one visit. Unset, off, or any other value serves every page unchanged.
+      SIM_TELEMETRY_BAR (default: on only when SIM_THEME names a skin). 1, true, yes, or on puts
+      <meta name="telemetry-bar" content="1">, css/telemetry_bar.css and js/telemetry_bar.js on the lab page: a
+      docked bar above the circuit that replaces the small floating telemetry strip. 0, false, no, or off
+      keeps the strip. ?telbar=0 turns the bar off for one visit. Unset without a skin serves the page unchanged.
+      SIM_BRAND (default unset). opencorner (or 1, true, yes, on) turns on the Open Corner brand: the lab page gets
+      <meta name="brand" content="opencorner">, the favicons, css/brand.css and js/brand.js (new app bar logo), and the
+      Afterglow landing gets the Open Corner header, phone menu, amber CTA and footer lockup. ?brand=0 (or off) turns it
+      off for one visit. Unset, 0, off, or any other value serves every page unchanged.
       SIM_PICO (default on). Unset, empty, 1, true, yes, or on leaves the lab page without a pico
       tag; the client then loads the Raspberry Pi Pico. 0, false, no, or off is the kill switch and
       puts <meta name="pico" content="0"> on the page so the client skips that script. ?pico=0 forces
@@ -78,6 +90,8 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
 import asyncio, contextvars, ctypes, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, argparse
 from email.utils import formatdate
 import diskkeep
+import fwcache
+import brand
 import accesslimits
 import secheaders
 import staging
@@ -599,7 +613,7 @@ def _cache_roots():
 async def _prewarm():
     try:
         summary = diskkeep.startup(builds=BUILDS, cache_roots=_cache_roots(),
-                                   temp_roots=[Path(tempfile.gettempdir())], limits=diskkeep.Limits.from_env(),
+                                   temp_roots=[Path(tempfile.gettempdir())], limits=_limits(),
                                    netstack_root=diskkeep.netstack_root_from_env())
         print('disk startup', summary, flush=True)
     except Exception as e:
@@ -611,7 +625,7 @@ async def _prewarm():
     if sandbox_error:
         print(sandbox_error)
     run_qemu_selfcheck()
-    if os.environ.get('SIM_PREWARM', '1') == '1' or diskkeep.netstack_warm_enabled():
+    if os.environ.get('SIM_PREWARM', '1') == '1' or diskkeep.netstack_warm_enabled() or fwcache.prebuild_enabled():
         asyncio.get_event_loop().create_task(_startup_compiles())
 
 async def _startup_compiles():
@@ -626,6 +640,83 @@ async def _startup_compiles():
         await _warm_netstack()
     except Exception as e:
         print('netstack warm failed:', repr(e), flush=True)
+    if fwcache.prebuild_enabled():
+        try:
+            await _prebuild_examples()
+        except Exception as e:
+            print('firmware prebuild failed:', repr(e), flush=True)
+
+_prebuild_building = False   # True while a background example build owns the compiler
+_prebuild_stats = {}
+
+def _user_waiting() -> bool:
+    """A user compile holds, or is queued for, the compiler."""
+    q = _cqueue
+    return _lock_owner == 'user' or bool(q is not None and (q.waiters or q.granted is not None))
+
+async def _prebuild_examples():
+    """Build each built-in ESP32 example once so its first Run is a cache hit.
+
+    Background and best effort: it starts after the warm-ups, builds one example at a time at low CPU priority,
+    stops a build the moment a user compile arrives (and retries that example later), and stops altogether when
+    the disk would drop under SIM_MIN_FREE_MB plus a reserve. A failed example is skipped, never cached.
+    """
+    global _prebuild_building
+    rows = fwcache.load_manifest(SITE / 'examples' / 'prebuild.json')
+    stats = _prebuild_stats
+    stats.update({'total': len(rows), 'built': 0, 'cached': 0, 'failed': 0, 'preempted': 0, 'stopped': ''})
+    t0 = time.perf_counter()
+    print('firmware prebuild: start,', len(rows), 'examples', flush=True)
+    todo = deque((row, 0) for row in rows)
+    while todo:
+        row, tries = todo.popleft()
+        while _user_waiting():
+            await asyncio.sleep(3)
+        req = {'sketch': row['sketch'], 'files': row['files'], 'defines': row['defines']}
+        plan = _compile_plan(req)
+        if isinstance(plan, JSONResponse):
+            stats['failed'] += 1
+            continue
+        if _img_ready(plan):
+            stats['cached'] += 1
+            continue
+        try:
+            free = shutil.disk_usage(BUILDS if BUILDS.exists() else BUILDS.parent).free
+        except OSError:
+            free = 0
+        if not fwcache.prebuild_has_room(free, _limits().min_free_bytes, fwcache.prebuild_reserve_bytes()):
+            stats['stopped'] = 'low disk'
+            print('firmware prebuild: stopped, free space is near SIM_MIN_FREE_MB', flush=True)
+            break
+        t1 = time.perf_counter()
+        _prebuild_building = True
+        task = asyncio.ensure_future(_compile_request(req, queue=True))
+        preempted = False
+        try:
+            while not task.done():
+                await asyncio.wait({task}, timeout=1.0)
+                if not task.done() and _user_waiting():
+                    preempted = True
+                    task.cancel()
+                    await asyncio.wait({task})
+                    break
+        finally:
+            _prebuild_building = False
+        if preempted:
+            stats['preempted'] += 1
+            print('firmware prebuild: paused for a user compile,', row.get('key') or '?', 'will retry', flush=True)
+            if tries < 3:
+                todo.appendleft((row, tries + 1))
+            continue
+        res = None
+        if not task.cancelled() and task.exception() is None:
+            res = task.result()
+        ok = isinstance(res, dict) and res.get('ok')
+        stats['built' if ok else 'failed'] += 1
+        print('firmware prebuild:', row.get('key') or '?', 'ok' if ok else 'failed', f'{time.perf_counter() - t1:.1f}s', flush=True)
+        await asyncio.sleep(1)
+    stats['seconds'] = round(time.perf_counter() - t0, 1)
+    print('firmware prebuild: done', dict(stats), flush=True)
 
 def _example_js() -> str:
     try:
@@ -692,6 +783,48 @@ async def _warm_netstack():
         if _cqueue is not None:
             await _cqueue.kick()
 
+def _limits():
+    """diskkeep limits. With SIM_FIRMWARE_CACHE on, the firmware image cap is SIM_FIRMWARE_CACHE_MAX_MB (default 200)."""
+    lim = diskkeep.Limits.from_env()
+    if fwcache.enabled():
+        import dataclasses
+        lim = dataclasses.replace(lim, image_max_bytes=fwcache.cap_bytes())
+    return lim
+
+_FW_IDENT = None   # environment id for the firmware cache key: False when it cannot be worked out
+
+def _fw_ident():
+    """Toolchain + core + FQBN + shim sources + installed libraries, as one id. None means 'use the old key'."""
+    global _FW_IDENT
+    if _FW_IDENT is not None:
+        return _FW_IDENT or None
+    try:
+        tc = _toolchain()
+        if not tc:
+            _FW_IDENT = False
+            return None
+        libs = fwcache.library_fingerprint(Path(os.environ.get('ARDUINO_DIRECTORIES_USER') or HOME / 'Arduino') / 'libraries')
+        _FW_IDENT = fwcache.identity(toolchain=tc['fingerprint'], core=tc['core'], fqbn=FQBN, shim_ver=SHIM_VER, libs=libs)
+    except Exception as e:
+        print('firmware cache identity failed:', repr(e), flush=True)
+        _FW_IDENT = False
+    return _FW_IDENT or None
+
+def _img_ready(plan) -> bool:
+    """True when this plan's firmware is already built. With the firmware cache on the entry is also checked
+    (size and sha256) and a bad one is removed so the build runs again."""
+    img = plan['img']
+    if not fwcache.enabled() or plan.get('board') == 'pico' or not plan.get('fw'):
+        return img.exists()
+    if not img.exists():
+        return False
+    ok, why = fwcache.validate(plan['bdir'])
+    if ok:
+        return True
+    print('firmware cache: entry', plan['key'], 'rejected (' + why + '), rebuilding', flush=True)
+    fwcache.purge(plan['bdir'])
+    return False
+
 def _warm_running() -> bool:
     task = _netstack_warm_task
     return task is not None and task is not asyncio.current_task() and not task.done()
@@ -700,6 +833,9 @@ def _build_key(sketch, files, defines, net, netmode, simlibs, board: str = 'esp3
     if board == 'pico':
         blob = ['pico', sketch, files, PICO_FQBN]   # defines are not applied to Pico builds, so they are not part of the key
     else:
+        ident = _fw_ident() if fwcache.enabled() else None
+        if ident:
+            return fwcache.firmware_key(sketch, files, defines, net, netmode, simlibs, ident)
         blob = [sketch, files, defines, net, netmode, FQBN, SHIM_VER if (net or simlibs) else '', simlibs]
     return hashlib.sha256(json.dumps(blob, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -770,7 +906,8 @@ def _compile_plan(req: dict):
     key = _build_key(sketch, files, defines, net, netmode, simlibs)
     bdir = BUILDS / key
     return {'sketch': sketch, 'files': files, 'defines': defines, 'net': net, 'netmode': netmode,
-            'simlibs': simlibs, 'key': key, 'bdir': bdir, 'img': bdir / 'flash.bin', 'board': 'esp32'}
+            'simlibs': simlibs, 'key': key, 'bdir': bdir, 'img': bdir / 'flash.bin', 'board': 'esp32',
+            'fw': bool(fwcache.enabled() and _fw_ident())}
 
 def _rate_limited():
     return JSONResponse({'ok': False, 'log': 'another compile is running, retry shortly', 'reason': 'rate'},
@@ -980,14 +1117,14 @@ async def _compile_holding_lock(owner, plan, *, rebuild_netstack: bool = False):
     global _lock_owner
     _lock_owner = owner
     try:
-        if plan['img'].exists() and not (rebuild_netstack and not _netstack_cached(plan['defines'])):
+        if _img_ready(plan) and not (rebuild_netstack and not _netstack_cached(plan['defines'])):
             return _attach_notice(
                 _cached_compile(plan['key'], plan['bdir'], plan['net'], plan['netmode'], plan['board']),
                 plan['sketch'], plan['files'])
         roots = _cache_roots()
         try:
             diskkeep.prepare_for_compile(builds=BUILDS, cache_roots=roots, temp_roots=[Path(tempfile.gettempdir())],
-                                         limits=diskkeep.Limits.from_env(), keep_images=set(_live_images),
+                                         limits=_limits(), keep_images=set(_live_images),
                                          netstack_root=diskkeep.netstack_root_from_env())
         except diskkeep.LowDisk as e:
             return JSONResponse({'ok': False, 'log': e.message}, 507)
@@ -1074,7 +1211,7 @@ async def _compile_request_inner(req: dict, *, queue: bool = False, rebuild_nets
     if isinstance(plan, JSONResponse):
         return plan
     # A firmware hit does not wait, and it does not count as this tab's in-flight compile.
-    if plan['img'].exists() and not rebuild_netstack:
+    if _img_ready(plan) and not rebuild_netstack:
         return _attach_notice(
             _cached_compile(plan['key'], plan['bdir'], plan['net'], plan['netmode'], plan['board']),
             plan['sketch'], plan['files'])
@@ -1118,6 +1255,8 @@ def _cached_compile(key, bdir, net, netmode, board: str = 'esp32'):
     try: log = sanitize((bdir / 'log.txt').read_text())
     except OSError: log = ''
     log = diskkeep.cached_build_log(log, time.perf_counter() - t0)
+    if fwcache.enabled() and board != 'pico':
+        log = 'Using cached build\n' + log
     return {'ok': True, 'id': key, 'cached': True, 'log': log, 'netShim': net, 'net': netmode, 'board': board}
 
 def _pico_core_ready() -> bool:
@@ -1513,6 +1652,8 @@ async def _compile_sandboxed(work, bdir, key, sketch, files, defines, net, netmo
     # and does not arm the 504 deadline. The sandbox wall clock still applies.
     # bwrap --unshare-all puts the compilers in a pid namespace that ends when bwrap does.
     try:
+        if _prebuild_building and _lock_owner == 'warm' and shutil.which('nice'):
+            cmd = ['nice', '-n', '10', *cmd]   # background example builds yield the CPU to everything else
         p = await asyncio.create_subprocess_exec(
             *cmd, env=spawn_env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             pass_fds=seccomp_fds, start_new_session=enforced)
@@ -1583,7 +1724,15 @@ async def _compile_sandboxed(work, bdir, key, sketch, files, defines, net, netmo
         return JSONResponse({'ok': False, 'log': log + '\n' + str(e), 'board': board})
     # A Pico build is published under the same name as an ESP32 image, so the cache's size and age
     # limits cover it. What tells them apart is the file itself: a UF2 starts with its own marker.
-    diskkeep.publish_firmware(bdir, produced, log, netmode or '')
+    if fwcache.enabled() and not pico:
+        try:
+            fwcache.publish(bdir, produced, log, netmode or '')
+        except Exception as e:
+            # The cache is an extra. This Run still needs its image, so publish the old way.
+            print('firmware cache publish failed, using the plain publish:', repr(e), flush=True)
+            diskkeep.publish_firmware(bdir, produced, log, netmode or '')
+    else:
+        diskkeep.publish_firmware(bdir, produced, log, netmode or '')
     return _attach_notice(
         {'ok': True, 'id': key, 'cached': False, 'log': log, 'netShim': net, 'net': netmode, 'board': board},
         sketch, files)
@@ -3001,6 +3150,32 @@ _NOT_FOUND_PAGE = (
     '<a href="/">Go to Open Source Box</a>'
     '</main></body></html>\n'
 )
+# The same page in the Afterglow skin (SIM_THEME=afterglow): same words, same link, same CSP.
+_NOT_FOUND_AFTERGLOW = (
+    '<!doctype html>\n'
+    '<html lang="en" data-skin="afterglow"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    '<title>Page not found — Open Source Box</title>'
+    '<style>html,body{margin:0;background:#06080d;color:#eef1f6;'
+    "font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}"
+    'body{background:radial-gradient(120% 80% at 70% 30%,#111827 0%,#06080d 60%)}'
+    'main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;'
+    'text-align:center;padding:24px;box-sizing:border-box}'
+    '.k{font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a6afbd;margin:0 0 14px}'
+    '.k b{color:#ffb24a;font-weight:600}'
+    'h1{font-size:34px;font-weight:300;letter-spacing:-.02em;margin:0 0 10px}'
+    'p{margin:0 0 22px;line-height:1.5;color:#c0c8d4}'
+    'a{display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px;padding:0 20px;'
+    'border-radius:999px;background:#eef1f6;color:#07090e;font-weight:600;text-decoration:none}'
+    'a:hover{box-shadow:0 0 0 6px rgba(255,178,74,.16),0 0 40px rgba(255,178,74,.35)}'
+    'a:focus-visible{outline:2px solid #ffb24a;outline-offset:3px}'
+    '</style></head><body><main>'
+    '<p class="k"><b>404</b> · signal lost</p>'
+    '<h1>Page not found</h1>'
+    "<p>That page isn't part of Open Source Box.</p>"
+    '<a href="/">Go to Open Source Box</a>'
+    '</main></body></html>\n'
+)
 _NOT_FOUND_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'"
 
 @app.exception_handler(404)
@@ -3008,7 +3183,7 @@ async def page_not_found(request: Request, exc):
     path = request.url.path or '/'
     if path == '/api' or path.startswith('/api/'):
         return JSONResponse({'error': 'not found'}, status_code=404)
-    resp = HTMLResponse(_NOT_FOUND_PAGE, status_code=404)
+    resp = HTMLResponse(_NOT_FOUND_AFTERGLOW if theme_skin() == 'afterglow' else _NOT_FOUND_PAGE, status_code=404)
     resp.headers['Content-Security-Policy'] = _NOT_FOUND_CSP
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     return resp
@@ -3064,6 +3239,42 @@ def ui6_enabled(env=None):
     """True only when SIM_UI6 is an explicit on value. Default off."""
     env = features.overlay_env() if env is None else env
     return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
+# Afterglow skin (SIM_THEME=afterglow). Off by default; off serves every page byte-for-byte unchanged.
+SKINS = ('afterglow',)
+SKIN_CSS_VERSION = '10'
+def theme_skin(env=None):
+    """The skin name when SIM_THEME names a known skin, else ''. Default ''."""
+    env = os.environ if env is None else env
+    raw = str(env.get('SIM_THEME', '') or '').strip().lower()
+    return raw if raw in SKINS else ''
+TELBAR_META = b'<meta name="telemetry-bar" content="1">'
+TELBAR_TAIL = (b'<link rel="stylesheet" href="css/telemetry_bar.css?v=1">\n'
+               b'<script src="js/telemetry_bar.js?v=1" defer></script>\n')
+def telemetry_bar_enabled(env=None):
+    """Docked telemetry bar above the circuit. An explicit SIM_TELEMETRY_BAR wins (1/true/yes/on or 0/false/no/off);
+    when it is unset the bar is on only with a skin theme (staging), so a plain server sends the page unchanged."""
+    env = os.environ if env is None else env
+    raw = str(env.get('SIM_TELEMETRY_BAR', '') or '').strip().lower()
+    if raw in _COMPILE_HINTS_ON:
+        return True
+    if raw in _PICO_OFF:
+        return False
+    return bool(theme_skin(env))
+def skin_meta(skin):
+    return b'<meta name="skin" content="' + skin.encode() + b'">'
+def skin_head_tail(skin, prefix=''):
+    """Stylesheet and loader that go last in <head>, after every other stylesheet."""
+    v = SKIN_CSS_VERSION.encode()
+    s = skin.encode()
+    pre = prefix.encode()
+    return (b'<link rel="stylesheet" data-skin-css="' + s + b'" href="' + pre + b'css/' + s + b'/' + s + b'.css?v=' + v + b'">\n'
+            b'<script src="' + pre + b'js/' + s + b'/skin.js?v=' + v + b'"></script>\n')
+def skin_page(raw, skin, prefix=''):
+    """A static HTML page with the skin meta first in <head> and its stylesheet last. Unchanged when skin is ''."""
+    if not skin or b'<head>' not in raw or b'</head>' not in raw or b'name="skin"' in raw:
+        return raw
+    body = raw.replace(b'<head>', b'<head>\n' + skin_meta(skin), 1)
+    return body.replace(b'</head>', skin_head_tail(skin, prefix) + b'</head>', 1)
 def pico_enabled(env=None):
     """True unless SIM_PICO is an explicit kill switch (0, false, no, off)."""
     env = features.overlay_env() if env is None else env
@@ -3146,8 +3357,21 @@ def lab_page(env=None):
     switches = features.client_meta_if_changed(env)
     if switches and b'<meta name="features"' not in body:
         head.append(b'<meta name="features" content="' + switches + b'">')
+    skin = theme_skin(env)
+    if skin and b'<meta name="skin"' not in body:
+        head.append(skin_meta(skin))
+    tb = telemetry_bar_enabled(env) and b'name="telemetry-bar"' not in body
+    if tb:
+        head.append(TELBAR_META)
     if head:
         body = body.replace(b'<head>', b'<head>\n' + b'\n'.join(head), 1)
+    if tb and b'</head>' in body:
+        body = body.replace(b'</head>', TELBAR_TAIL + b'</head>', 1)
+    if skin and b'data-skin-css=' not in body and b'</head>' in body:
+        body = body.replace(b'</head>', skin_head_tail(skin) + b'</head>', 1)
+    if skin:
+        # The skin never shows Inter, so preload its own face instead (flag off keeps the Inter preload).
+        body = body.replace(b'href="fonts/Inter-var.woff2"', b'href="fonts/HankenGrotesk-var.woff2"')
     scripts = []
     if guest_meta and b'js/guestparts.js' not in body:
         scripts.append(GUEST_PARTS_SCRIPT)
@@ -3158,6 +3382,8 @@ def lab_page(env=None):
     marker = b'<script src="js/app.js'
     if scripts and marker in body:
         body = body.replace(marker, b'\n'.join(scripts) + b'\n' + marker, 1)
+    if brand.brand_name(env):
+        body = brand.lab_page(body)
     if body == raw:
         return raw, True
     return body, False
@@ -3250,6 +3476,43 @@ def index():
         'ETag': etag,
         'Last-Modified': formatdate(stat.st_mtime, usegmt=True),
     })
+_SITE_STATIC = StaticFiles(directory=str(SITE))
+_SKIN_PAGE_HEADERS = {'Cache-Control': 'no-cache'}
+async def _skinned_static(request: Request, rel: str, prefix: str, page_rel: str = ''):
+    """A static page, with the skin added when SIM_THEME names one. Off: exactly what the static mount sends."""
+    skin = theme_skin()
+    path = SITE / (page_rel or rel)
+    if skin and rel.endswith('.html') and '..' not in rel and path.is_file():
+        try:
+            path.resolve().relative_to(SITE.resolve())
+            body = skin_page(path.read_bytes(), skin, prefix)
+        except (OSError, ValueError):
+            body = None
+        if body is not None:
+            return HTMLResponse(body, headers=_SKIN_PAGE_HEADERS)
+    return await _SITE_STATIC.get_response(rel, request.scope)
+@app.api_route('/help/{page:path}', methods=['GET', 'HEAD'])
+async def help_page(request: Request, page: str):
+    rel = 'help/' + page
+    page_rel = rel + 'index.html' if rel.endswith('/') else rel
+    return await _skinned_static(request, rel, '../', page_rel)
+@app.api_route('/notices.html', methods=['GET', 'HEAD'])
+async def notices_page(request: Request):
+    return await _skinned_static(request, 'notices.html', '')
+@app.api_route('/afterglow/{page:path}', methods=['GET', 'HEAD'])
+async def afterglow_landing(request: Request, page: str):
+    """The Afterglow landing (web/afterglow/, shown over the home page by js/afterglow/skin.js). Only while
+    SIM_THEME=afterglow; with the flag off the folder is not served at all."""
+    if theme_skin() != 'afterglow':
+        raise HTTPException(status_code=404)
+    if brand.brand_name() and page in ('', 'index.html') and not brand.query_off(request.query_params.get('brand')):
+        try:
+            body = brand.landing_page((SITE / 'afterglow' / 'index.html').read_bytes())
+        except OSError:
+            body = None
+        if body is not None:
+            return HTMLResponse(body, headers=_SKIN_PAGE_HEADERS)
+    return await _SITE_STATIC.get_response('afterglow/' + (page or 'index.html'), request.scope)
 app.mount('/', StaticFiles(directory=str(SITE)), name='site')
 auth.set_logger(print)
 https.set_logger(print)

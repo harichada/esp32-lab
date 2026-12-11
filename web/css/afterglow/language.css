@@ -1,0 +1,86 @@
+/* Afterglow skin: the design language on the app screens (loaded last).
+   From the landing: blue-black misty room, dark frosted glass with hairlines and 4 px corners, white pill
+   primary buttons, glass ghost pills for the rest, one amber accent (live state, numbers, focus), mono HUD labels.
+   Wires, LEDs and part art are never targeted; the canvas keeps its own dark paper so circuits stay readable. */
+
+/* the misty room */
+html[data-skin="afterglow"]:root:root:root:root body{background:
+  radial-gradient(1100px 620px at 72% -8%,rgba(78,104,150,.36),rgba(78,104,150,0) 62%),
+  radial-gradient(900px 560px at -6% 108%,rgba(46,64,98,.24),rgba(46,64,98,0) 60%),
+  #06080d fixed}
+html[data-skin="afterglow"]:root:root:root:root #stageWrap{background:
+  radial-gradient(1000px 520px at 64% 0%,rgba(78,104,150,.24),rgba(78,104,150,0) 65%),
+  radial-gradient(700px 420px at 0% 100%,rgba(46,64,98,.14),rgba(46,64,98,0) 60%),#0a0d14}
+html[data-skin="afterglow"]:root:root:root:root #boardHome{background:radial-gradient(1100px 620px at 72% -8%,rgba(78,104,150,.34),rgba(78,104,150,0) 62%),#06080d}
+
+/* top bar: the landing's minimal nav */
+html[data-skin="afterglow"]:root:root:root:root #hudBar{background:linear-gradient(180deg,rgba(6,8,13,.82),rgba(6,8,13,.5));border-bottom:1px solid var(--ag-line);box-shadow:none}
+html[data-skin="afterglow"]:root:root:root:root #hudBar .hud-brand{font-family:var(--ag-sans);font-weight:600;letter-spacing:-.005em;color:var(--ag-ink)}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a{border-radius:999px;color:var(--ag-mist);font-size:14px;font-weight:500;background:transparent;box-shadow:none}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a:hover{color:var(--ag-ink);background:rgba(238,241,246,.06)}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a[aria-current="page"]{color:var(--ag-ink);background:rgba(238,241,246,.1);border-color:rgba(238,241,246,.26);box-shadow:none;outline:0}
+
+/* white pill primary (Run, Make a copy, dialog primaries) */
+html[data-skin="afterglow"]:root:root:root:root :is(#hudRun.hud-primary,#bRun,button.primary,button.board-primary,.hud-primary,#mIgnite,#mIgnite.live){
+  background:#eef1f6;border:1px solid #eef1f6;color:#07090e;border-radius:999px;font-weight:600;box-shadow:none}
+html[data-skin="afterglow"]:root:root:root:root :is(#hudRun.hud-primary,#bRun,button.primary,button.board-primary,.hud-primary,#mIgnite):hover{
+  background:#fff;border-color:#fff;box-shadow:0 0 0 6px rgba(255,178,74,.16),0 0 40px rgba(255,178,74,.35)}
+html[data-skin="afterglow"]:root:root:root:root :is(#hudRun,.hud-primary,button.primary) .hud-run-ic{color:#07090e}
+
+/* glass ghost pills (everything else in the bars) */
+html[data-skin="afterglow"]:root:root:root:root :is(#hudBar .hud-btn,.hud-tool,#bMissions,.canvas-tools>button,.zoom-tools>button,#tbProj>button,#tbFold>button,#runctl>button,.learn-link,.board-editor,.ex-btn){
+  border-radius:999px;border:1px solid var(--ag-line2);background:rgba(10,13,20,.35);color:var(--ag-ink);font-weight:600;box-shadow:none}
+html[data-skin="afterglow"]:root:root:root:root :is(#hudBar .hud-btn,.hud-tool,#bMissions,.canvas-tools>button,.zoom-tools>button,#tbProj>button,#tbFold>button,#runctl>button,.learn-link,.board-editor,.ex-btn):hover{
+  border-color:rgba(238,241,246,.6);background:rgba(238,241,246,.06)}
+html[data-skin="afterglow"]:root:root:root:root #hudBar .hud-icon{border-radius:999px}
+html[data-skin="afterglow"]:root:root:root:root #hudBar .hud-badge{border:1px solid var(--ag-line2);background:transparent;color:var(--ag-dim);border-radius:999px}
+
+/* Buy me a coffee: the same ghost pill, the cup in white, the words in text. Where the Glass HUD bar is tight
+   (css/supportcta.css shows only the cup there) it is a round ghost button with the cup alone. */
+html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;height:34px;min-height:0;width:auto;border:1px solid var(--ag-line2);border-radius:999px;background:rgba(10,13,20,.35);color:var(--ag-ink);font-size:13.5px;font-weight:600;text-decoration:none}
+html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta .sc-full{display:none}
+html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta .sc-cup{display:block;height:16px;width:auto;filter:grayscale(1) brightness(2.2)}
+html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta::after{content:"Buy me a coffee";white-space:nowrap}
+html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta:hover{background:rgba(238,241,246,.06);border-color:rgba(238,241,246,.6);box-shadow:0 0 0 5px rgba(255,178,74,.12),0 0 28px rgba(255,178,74,.25)}
+@media (max-width:1279px), (min-width:1381px) and (max-width:1480px), (min-width:1641px) and (max-width:1740px){
+  html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta{width:34px;padding:0}
+  html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta::after{content:none}
+}
+@media (max-width:720px){ html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta{width:40px} }
+@media (min-width:1041px) and (max-width:1099px){ html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta{display:none} }
+@media (max-width:380px){ html[data-skin="afterglow"]:root:root:root:root #hudBar #hudSupportCta{display:none} }
+@media (max-width:419px){ html[data-skin="afterglow"]:root:root:root:root #hudBar:has(#hudSignIn:not([hidden])) #hudSupportCta{display:none} }
+
+/* the bar's lower edge: a hairline trace, not an amber one */
+html[data-skin="afterglow"]:root:root:root:root #hudTrace path{stroke:rgba(196,210,230,.3)}
+html[data-skin="afterglow"]:root:root:root:root #hudTrace circle{stroke:rgba(196,210,230,.45);fill:#06080d}
+
+/* Boards explorer controls */
+html[data-skin="afterglow"]:root:root:root:root #hudBoards :is(button,.hud-btn){border-radius:999px;border-color:var(--ag-line2);background:rgba(10,13,20,.35);color:var(--ag-ink)}
+html[data-skin="afterglow"]:root:root:root:root #hudBoards :is(button[aria-pressed="true"],button.on,.hud-btn.on){background:rgba(255,178,74,.12);border-color:rgba(255,178,74,.5);color:#ffc874}
+
+/* floating tool rails: dark frosted glass, hairline, design corners */
+html[data-skin="afterglow"]:root:root:root:root :is(.canvas-tools,.zoom-tools,#hudViewSwitch){background:rgba(8,11,17,.62);border:1px solid var(--ag-line);border-radius:999px;backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 18px 50px -24px rgba(0,0,0,.8)}
+html[data-skin="afterglow"]:root:root:root:root #hudViewSwitch button{color:var(--ag-mist);border-radius:999px;background:transparent}
+html[data-skin="afterglow"]:root:root:root:root #hudViewSwitch button[aria-pressed="true"],html[data-skin="afterglow"]:root:root:root:root .view-toggle .seg.on{background:rgba(255,178,74,.12);color:#ffc874;box-shadow:inset 0 0 0 1px rgba(255,178,74,.5)}
+html[data-skin="afterglow"]:root:root:root:root #minimap{border-radius:4px;border-color:var(--ag-line)}
+
+/* panels: the landing's .glass */
+html[data-skin="afterglow"]:root:root:root:root :is(.panel,.hud-panel,#hudBoards .hud-panel,.board-panel,.learn-card,.quiz-card,.cmp-card,.dock,#dock,.inspector,#inspector){
+  background:rgba(8,11,17,.62);border-color:var(--ag-line);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+html[data-skin="afterglow"]:root:root:root:root .board-choice{background:rgba(8,11,17,.62);border:1px solid var(--ag-line);border-radius:4px;backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+html[data-skin="afterglow"]:root:root:root:root .board-choice:hover{border-color:rgba(255,178,74,.5);box-shadow:0 0 0 1px rgba(255,178,74,.18),0 18px 50px -24px rgba(255,178,74,.35)}
+
+/* mono HUD labels: dock tabs, panel heads, chips */
+html[data-skin="afterglow"]:root:root:root:root .tabs>button{font-family:var(--ag-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:500;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--ag-mist)}
+html[data-skin="afterglow"]:root:root:root:root .tabs>button:hover{color:var(--ag-ink);border-color:var(--ag-line2)}
+html[data-skin="afterglow"]:root:root:root:root .tabs>button.on{color:var(--ag-ink);border-color:rgba(238,241,246,.3);background:rgba(238,241,246,.08)}
+html[data-skin="afterglow"]:root:root:root:root :is(.panel-h,.panel-h h2,.panel-h h3,.pcat,.chip-tag,#projKind){font-family:var(--ag-mono);letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+html[data-skin="afterglow"]:root:root:root:root .chip-tag{color:var(--ag-acc);border-color:rgba(255,178,74,.4);background:transparent}
+
+/* staging notice: glass strip with an amber hairline */
+html[data-skin="afterglow"]:root:root:root:root #stageBanner{background:rgba(8,11,17,.86);color:var(--ag-mist);border-bottom:1px solid rgba(255,178,74,.35);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+html[data-skin="afterglow"]:root:root:root:root #stageBanner a{color:var(--ag-acc2)}
+
+/* counts inside a pressed (white) pill keep the pill's dark ink */
+html[data-skin="afterglow"]:root:root:root:root body button[aria-pressed="true"] .hud-count,html[data-skin="afterglow"]:root:root:root:root body #hudBoards button[aria-pressed="true"] .hud-count,html[data-skin="afterglow"]:root:root:root:root body [id^="hudLearnPane"] button[aria-pressed="true"] .hud-count{color:#ffc874}

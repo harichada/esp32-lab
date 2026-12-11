@@ -1,0 +1,166 @@
+/* Afterglow round 3: app-wide nav, type, glass and active states.
+   Everything is scoped to html[data-skin="afterglow"] (flag off = untouched).
+   Wires, LEDs, part/board art and the breadboard are not restyled here. */
+html[data-skin="afterglow"]{
+  --ag-r-s:4px; --ag-r-pill:999px;
+  --ag-sp-1:4px; --ag-sp-2:8px; --ag-sp-3:12px; --ag-sp-4:16px; --ag-sp-5:24px;
+  --ag-glass:rgba(9,12,18,.9); --ag-glass-strong:rgba(10,13,20,.86);
+  --ag-blur:blur(16px) saturate(1.2);
+  --ag-shadow:0 18px 50px -24px rgba(0,0,0,.85),0 2px 10px -4px rgba(0,0,0,.5);
+  --ag-act-bg:rgba(255,178,74,.12); --ag-act-line:rgba(255,178,74,.5); --ag-act-ink:#ffc874;
+}
+/* ---------- 1. type ---------- */
+html[data-skin="afterglow"]:root:root:root:root body, html[data-skin="afterglow"]:root:root:root:root button, html[data-skin="afterglow"]:root:root:root:root input, html[data-skin="afterglow"]:root:root:root:root select, html[data-skin="afterglow"]:root:root:root:root textarea,
+html[data-skin="afterglow"]:root:root:root:root #stageBanner, html[data-skin="afterglow"]:root:root:root:root #stageBanner *{font-family:var(--ag-sans)}
+html[data-skin="afterglow"]:root:root:root:root body{font-size:14px;line-height:1.55}
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-panel,.panel,.modal-box,#boardHome,#learnPanel,.learn-pane,.quiz-pane) :is(h1,h2,h3):not(svg *){
+  font-family:var(--ag-sans);font-weight:300;letter-spacing:-.015em;text-transform:none;color:var(--ag-ink)}
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-panel,.panel,.modal-box,#learnPanel) h2:not(svg *){font-size:20px;line-height:1.2}
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-panel,.panel,.modal-box,#learnPanel) h3:not(svg *){font-size:16px;line-height:1.3}
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-panel,.panel,.modal-box) :is(h4,h5,.eyebrow,.sub,.kicker,label.cap):not(svg *){
+  font-family:var(--ag-mono);font-weight:400;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ag-mist)}
+html[data-skin="afterglow"]:root:root:root:root :is(code,kbd,pre,samp,.mono,#hudBadge,.hud-count,.chip-tag,#projKind){font-family:var(--ag-mono)}
+
+/* ---------- 2. top bar: wordmark + quiet text links + one white pill ---------- */
+html[data-skin="afterglow"]:root:root:root:root #hudBar{
+  background:linear-gradient(180deg,rgba(6,8,13,.82),rgba(6,8,13,.48));
+  -webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);
+  border-bottom:1px solid var(--ag-line);box-shadow:none}
+html[data-skin="afterglow"]:root:root:root:root #hudTrace{display:none}
+html[data-skin="afterglow"]:root:root:root:root #hudBar .hud-brand{font-family:var(--ag-sans);font-weight:600;font-size:15px;letter-spacing:-.01em;color:var(--ag-ink)}
+html[data-skin="afterglow"]:root:root:root:root #hudModes{gap:2px;background:none;border:0;box-shadow:none;padding:0}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a{
+  background:none;border:0;border-radius:0;box-shadow:none;
+  padding:6px 10px;color:var(--ag-mist);font:500 13.5px/1.2 var(--ag-sans);letter-spacing:0;
+  position:relative;transition:color .2s}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:1px;
+  background:var(--ag-acc);opacity:0;transform:scaleX(.4);transition:opacity .2s,transform .2s}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a:hover{color:var(--ag-ink);background:none}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a:is([aria-current="page"],[aria-selected="true"],.on,.active){
+  color:var(--ag-ink);background:none;border:0;text-shadow:0 0 18px rgba(255,178,74,.45)}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a:is([aria-current="page"],[aria-selected="true"],.on,.active)::after{opacity:1;transform:none;box-shadow:0 0 10px rgba(255,178,74,.7)}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a:focus-visible{outline:2px solid var(--ag-acc);outline-offset:2px}
+html[data-skin="afterglow"]:root:root:root:root #hudModes a .hud-tab-ic{opacity:.7}
+@media (min-width:1381px){
+  html[data-skin="afterglow"][data-ui]:root:root{--hud-h:64px}
+  html[data-skin="afterglow"]:root:root:root:root #hudModes a .hud-tab-ic{display:none}
+  html[data-skin="afterglow"]:root:root:root:root #hudBar .hud-brand span{display:inline}
+}
+/* secondaries: quiet, grouped right */
+html[data-skin="afterglow"]:root:root:root:root #hudBar :is(#hudExamples,#hudCmdk,#hudHelp,#hudSignIn,#hudSupportCta,.hud-btn):not(#hudRun){
+  background:transparent;border-color:transparent;box-shadow:none;color:var(--ag-mist);
+  font:500 13px/1 var(--ag-sans);border-radius:var(--ag-r-pill)}
+html[data-skin="afterglow"]:root:root:root:root #hudBar :is(#hudExamples,#hudCmdk,#hudHelp,#hudSignIn,#hudSupportCta,.hud-btn):not(#hudRun):hover{
+  color:var(--ag-ink);background:rgba(238,241,246,.07);border-color:transparent}
+html[data-skin="afterglow"]:root:root:root:root #hudBar #hudBadge{background:none;border:0;color:var(--ag-mist);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
+html[data-skin="afterglow"]:root:root:root:root #hudBar .hud-board select{background:rgba(238,241,246,.04);border:1px solid var(--ag-line2);border-radius:var(--ag-r-pill);color:var(--ag-ink);font:500 13px var(--ag-sans)}
+html[data-skin="afterglow"]:root:root:root:root #hudRun{min-height:34px;padding:0 18px;font:600 13.5px/1 var(--ag-sans)}
+
+/* ---------- 3. second row + editor tool row + dock: hairline glass segments ---------- */
+html[data-skin="afterglow"]:root:root:root:root header#top{
+  background:rgba(6,8,13,.42);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);
+  border-bottom:1px solid var(--ag-line);box-shadow:none}
+@media (min-width:721px){
+  html[data-skin="afterglow"]:root:root:root:root header#top :is(#runctl,#tbProj,#tbFold){
+    display:inline-flex;align-items:center;gap:2px;padding:2px;
+    border:1px solid var(--ag-line2);border-radius:var(--ag-r-pill);background:rgba(8,11,17,.5)}
+  html[data-skin="afterglow"]:root:root:root:root header#top :is(#runctl,#tbProj,#tbFold) > button:not(.primary){
+    background:transparent;border:0;box-shadow:none;border-radius:var(--ag-r-pill);color:var(--ag-mist)}
+  html[data-skin="afterglow"]:root:root:root:root header#top :is(#runctl,#tbProj,#tbFold) > button:not(.primary):hover{background:rgba(238,241,246,.08);color:var(--ag-ink)}
+}
+html[data-skin="afterglow"]:root:root:root:root header#top button:not(.primary), html[data-skin="afterglow"]:root:root:root:root .canvas-tools :is(button,.hud-tool), html[data-skin="afterglow"]:root:root:root:root #hudViewSwitch button,
+html[data-skin="afterglow"]:root:root:root:root .tabs > button, html[data-skin="afterglow"]:root:root:root:root #hudViews button, html[data-skin="afterglow"]:root:root:root:root .hud-chip{
+  font-family:var(--ag-mono);font-weight:400;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+html[data-skin="afterglow"]:root:root:root:root :is(.canvas-tools,.zoom-tools){
+  background:var(--ag-glass);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);
+  border:1px solid var(--ag-line2);border-radius:var(--ag-r-pill);box-shadow:var(--ag-shadow);padding:3px}
+html[data-skin="afterglow"]:root:root:root:root :is(.canvas-tools,.zoom-tools) :is(button,.hud-tool,.iconbtn){
+  background:transparent;border:0;box-shadow:none;border-radius:var(--ag-r-pill);color:var(--ag-mist)}
+html[data-skin="afterglow"]:root:root:root:root :is(.canvas-tools,.zoom-tools) :is(button,.hud-tool,.iconbtn):hover{background:rgba(238,241,246,.08);color:var(--ag-ink)}
+html[data-skin="afterglow"]:root:root:root:root #hudViewSwitch{background:transparent;border:0;border-left:1px solid var(--ag-line);border-right:1px solid var(--ag-line);border-radius:0;box-shadow:none;padding:0 3px}
+/* amber = active, everywhere */
+html[data-skin="afterglow"]:root:root:root:root :is(#hudViewSwitch button,.canvas-tools button,.canvas-tools .hud-tool,.zoom-tools button,#hudViews button,header#top button):is([aria-pressed="true"],[aria-expanded="true"],.on,.active),
+html[data-skin="afterglow"]:root:root:root:root .tabs > button:is(.on,[aria-selected="true"]){
+  background:var(--ag-act-bg);color:var(--ag-act-ink);border-color:var(--ag-act-line);
+  box-shadow:inset 0 0 0 1px var(--ag-act-line)}
+html[data-skin="afterglow"]:root:root:root:root .tabs{background:rgba(6,8,13,.55);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);border-top:1px solid var(--ag-line)}
+html[data-skin="afterglow"]:root:root:root:root .tabs > button{background:transparent;border:1px solid transparent;border-radius:var(--ag-r-pill);color:var(--ag-mist)}
+html[data-skin="afterglow"]:root:root:root:root .tabs > button:hover{color:var(--ag-ink);background:rgba(238,241,246,.06)}
+html[data-skin="afterglow"]:root:root:root:root #hudViews button{background:transparent;border:1px solid transparent;border-radius:var(--ag-r-pill);color:var(--ag-mist)}
+/* chips: amber for pressed (was white) */
+html[data-skin="afterglow"]:root:root:root:root .hud-chip:is([aria-pressed="true"],.on){background:var(--ag-act-bg);color:var(--ag-act-ink);border-color:var(--ag-act-line)}
+html[data-skin="afterglow"]:root:root:root:root .hud-chip:is([aria-pressed="true"],.on) .hud-count{color:var(--ag-act-ink);background:rgba(255,178,74,.14)}
+
+/* ---------- 4. backgrounds: misty gradient + fog/vignette ---------- */
+html[data-skin="afterglow"]:root:root:root:root body{background:
+  radial-gradient(120% 80% at 50% -10%,rgba(120,150,190,.10),transparent 60%),
+  radial-gradient(90% 70% at 85% 110%,rgba(255,178,74,.04),transparent 60%),
+  linear-gradient(180deg,#0a0e15 0%,#07090e 55%,#05070b 100%) fixed}
+html[data-skin="afterglow"]:root:root:root:root #stageWrap{isolation:isolate;background:
+  radial-gradient(110% 90% at 50% 0%,rgba(130,160,200,.09),transparent 62%),
+  linear-gradient(180deg,#0b1018,#070a10)}
+html[data-skin="afterglow"]:root:root:root:root svg#stage{background:
+  radial-gradient(140% 110% at 50% 45%,transparent 58%,rgba(0,0,0,.5) 100%),
+  radial-gradient(110% 90% at 50% 0%,rgba(130,160,200,.10),transparent 62%),
+  linear-gradient(180deg,#0c1119,#070a10)!important}
+
+/* ---------- 5. frosted panels, dialogs, menus, toasts ---------- */
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-panel,#learnPanel,.panel:not(.m-sheet),#boardHome .board-card){
+  background:var(--ag-glass);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);
+  border:1px solid var(--ag-line);border-radius:var(--ag-r-s);box-shadow:var(--ag-shadow)}
+html[data-skin="afterglow"]:root:root:root:root :is(.modal-box,#keysDlg .modal-box,.auth-dlg .modal-box,.nb-modal .modal-box){
+  background:var(--ag-glass-strong);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);
+  border:1px solid var(--ag-line2);border-radius:var(--ag-r-s);box-shadow:0 40px 120px -40px rgba(0,0,0,.9)}
+html[data-skin="afterglow"]:root:root:root:root .modal{background:rgba(3,5,8,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html[data-skin="afterglow"]:root:root:root:root :is(.ctxmenu,.home-menu,#homeMoreMenu,#hudProbeMenu,#mMenu,.m-sheet,.toast,.sc-toast,#mCompileToast,[role="menu"],[role="listbox"]:not(select)){
+  background:var(--ag-glass-strong);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);
+  border:1px solid var(--ag-line2);border-radius:var(--ag-r-s);box-shadow:var(--ag-shadow);color:var(--ag-ink)}
+html[data-skin="afterglow"]:root:root:root:root :is(.ctxmenu,.home-menu,#homeMoreMenu,[role="menu"]) :is(button,a,[role="menuitem"]):hover{background:rgba(238,241,246,.07)}
+html[data-skin="afterglow"]:root:root:root:root :is(input[type="text"],input[type="email"],input[type="search"],input:not([type]),textarea,select):not(.hud-board select){
+  border-radius:var(--ag-r-s);border:1px solid var(--ag-line2);background:rgba(238,241,246,.035);color:var(--ag-ink)}
+html[data-skin="afterglow"]:root:root:root:root :is(input,textarea,select):focus-visible{outline:2px solid var(--ag-acc);outline-offset:1px}
+html[data-skin="afterglow"]:root:root:root:root #learnPanel :is(li,.pin-row,.lp-row){border-radius:var(--ag-r-s)}
+html[data-skin="afterglow"]:root:root:root:root #stageBanner{font:500 12px/1.4 var(--ag-sans);border-radius:var(--ag-r-pill);
+  background:var(--ag-glass-strong);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);
+  border:1px solid var(--ag-act-line);box-shadow:var(--ag-shadow)}
+html[data-skin="afterglow"]:root:root:root:root #stageBanner a{color:var(--ag-act-ink)}
+
+/* ---------- 6. workbench corner HUD (skin.js adds .ag-wbhud, aria-hidden) ---------- */
+html[data-skin="afterglow"] .ag-wbhud{position:absolute;inset:10px;pointer-events:none;z-index:2}
+html[data-skin="afterglow"] .ag-wbhud .c{position:absolute;width:12px;height:12px;border-color:rgba(238,241,246,.28);border-style:solid;border-width:0}
+html[data-skin="afterglow"] .ag-wbhud .c1{top:0;left:0;border-top-width:1px;border-left-width:1px}
+html[data-skin="afterglow"] .ag-wbhud .c2{top:0;right:0;border-top-width:1px;border-right-width:1px}
+html[data-skin="afterglow"] .ag-wbhud .c3{bottom:0;left:0;border-bottom-width:1px;border-left-width:1px}
+html[data-skin="afterglow"] .ag-wbhud .c4{bottom:0;right:0;border-bottom-width:1px;border-right-width:1px}
+html[data-skin="afterglow"] .ag-wbhud .rd{position:absolute;right:18px;bottom:12px;font:400 10px/1 var(--ag-mono);letter-spacing:.16em;
+  text-transform:uppercase;color:rgba(200,210,224,.72);white-space:nowrap;padding:5px 9px;border-radius:999px;background:rgba(6,8,13,.72);border:1px solid var(--ag-line)}
+html[data-skin="afterglow"] .ag-wbhud .rd b{font-weight:400;color:var(--ag-ink)}
+html[data-skin="afterglow"] .ag-wbhud .rd .st{color:var(--ag-act-ink)}
+@media (max-width:720px){html[data-skin="afterglow"] .ag-wbhud{display:none}}
+
+/* ---------- 7. mobile ---------- */
+@media (max-width:720px){
+  html[data-skin="afterglow"]:root:root:root:root #hudModes a{padding:6px 8px;font-size:13px}
+  html[data-skin="afterglow"]:root:root:root:root .tabs > button{font-size:10.5px}
+}
+
+/* round 3 overrides that need id-level weight */
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-chip,#_ag#_ag):is([aria-pressed="true"],.on){background:var(--ag-act-bg);color:var(--ag-act-ink);border-color:var(--ag-act-line);box-shadow:none}
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-chip,#_ag#_ag):is([aria-pressed="true"],.on) .hud-count{color:var(--ag-act-ink);background:rgba(255,178,74,.14)}
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-tabs button,#_ag#_ag){font-family:var(--ag-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ag-mist);background:transparent;border-radius:0}
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-tabs button,#_ag#_ag):is([aria-selected="true"],.on){color:var(--ag-act-ink);background:transparent;box-shadow:inset 0 -1px 0 var(--ag-acc)}
+html[data-skin="afterglow"]:root:root:root:root :is(.hud-pin,#_ag#_ag){border-radius:var(--ag-r-s)}
+html[data-skin="afterglow"]:root:root:root:root :is(#hudBar,#hudBoards,#_ag) .hud-panel :is(h2,h3){font-family:var(--ag-sans);font-weight:300;font-size:19px;line-height:1.25;letter-spacing:-.015em;text-transform:none;color:var(--ag-ink)}
+html[data-skin="afterglow"]:root:root:root:root #exBrowser .exb-box{background:var(--ag-glass-strong);-webkit-backdrop-filter:var(--ag-blur);backdrop-filter:var(--ag-blur);border:1px solid var(--ag-line2);border-radius:var(--ag-r-s);box-shadow:0 40px 120px -40px rgba(0,0,0,.9)}
+@media (max-width:720px){html[data-skin="afterglow"]:root:root:root:root #exBrowser .exb-box{border:0;border-radius:0}}
+html[data-skin="afterglow"]:root:root:root:root #exBrowser .exb-box :is(h1,h2){font-family:var(--ag-sans);font-weight:300;letter-spacing:-.015em}
+/* the bar and the staging banner overlay other rows: keep them near-opaque so nothing shows through */
+html[data-skin="afterglow"]:root:root:root:root #hudBar{background:linear-gradient(180deg,rgba(7,9,14,.97),rgba(7,9,14,.9))}
+html[data-skin="afterglow"]:root:root:root:root #stageBanner{background:rgba(10,13,20,.97)}
+@media (max-width:720px){
+  html[data-skin="afterglow"]:root:root:root:root #hudBar{background:rgba(7,9,14,.98)}
+  html[data-skin="afterglow"]:root:root:root:root #stageBanner{border-radius:0;border-width:0 0 1px;box-shadow:0 8px 24px -12px rgba(0,0,0,.8)}
+}
+/* panels that sit over the canvas must keep text readable */
+html[data-skin="afterglow"]:root:root:root:root #dock.panel{background:#080a0f;border-radius:0;border-width:1px 0 0;box-shadow:0 -12px 40px -24px rgba(0,0,0,.8)}
+html[data-skin="afterglow"]:root:root:root:root #stageBanner{background:#0a0d14;-webkit-backdrop-filter:none;backdrop-filter:none}

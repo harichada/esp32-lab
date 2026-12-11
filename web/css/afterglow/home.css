@@ -1,0 +1,31 @@
+/* Afterglow skin: the home page. While #home (js/home.js) would show, js/afterglow/skin.js opens the Afterglow
+   landing instead (afterglow/index.html: the design's page with its three.js scene, HUD and poster fallbacks).
+   The lab stays dark and blank for the moment before the landing loads. App screens never load the scene. */
+html[data-skin="afterglow"].ag-landing-open body{visibility:hidden}
+html[data-skin="afterglow"].ag-landing-open{background:#06080d}
+
+/* The classic home page, if the landing cannot open (no script URL). */
+html[data-skin="afterglow"] #home{background:#070a10}
+/* header: dark glass bar */
+html[data-skin="afterglow"] #home .home-bar{background:linear-gradient(180deg,rgba(6,8,13,.92),rgba(6,8,13,.66));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(196,210,230,.12)}
+html[data-skin="afterglow"] #home .home-logo{background:transparent;color:#ffb24a;border:1px solid rgba(238,241,246,.5)}
+html[data-skin="afterglow"] #home .home-tabs a[aria-current="page"]{background:rgba(255,178,74,.12);color:#eef1f6}
+html[data-skin="afterglow"] #home .home-tabs a:hover{background:rgba(196,210,230,.08)}
+/* big light type */
+html[data-skin="afterglow"] #home h1{font-family:var(--h-sans);font-weight:300;letter-spacing:-.035em;font-size:clamp(36px,5.4vw,68px);line-height:1.04;color:#eef1f6}
+html[data-skin="afterglow"] #home h2{font-weight:500;letter-spacing:-.01em}
+html[data-skin="afterglow"] #home .home-studio h2{font-weight:300;font-size:clamp(24px,2.6vw,34px);letter-spacing:-.025em}
+html[data-skin="afterglow"] #home .home-welcome p,html[data-skin="afterglow"] #home .home-text{color:#c0c8d4}
+html[data-skin="afterglow"] #home .home-runtime,html[data-skin="afterglow"] #home .home-head p{font-family:var(--h-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+html[data-skin="afterglow"] #home .home-runtime{color:#ffc874}
+/* glass panels */
+html[data-skin="afterglow"] #home :is(.home-studio,.home-card,.home-spark,.home-saved,.home-rows,.home-row){background:rgba(10,13,20,.66);border-color:rgba(196,210,230,.14);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15)}
+html[data-skin="afterglow"] #home :is(.home-card,.home-spark):hover{border-color:rgba(255,178,74,.5);box-shadow:0 0 0 1px rgba(255,178,74,.18),0 18px 50px -24px rgba(255,178,74,.35)}
+html[data-skin="afterglow"] #home .home-figure{background:#e8dfcc;border-color:rgba(196,210,230,.2)}
+html[data-skin="afterglow"] #home .home-figure figcaption,html[data-skin="afterglow"] #home .home-figure-head{background:rgba(10,13,20,.92);color:#c0c8d4}
+/* buttons: light pill primary with an amber glow, glass secondary */
+html[data-skin="afterglow"] #home .home-primary{background:#eef1f6;color:#07090e;border-radius:999px}
+html[data-skin="afterglow"] #home .home-primary:hover{opacity:1;box-shadow:0 0 0 6px rgba(255,178,74,.16),0 0 40px rgba(255,178,74,.35)}
+html[data-skin="afterglow"] #home :is(.home-secondary,.home-outline,.home-quiet){border-radius:999px;border:1px solid rgba(196,210,230,.3);background:rgba(10,13,20,.4);color:#eef1f6}
+html[data-skin="afterglow"] #home :focus-visible{outline:2px solid #ffb24a;outline-offset:3px}
+html[data-skin="afterglow"] #home .home-num{font-family:var(--h-mono);color:#ffb24a}

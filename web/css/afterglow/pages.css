@@ -1,0 +1,18 @@
+/* Afterglow skin: separate pages that load this stylesheet when the flag is on (help pages, notices).
+   The help pages keep their layout; only their own tokens and type change. The 404 page has its own copy in server.py. */
+html[data-skin="afterglow"]:root,html[data-skin="afterglow"]:root body{--bg:#06080d;--panel:#0c1018;--txt:#eef1f6;--mut:#a6afbd;--line:#283041;--acc:#ffb24a;--acc-bg:#2a2115;--code:#121722;color-scheme:dark}
+html[data-skin="afterglow"] body:not(.m):not(:has(#hudBar)):not(:has(#home)){font-family:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+html[data-skin="afterglow"]:not([data-ui]) body > header{background:rgba(10,13,20,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+html[data-skin="afterglow"]:not([data-ui]) body > header .lab{border-radius:999px;background:#eef1f6;color:#07090e;border-color:#eef1f6}
+html[data-skin="afterglow"]:not([data-ui]) main h1{font-weight:300;letter-spacing:-.03em;font-size:2.4rem}
+html[data-skin="afterglow"]:not([data-ui]) main h2{font-weight:500}
+html[data-skin="afterglow"]:not([data-ui]) nav a[aria-current]{color:#ffc874;box-shadow:inset 2px 0 0 #ffb24a}
+html[data-skin="afterglow"]:not([data-ui]) :is(pre,code){font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+html[data-skin="afterglow"]:not([data-ui]) figure img{border-color:#283041}
+/* Open-source notices (plain page with its own inline style): dark table, readable code. */
+html[data-skin="afterglow"]:not([data-ui]):not(:has(#top)):not(:has(.wrap)) body{color:#e6eaf0}
+html[data-skin="afterglow"]:not([data-ui]):not(:has(#top)) :is(td,th){border-color:#2b3343}
+html[data-skin="afterglow"]:not([data-ui]):not(:has(#top)) th{background:#141a25;color:#eef1f6}
+html[data-skin="afterglow"]:not([data-ui]):not(:has(#top)) code{background:#161c28;color:#e6eaf0}
+html[data-skin="afterglow"]:not([data-ui]):not(:has(#top)):not(:has(.wrap)) a{color:#ffc874}
+html[data-skin="afterglow"]:not([data-ui]):not(:has(#top)) header a.lab{color:#07090e}
