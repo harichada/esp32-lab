@@ -106,6 +106,20 @@ test('a long cable still follows its bends, and odd wire data never breaks the p
   assert.ok(Math.max(...back.map((p) => p[0])) > 90, 'the doubled-back wire still goes out to its bend');
 });
 
+test('a cable is drawn in the colour picked in the 2D editor, not a paler one', () => {
+  // The renderer lights in linear colour and encodes to sRGB on the way out. A palette value handed over
+  // as it is gets encoded twice and comes out washed: red #ff4d4d turns pink.
+  const toScreen = (/** @type {number} */ v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  for (const hex of [0xff4d4d, 0x3ddc84, 0x4d8dff, 0xffd23d, 0x1b1b1b, 0xe8e8e8, 0x000000, 0xffffff]) {
+    const lin = wires.cableColor(hex);
+    assert.equal(lin.length, 3);
+    const back = lin.map((v) => Math.round(toScreen(v) * 255));
+    assert.deepEqual(back, [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255], '#' + hex.toString(16).padStart(6, '0') + ' comes back as itself after output encoding');
+  }
+  const red = wires.cableColor(0xff4d4d);
+  assert.ok(red[1] < 0.1 && red[2] < 0.1, 'the green and blue in red stay low, so it reads as red');
+});
+
 test('longer cables carry more markers, and more current moves them faster, within limits', () => {
   assert.equal(wires.pulseCount(5), 2);
   assert.equal(wires.pulseCount(45), 5);
