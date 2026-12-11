@@ -89,14 +89,8 @@
     out.push([b.x, by + lift, b.z], [b.x, by, b.z]);
     return out;
   }
-  /** One sRGB channel, 0 to 1, as the linear value the renderer lights with. @param {number} v */
-  const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-  /**
-   * A palette colour as linear [r, g, b]. The renderer encodes to sRGB on output, so a palette value used
-   * as it is would be encoded twice and come out pale.
-   * @param {number} hex 0xRRGGBB as picked in the 2D editor @returns {number[]}
-   */
-  function cableColor(hex) { return [toLinear(((hex >> 16) & 255) / 255), toLinear(((hex >> 8) & 255) / 255), toLinear((hex & 255) / 255)]; }
+  /** A palette colour as linear [r, g, b]. @param {number} hex 0xRRGGBB as picked in the 2D editor @returns {number[]} */
+  function cableColor(hex) { return Lab3D.colour.linearRgb(hex); }
   /** Current markers on a cable of this length. @param {number} lenMm */
   function pulseCount(lenMm) { return clamp(Math.round(lenMm / 9), 2, 8); }
   /** Marker speed in mm/s: faster with more current, on a log scale so microamps still move. @param {number} mA */
@@ -164,7 +158,7 @@
       geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
       geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
       geo.setIndex(pos.length / 3 > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1));
-      cable = new T.Mesh(geo, bin.track(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.55 })));
+      cable = new T.Mesh(geo, bin.track(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.55, envMapIntensity: ctx.engine.scene && ctx.engine.scene.environment ? Lab3D.ENV_INTENSITY : 0 })));
       cable.userData.wires = true;
       group.add(cable);
 

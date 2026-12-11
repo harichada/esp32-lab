@@ -25,7 +25,7 @@
       scene.add(m);
     }
     panel(0xe0f2fe, 9, [-8, 11.5, 6], [14, 0.4, 10]);   // cool overhead softbox
-    panel(0xfde68a, 5, [17, 4, -12], [0.4, 9, 9]);      // warm rim card
+    panel(0xfff1cf, 5, [17, 4, -12], [0.4, 9, 9]);      // warm rim card, kept pale so bare metal stays silver
     panel(0xffffff, 3, [-18, 3, -4], [0.4, 7, 12]);     // neutral side fill
     panel(0x9fb7d6, 1.5, [0, -11.5, 0], [30, 0.4, 30]); // floor bounce
     return scene;

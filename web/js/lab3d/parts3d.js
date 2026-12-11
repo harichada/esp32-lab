@@ -31,8 +31,8 @@
     for (let i = 1; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; prof.push(new T.Vector2(2.5 * Math.cos(a), 6.2 + 2.5 * Math.sin(a))); }
     const hex = ir ? 0xb388ff : (LED_HEX[String(c.part.props && c.part.props.color)] || LED_HEX.red);
     const mat = c.bin.track(new T.MeshStandardMaterial({
-      color: new T.Color(ir ? 0xc9d4ff : hex).multiplyScalar(ir ? 0.55 : 0.5), emissive: new T.Color(hex), emissiveIntensity: 0,
-      transparent: true, opacity: 0.86, roughness: 0.25, metalness: 0,
+      color: new T.Color(ir ? 0xc9d4ff : hex).convertSRGBToLinear().multiplyScalar(ir ? 0.55 : 0.8), emissive: new T.Color(hex).convertSRGBToLinear(), emissiveIntensity: 0,
+      transparent: true, opacity: 0.86, roughness: 0.25, metalness: 0, envMapIntensity: c.engine && c.engine.scene.environment ? Lab3D.ENV_INTENSITY : 0,
     }));
     const mesh = new T.Mesh(c.bin.track(new T.LatheGeometry(prof, 18)), mat);
     mesh.position.set(m.x, 5, m.z);
@@ -57,7 +57,7 @@
     const bands = P && P.bands ? P.bands(+c.part.props.r) : ['#000', '#000', '#000', '#c9a227'];
     const at = [-2.1, -1.2, -0.3, 1.9];
     bands.forEach((/** @type {string} */ hex, /** @type {number} */ i) => {
-      c.put('cylX', 'tint', cx + at[i], 3, a.z, 0.55, 1.22, 1.22, new c.T.Color(hex).getHex());
+      c.put('cylX', 'tint', cx + at[i], 3, a.z, 0.55, 1.22, 1.22, new c.T.Color(hex).convertSRGBToLinear().getHex());
     });
     return { h: 5 };
   }

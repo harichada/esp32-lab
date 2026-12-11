@@ -4,7 +4,10 @@
   const root = /** @type {any} */ (globalRoot);
   const Lab3D = root.Lab3D || (root.Lab3D = {});
 
-  /** @type {Record<string, { color: number, metalness: number, roughness: number, emissive?: number }>} */
+  /* A colour here is used as a linear value, so it comes out lighter on screen than it is written: the greys, blacks
+   * and metals were chosen by eye that way. An entry marked `hue` is a saturated colour, which that lightening turns
+   * pale, so it is converted and comes out as written. */
+  /** @type {Record<string, { color: number, metalness: number, roughness: number, emissive?: number, hue?: boolean }>} */
   const SPEC = {
     gold: { color: 0xd9b24a, metalness: 1, roughness: 0.28 },         // ENIG contacts
     tin: { color: 0xc9ced3, metalness: 1, roughness: 0.34 },          // solder, tinned leads
@@ -18,24 +21,23 @@
     // workbench parts
     bbBody: { color: 0xe9e6dc, metalness: 0, roughness: 0.85 },       // breadboard plastic
     resBody: { color: 0xd8c39a, metalness: 0, roughness: 0.7 },       // axial resistor body
-    potBase: { color: 0x1f4f8f, metalness: 0, roughness: 0.6 },
+    potBase: { color: 0x1f4f8f, hue: true, metalness: 0, roughness: 0.6 },
     knob: { color: 0xd9dde2, metalness: 0.1, roughness: 0.5 },
-    capRed: { color: 0xd33333, metalness: 0, roughness: 0.55 },       // push-button cap
-    oledPcb: { color: 0x1b3f8f, metalness: 0.05, roughness: 0.75 },
+    capRed: { color: 0xd33333, hue: true, metalness: 0, roughness: 0.55 },       // push-button cap
+    oledPcb: { color: 0x1b3f8f, hue: true, metalness: 0.05, roughness: 0.75 },
     block: { color: 0x2a2f38, metalness: 0, roughness: 0.7 },         // a part with no detailed model
     tint: { color: 0xffffff, metalness: 0, roughness: 0.6 },          // coloured per instance (resistor bands)
-    pcbBlue: { color: 0x1c4fa0, metalness: 0.05, roughness: 0.75 },
-    pcbGreen: { color: 0x1f6b3a, metalness: 0.05, roughness: 0.75 },
-    pcbRed: { color: 0x9b1c1c, metalness: 0.05, roughness: 0.75 },
-    pcbPurple: { color: 0x5b2a86, metalness: 0.05, roughness: 0.75 },
+    pcbBlue: { color: 0x1c4fa0, hue: true, metalness: 0.05, roughness: 0.75 },
+    pcbGreen: { color: 0x1f6b3a, hue: true, metalness: 0.05, roughness: 0.75 },
+    pcbRed: { color: 0x9b1c1c, hue: true, metalness: 0.05, roughness: 0.75 },
+    pcbPurple: { color: 0x5b2a86, hue: true, metalness: 0.05, roughness: 0.75 },
     pcbBlack: { color: 0x14161a, metalness: 0.05, roughness: 0.75 },
     white: { color: 0xf2f2ee, metalness: 0, roughness: 0.6 },         // DHT22 shell, PIR lens
-    dhtBlue: { color: 0x2f7fd0, metalness: 0, roughness: 0.6 },
-    cds: { color: 0xc2552d, metalness: 0, roughness: 0.8 },           // cadmium-sulphide cell face
+    dhtBlue: { color: 0x2f7fd0, hue: true, metalness: 0, roughness: 0.6 },
+    cds: { color: 0xc2552d, hue: true, metalness: 0, roughness: 0.8 },           // cadmium-sulphide cell face
     brass: { color: 0xc9a13a, metalness: 1, roughness: 0.35 },
     aluminium: { color: 0xc4c8cc, metalness: 1, roughness: 0.4 },
     // assembly bench
-    // Colours here are linear values, as everywhere in this table: they come out lighter on screen.
     holder: { color: 0x161c26, metalness: 0.5, roughness: 0.42 },     // anodised board holder
     tray: { color: 0x18212e, metalness: 0, roughness: 0.82 },         // parts tray, a mid slate so dark chips and bright metal both read
     rubber: { color: 0x16181c, metalness: 0, roughness: 0.92 },       // iron handle
@@ -57,7 +59,7 @@
       const s = SPEC[name];
       if (!s) throw new Error('lab3d: unknown material ' + name);
       // A full metal reflects only its surroundings. With no reflection map it would render black, so it is drawn as a part-metal instead.
-      m = new T.MeshStandardMaterial({ color: s.color, metalness: hasEnv ? s.metalness : Math.min(s.metalness, 0.35), roughness: s.roughness, envMapIntensity: envIntensity });
+      m = new T.MeshStandardMaterial({ color: s.hue ? new T.Color(s.color).convertSRGBToLinear() : s.color, metalness: hasEnv ? s.metalness : Math.min(s.metalness, 0.35), roughness: s.roughness, envMapIntensity: envIntensity });
       cache.set(name, m);
       return m;
     }
@@ -82,7 +84,7 @@
     }
     /** An LED die. Emission is set per frame from solved state. @param {string} id @param {string} hex */
     function led(id, hex) {
-      const m = new T.MeshStandardMaterial({ color: new T.Color(hex).multiplyScalar(0.35), emissive: new T.Color(hex), emissiveIntensity: 0, metalness: 0, roughness: 0.35, envMapIntensity: envIntensity });
+      const m = new T.MeshStandardMaterial({ color: new T.Color(hex).convertSRGBToLinear().multiplyScalar(0.6), emissive: new T.Color(hex).convertSRGBToLinear(), emissiveIntensity: 0, metalness: 0, roughness: 0.35, envMapIntensity: envIntensity });
       cache.set('led:' + id, m);
       return m;
     }
