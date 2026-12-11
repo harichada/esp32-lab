@@ -1,0 +1,65 @@
+/* Afterglow, desktop workbench: slimmer header rows and the canvas tools on the bottom tray.
+   - The top bar and the project row under it are shorter and sit closer together.
+   - The project row drops its own "Sign in" button: the top bar already has one (#hudSignIn clicks #bSignIn).
+   - The canvas tools (parts, missions, wire, views) leave the top of the canvas. On a wide window they share
+     the line of the Code / Serial tabs; on a narrower one they are a row resting on that line. */
+
+/* ---------- 1. header rows ---------- */
+@media (min-width:1381px){
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root{--hud-h:50px}
+}
+@media (min-width:821px){
+  html[data-skin="afterglow"][data-ui="6"][data-cl-env=staging]:root:root:root{--stage-h:30px}
+}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) #hudBar :is(#hudRun,.hud-btn,#hudExamples,#hudCmdk,#hudHelp,#hudSignIn,#hudSupportCta,#hudBoard){min-height:30px;height:30px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) #stageBanner{font-size:12px;padding:2px 12px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top{height:38px;min-height:0}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top :is(#runctl,#tbProj,#tbFold){padding:1px 3px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top :is(#runctl,#tbProj,#tbFold) button{min-height:28px;height:28px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top :is(#runctl,#tbProj) > button.iconbtn{width:30px;min-width:30px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top #authSlot:has(#bSignIn){display:none}
+
+/* ---------- 2. canvas tools: a row resting on the bottom tray ---------- */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools{
+  top:auto!important;left:14px!important;right:auto;bottom:calc(var(--hud-dock-now,40px) + 16px);
+  max-width:calc(100% - 28px);flex-wrap:nowrap;transform:none;z-index:26;gap:2px;padding:2px 5px;min-height:0}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(button,.hud-tool,.iconbtn){min-height:28px;height:28px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools > :is(#bUndo,#bRedo,#bRot,#bDel){width:30px;min-width:30px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools #hudViewSwitch{height:28px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools #hudViewSwitch button{height:24px;min-height:24px;padding:0 9px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools label.tgl{height:28px;min-height:28px;padding:0 6px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button){font-size:11px!important;letter-spacing:.08em!important;padding:0 8px!important}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools .vsep{margin:0 2px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) #dock .tabs > button{padding-left:10px;padding-right:10px}
+/* What used to sit under the tools moves up into their place; what rests on the tray makes room for the row. */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .projbanner{top:14px;right:240px;width:auto}
+@media (max-width:1639px){
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .ag-wbhud .rd{bottom:48px}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .hint{bottom:calc(var(--hud-dock-now,40px) + 58px)}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .telstrip{bottom:calc(var(--hud-dock-now,40px) + 96px)}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) #palette{bottom:calc(var(--hud-dock-now,40px) + 58px)}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) #stageWrap .hud-stim{bottom:calc(var(--hud-dock-now,40px) + 58px)}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) #missionsPanel{bottom:calc(22px + var(--hud-dock-now,40px) + 54px)}
+}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:is([data-hud-dock="peek"],[data-hud-dock="open"]):not(.m) .ag-wbhud .rd{bottom:48px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:is([data-hud-dock="peek"],[data-hud-dock="open"]):not(.m) .hint{bottom:calc(var(--hud-dock-now,40px) + 58px)}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:is([data-hud-dock="peek"],[data-hud-dock="open"]):not(.m) .telstrip{bottom:calc(var(--hud-dock-now,40px) + 96px)}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:is([data-hud-dock="peek"],[data-hud-dock="open"]):not(.m) #palette{bottom:calc(var(--hud-dock-now,40px) + 58px)}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:is([data-hud-dock="peek"],[data-hud-dock="open"]):not(.m) #stageWrap .hud-stim{bottom:calc(var(--hud-dock-now,40px) + 58px)}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:is([data-hud-dock="peek"],[data-hud-dock="open"]):not(.m) #missionsPanel{bottom:calc(22px + var(--hud-dock-now,40px) + 54px)}
+
+/* ---------- 3. wide window, tray closed: the tools share the line of the Code / Serial tabs ----------
+   The tray shrinks to its tabs and the tools take the rest of the line. When the tray is opened it needs the
+   full width again, so the tools go back to resting on top of it (section 2). */
+@media (min-width:1640px){
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not([data-hud-dock="peek"]):not([data-hud-dock="open"]):not(.m) #dock.panel{right:auto;width:max-content;max-width:calc(100% - 28px)}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not([data-hud-dock="peek"]):not([data-hud-dock="open"]):not(.m) #dock .tabs-sp{flex:0 0 10px}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not([data-hud-dock="peek"]):not([data-hud-dock="open"]):not(.m) .canvas-tools{left:auto!important;right:14px;bottom:12px;height:40px;padding:2px 6px;align-items:center}
+}
+
+/* ---------- 4. narrowest desktop window: the row may wrap instead of running off the side ---------- */
+@media (max-width:940px){
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools{flex-wrap:wrap;row-gap:2px}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .hint{bottom:calc(var(--hud-dock-now,40px) + 88px)}
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .ag-wbhud .rd{display:none}
+}

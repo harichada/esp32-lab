@@ -21,6 +21,7 @@ Rollback: unset `SIM_THEME` and restart. No code rollback is needed.
 - `screens.css`: per-screen fixes, one block per screen of the plan.
 - `home.css`: the home page scene stage (poster, canvas, vignette, HUD) and glass home cards.
 - `pages.css`: help pages and notices.
+- `compact.css`: desktop workbench (Glass HUD) only. Shorter top bar and project row; the project row's own "Sign in" is hidden because the top bar has one; the canvas tools rest on the bottom tray, and from 1640 px wide they share the line of the Code / Serial tabs while the tray is closed.
 - `../../js/afterglow/skin.js`: sets `data-skin="afterglow"`, keeps the room dark, and boots the scene on the home page only.
 - `../../vendor/afterglow/scene.min.js`: the scene (three.js r170 bundled, MIT, see `THREE_LICENSE.txt`); source in `scene.src.js`.
 - `../../fonts/HankenGrotesk-var.woff2`: Hanken Grotesk (SIL OFL 1.1, see `LICENSE-HankenGrotesk.txt`). JetBrains Mono is the one already in `fonts/`.

@@ -592,7 +592,10 @@
       btn.setAttribute('aria-controls', 'authDlg');
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        openWindow({ opener: btn });
+        // A look may hide this button and click it from its own (the Glass HUD's top bar does): when the
+        // window closes, the keyboard goes back to the control the person used, not to a hidden one.
+        const used = document.activeElement;
+        openWindow({ opener: btn.offsetParent || !used || used === document.body ? btn : used });
       });
       slot.appendChild(btn);
     }
