@@ -246,15 +246,18 @@
   R.register('photodiode', {
     label: 'Photodiode BPW34', cat: 'Sensors', prefix: 'PD', props: { lux: 500 }, keywords: 'photodiode light sensor bpw34 photo diode reverse bias',
     edit: [luxEdit], pins: () => [{ name: 'A', x: 0, y: 0 }, { name: 'K', x: 20, y: 0 }], size: () => ({ w: 20, h: 10 }),
-    iph: (lux) => 5e-8 * Math.max(0, lux),   // ~50 µA at 1000 lux
+    iph: (lux) => 7.2e-8 * Math.max(0, lux),   // Vishay BPW34: reverse light current 70 µA typ @1 klx (75 µA @VR 5 V)
     svg(p) { return lead(0, 0, -5) + lead(20, 0, -5) + `<rect x="-3" y="-21" width="26" height="16" rx="1.5" fill="#1a1b1e" stroke="#000" stroke-width=".5" filter="url(#fShadow)"/><rect x="2" y="-18.5" width="16" height="11" rx="1" fill="#2a1f3a"/><rect x="3" y="-17.5" width="14" height="9" fill="#493472" opacity=".85"/><rect x="3" y="-17.5" width="14" height="3" fill="#fff" opacity=".25"/>` + dots(this.pins(p)) + `<text x="-2" y="9" class="plbl small">A</text><text x="22" y="9" class="plbl small">K</text><text x="10" y="-25" class="plbl">${Math.round(p.props.lux)} lx</text>`; },
     stamp(p, cx) { const a = cx.node(p, 'A'), k = cx.node(p, 'K'); cx.add({ kind: 'D', a, k, is: 1e-12, n: 1.5, main: true }, p); cx.add({ kind: 'I', a: k, b: a, i: this.iph(+p.props.lux) }, p); },
     readout(p) { return `Iph=${fmt(this.iph(+p.props.lux), 'A')} (reverse-bias it: K to +, A to load)`; },
   }, { bom: () => ({ key: 'bpw34', name: 'Photodiode BPW34', q: 'BPW34 photodiode' }) });
+  // Everlight PT334-6C is specified in irradiance (Ee, mW/cm², VCE 5 V). Broad-band white light on silicon: 1 lux ≈ 0.0079 W/m²
+  // = 7.9e-4 mW/cm². Sensitivity PT_SENS (A per mW/cm²) puts IC(ON) ≈ 5 mA at Ee = 1 mW/cm² (≈ 1270 lux).
+  const PT_EE_PER_LUX = 7.9e-4, PT_SENS = 5.06e-3;
   R.register('phototransistor', {
     label: 'Phototransistor PT334', cat: 'Sensors', prefix: 'Q', props: { lux: 200 }, keywords: 'phototransistor light sensor pt334 ir receiver photo transistor',
     edit: [luxEdit], pins: () => [{ name: 'C', x: 0, y: 0 }, { name: 'E', x: 10, y: 0 }], size: () => ({ w: 10, h: 10 }),
-    il: (lux) => Math.min(0.02, 4e-6 * Math.max(0, lux)),   // ~2 mA at 500 lux
+    il: (lux) => Math.min(0.02, PT_SENS * PT_EE_PER_LUX * Math.max(0, lux)),   // lux → Ee (mW/cm²) → IC(ON); ≈ 2 mA at 500 lux
     svg(p) {
       let s = `<path d="M0 0 V-9" stroke="url(#aLeadV)" stroke-width="1.6"/><path d="M10 0 V-7 l-1.5 -2" stroke="url(#aLeadV)" stroke-width="1.6" fill="none"/>`;
       s += `<path d="M-2.5 -8.5 h15 v-11.5 a7.5 7.5 0 0 0 -15 0 z" fill="#1d1f24" opacity=".92" stroke="#0005" stroke-width=".5"/><path d="M-2.5 -8.5 h15 v-11.5 a7.5 7.5 0 0 0 -15 0 z" fill="url(#aDome)" pointer-events="none"/><rect x="-3.5" y="-9.6" width="17" height="2.6" rx=".8" fill="#1d1f24"/>`;

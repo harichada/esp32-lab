@@ -3,7 +3,7 @@
 const { Parts: P, Sim, Netlist: N, Schematic, Bom: B, allTypes } = require('./load-parts');
 
 const SOURCE_TYPES = new Set([
-  'vcc33', 'vcc5', 'battery', 'battery9v', 'aapack', 'coincell', 'bench', 'cell18650',
+  'vcc33', 'vcc5', 'battery', 'battery9v', 'aapack', 'coincell', 'bench', 'cell18650', 'acsource',
 ]);
 const NO_ELECTRICAL = new Set(['label']);
 const HIDDEN_IN_SCHEMATIC = new Set(['breadboard']);

@@ -23,10 +23,49 @@
   const srcReadout = (p, cx) => { const e = cx.main(p); return e ? `I=${fmt(-cx.I(e), 'A')} · V=${fmt(cx.V(e.a) - cx.V(e.b), 'V')}` : ''; };
   const srcWarn = (lim) => (p, cx) => { const e = cx.main(p); if (e && Math.abs(cx.I(e)) > lim) return `SHORT CIRCUIT: ${fmt(Math.abs(cx.I(e)), 'A')} from ${p.id}!`; };
 
+
+  // ---------- battery chemistry: open-circuit voltage vs state of charge, capacity drain, internal-R rise ----------
+  const interp = (pts, s) => { s = Math.max(0, Math.min(1, s)); for (let i = 1; i < pts.length; i++) if (s <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (s - a) / (b - a); } return pts[pts.length - 1][1]; };
+  // LiPo 1S resting OCV (4.20 V full, 3.70 V nominal ≈ 20 %, 3.0 V empty)
+  const LIPO = [[0, 3.0], [0.05, 3.45], [0.1, 3.6], [0.2, 3.7], [0.3, 3.75], [0.4, 3.79], [0.5, 3.83], [0.6, 3.87], [0.7, 3.93], [0.8, 4.0], [0.9, 4.08], [1, 4.2]];
+  // alkaline Zn/MnO2 cell, normalised to 1 at full (Energizer E91 / 522: 1.5 V → 1.0 V/cell cut-off)
+  const ALK = [[0, 1.0 / 1.5], [0.05, 1.05 / 1.5], [0.15, 1.13 / 1.5], [0.3, 1.2 / 1.5], [0.5, 1.26 / 1.5], [0.7, 1.33 / 1.5], [0.9, 1.42 / 1.5], [1, 1]];
+  // Li/MnO2 coin (Energizer CR2032: flat ≈ 2.9 V, 235 mAh to 2.0 V)
+  const LIMN = [[0, 2.0 / 3], [0.03, 2.3 / 3], [0.1, 2.6 / 3], [0.2, 2.8 / 3], [0.5, 2.9 / 3], [0.9, 2.95 / 3], [1, 1]];
+  const CHEM = {
+    lipo: { ocv: (p, s) => P.lipoCells(p) * interp(LIPO, s), rint: (p, s) => (+p.props.rint || 0.15) * (1 + 1.5 * Math.pow(1 - s, 3)), mah: (p) => +p.props.mah || 1000 },
+    alk9: { ocv: (p, s) => (+p.props.v || 9) * (0.8 + 0.2 * (interp(ALK, s) - 1 / 1.5) / (1 - 1 / 1.5)), rint: (p, s) => (+p.props.rint || 1.7) * (1 + 3 * (1 - s) * (1 - s)), mah: () => 550 },
+    aa: { ocv: (p, s) => 1.5 * (+p.props.n || 2) * interp(ALK, s), rint: (p, s) => 0.15 * (+p.props.n || 2) * (1 + 3 * (1 - s) * (1 - s)), mah: () => 2500 },
+    coin: { ocv: (p, s) => (+p.props.v || 3) * interp(LIMN, s), rint: (p, s) => (+p.props.rint || 15) * (1 + 2 * (1 - s) * (1 - s)), mah: () => 235,
+      rpol: (p, s) => 40 * (1 + 3 * (1 - s) * (1 - s)), tpol: 3 },   // polarisation: heavy loads sag over seconds (15 Ω load → < 1 V)
+  };
+  const socOf = (p) => { const s = +p.props.soc; return isFinite(s) ? Math.max(0, Math.min(1, s)) : 1; };
+  const socTxt = (p) => ' · ' + Math.round(socOf(p) * 100) + '%';
+  function chemStamp(c, p, cx) { const st = cx.state(p), s = socOf(p), n = cx.node(p, '-'); return cx.add({ kind: 'V', a: cx.node(p, '+'), b: n, v: c.ocv(p, s) - (st.vpol || 0), rs: Math.max(0.005, c.rint(p, s)), main: true }, p); }
+  function chemMeasure(c, p, cx, dt) {
+    const e = cx.main(p), st = cx.state(p); if (!e || !(dt > 0)) return; const i = -cx.I(e); st.i = i;
+    const s = Math.max(0, Math.min(1, socOf(p) - i * dt / (c.mah(p) * 3.6))); p.props.soc = Math.round(s * 1e9) / 1e9;
+    if (c.rpol) { const tgt = Math.max(0, i) * c.rpol(p, s); st.vpol = tgt + ((st.vpol || 0) - tgt) * Math.exp(-dt / c.tpol); }
+    e.v = c.ocv(p, s) - (st.vpol || 0); e.rs = Math.max(0.005, c.rint(p, s));
+  }
+  const socEdit = { k: 'soc', label: 'State of charge', t: 'range', min: 0, max: 1, step: 0.01, live: true };
+  root.BatteryChem = { CHEM, interp, LIPO, ALK, LIMN, chemStamp, chemMeasure };
+  // LiPo / Li-ion pack on the core 'battery' part: only when it is labelled LiPo and v is a whole number of 3.7 V cells, so a
+  // 'battery' used as a generic fixed source (v = 5, 9, 12 …) keeps exactly its set voltage.
+  P.lipoCells = (p) => { const v = +p.props.v, n = Math.round(v / 3.7); return /li-?po|li-?ion/i.test(String(p.props.label || '')) && n >= 1 && n <= 6 && Math.abs(v - 3.7 * n) < 0.01 ? n : 0; };
+  if (T.battery) {
+    const b = T.battery, baseStamp = b.stamp;
+    Object.assign(b.props, { soc: 0.85, mah: 1000 });
+    if (!b.edit.some((x) => x.k === 'soc')) b.edit.push(socEdit, { k: 'mah', label: 'Capacity (mAh)', t: 'num' });
+    b.stamp = function (p, cx) { if (!P.lipoCells(p)) return baseStamp.call(this, p, cx); const n = cx.node(p, '-'); cx.markGround(n, 1); chemStamp(CHEM.lipo, p, cx); };
+    b.measure = function (p, cx, dt) { if (P.lipoCells(p)) chemMeasure(CHEM.lipo, p, cx, dt); };
+    const baseRead = b.readout; b.readout = function (p, cx) { const r = baseRead.call(this, p, cx); return P.lipoCells(p) ? r + ' · ' + CHEM.lipo.ocv(p, socOf(p)).toFixed(2) + ' V OCV' + socTxt(p) : r; };
+  }
+
   // ---------- 9 V battery ----------
   def('battery9v', {
-    label: '9 V battery (PP3)', cat: 'Power', props: { v: 9, rint: 1.7 }, groundPins: [['-', 1]],
-    edit: [{ k: 'v', label: 'Voltage (V)', t: 'num' }, { k: 'rint', label: 'Internal R (Ω)', t: 'num' }],
+    label: '9 V battery (PP3)', cat: 'Power', props: { v: 9, rint: 1.7, soc: 1 }, groundPins: [['-', 1]],
+    edit: [{ k: 'v', label: 'Voltage (V, fresh)', t: 'num' }, { k: 'rint', label: 'Internal R (Ω, fresh)', t: 'num' }, socEdit],
     pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 20, y: 0 }], size: () => ({ w: 20, h: 10 }),
     svg(p) {
       let s = wireLead(0, 0, -10, '#d32f2f') + wireLead(20, 0, -10, '#222');
@@ -35,13 +74,43 @@
       s += `<rect x="-4" y="-82" width="10" height="8" rx="1.5" fill="url(#aShield)" stroke="#555" stroke-width=".5"/><path d="M14 -74 v-6 h4 v-2 h4 v2 h4 v6 z" fill="url(#aShield)" stroke="#555" stroke-width=".5"/><text x="1" y="-62" font-size="6" fill="#ddd" text-anchor="middle">+</text><text x="20" y="-62" font-size="7" fill="#ddd" text-anchor="middle">−</text>`;
       return s + dots(this.pins(p)) + `<text x="-6" y="9" class="plbl small">+</text><text x="26" y="9" class="plbl small">−</text>`;
     },
-    stamp(p, cx) { cx.add({ kind: 'V', a: cx.node(p, '+'), b: cx.node(p, '-'), v: +p.props.v, rs: +p.props.rint || 0.01, main: true }, p); },
-    readout: srcReadout, warn: srcWarn(1),
+    stamp(p, cx) { chemStamp(CHEM.alk9, p, cx); },
+    measure(p, cx, dt) { chemMeasure(CHEM.alk9, p, cx, dt); },
+    readout: (p, cx) => srcReadout(p, cx) + socTxt(p), warn: srcWarn(1),
+  });
+  // ---------- AC / sine voltage source (function generator) ----------
+  // v(t) = offset + amp·sin(2π·freq·t + phase). Values accept SI suffixes ("50k" Hz, "500m" V). Solver: 'V' element with ac.
+  const acParams = (p) => {
+    const num = (k, f) => {   // SI suffixes via Parts.parseVal; a leading minus is allowed (offset / phase)
+      const raw = p.props[k]; if (raw === '' || raw == null) return f;
+      if (typeof raw === 'number') return isFinite(raw) ? raw : f;
+      const s = String(raw).trim(), neg = s.startsWith('-'), v = P.parseVal(neg ? s.slice(1) : s);
+      return isFinite(v) ? (neg ? -v : v) : f;
+    };
+    return { amp: num('amp', 5), freq: Math.max(0, num('freq', 1000)), offset: num('offset', 0), phase: num('phase', 0) };
+  };
+  const acLabel = (p) => { const a = acParams(p); return fmt(a.amp, 'V') + ' pk · ' + fmt(a.freq, 'Hz') + (a.offset ? ' · ' + fmt(a.offset, 'V') + ' DC' : '') + (a.phase ? ' · ' + a.phase + '°' : ''); };
+  def('acsource', {
+    label: 'AC sine voltage source', cat: 'Power', prefix: 'V', props: { amp: 5, freq: 1000, offset: 0, phase: 0, rint: 0.01 }, groundPins: [['-', 1]], dynamic: true,
+    keywords: 'ac sine wave voltage source function generator signal generator oscillator alternating current vac',
+    edit: [{ k: 'amp', label: 'Amplitude (V peak)', t: 'num' }, { k: 'freq', label: 'Frequency (Hz)', t: 'num' }, { k: 'offset', label: 'DC offset (V)', t: 'num' }, { k: 'phase', label: 'Phase (°)', t: 'num' }, { k: 'rint', label: 'Internal R (Ω)', t: 'num' }],
+    pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 30, y: 0 }], size: () => ({ w: 30, h: 10 }),
+    acParams,
+    svg(p) {
+      let s = wireLead(0, 0, -10, '#d32f2f') + wireLead(30, 0, -10, '#222');
+      s += `<rect x="-10" y="-56" width="50" height="46" rx="4" fill="url(#bPsu)" stroke="#6c737c" stroke-width=".6" filter="url(#fShadow)"/>`;
+      s += `<circle cx="15" cy="-34" r="15" fill="#10151b" stroke="#2b3440" stroke-width="1"/>`;
+      s += `<path d="M4 -34 C7.5 -46 11 -46 15 -34 S22.5 -22 26 -34" fill="none" stroke="#3ee07a" stroke-width="1.8" stroke-linecap="round"/>`;
+      s += `<text x="15" y="-14" font-size="4.6" fill="#333" text-anchor="middle" pointer-events="none">AC ~</text>`;
+      return s + dots(this.pins(p)) + `<text x="15" y="-60" class="plbl">${esc(acLabel(p))}</text><text x="-6" y="9" class="plbl small">+</text><text x="36" y="9" class="plbl small">−</text>`;
+    },
+    stamp(p, cx) { const a = acParams(p); cx.add({ kind: 'V', a: cx.node(p, '+'), b: cx.node(p, '-'), v: a.offset + a.amp * Math.sin(a.phase * Math.PI / 180), ac: a, rs: Math.max(1e-3, +p.props.rint || 0.01), main: true }, p); },
+    readout: (p, cx) => acLabel(p) + ' · ' + srcReadout(p, cx), warn: srcWarn(1),
   });
   // ---------- AA battery pack ----------
   def('aapack', {
-    label: 'AA battery pack', cat: 'Power', props: { n: 2 }, groundPins: [['-', 1]],
-    edit: [{ k: 'n', label: 'Cells (1.5 V each)', t: 'sel', opts: [1, 2, 3, 4] }],
+    label: 'AA battery pack', cat: 'Power', props: { n: 2, soc: 1 }, groundPins: [['-', 1]],
+    edit: [{ k: 'n', label: 'Cells (1.5 V each)', t: 'sel', opts: [1, 2, 3, 4] }, socEdit],
     pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 40, y: 0 }], size: () => ({ w: 40, h: 10 }),
     svg(p) {
       const n = +p.props.n || 2, w = n * 16 + 8, x0 = 20 - w / 2;
@@ -54,13 +123,14 @@
       }
       return s + dots(this.pins(p)) + `<text x="20" y="-74" class="plbl">${(n * 1.5).toFixed(1)} V</text><text x="-6" y="9" class="plbl small">+</text><text x="46" y="9" class="plbl small">−</text>`;
     },
-    stamp(p, cx) { const n = +p.props.n || 2; cx.add({ kind: 'V', a: cx.node(p, '+'), b: cx.node(p, '-'), v: 1.5 * n, rs: 0.15 * n, main: true }, p); },
-    readout: srcReadout, warn: srcWarn(2),
+    stamp(p, cx) { chemStamp(CHEM.aa, p, cx); },
+    measure(p, cx, dt) { chemMeasure(CHEM.aa, p, cx, dt); },
+    readout: (p, cx) => srcReadout(p, cx) + socTxt(p), warn: srcWarn(2),
   });
   // ---------- CR2032 coin cell ----------
   def('coincell', {
-    label: 'Coin cell CR2032 (3 V)', cat: 'Power', props: { v: 3, rint: 15 }, groundPins: [['-', 1]],
-    edit: [{ k: 'rint', label: 'Internal R (Ω)', t: 'num' }],
+    label: 'Coin cell CR2032 (3 V)', cat: 'Power', props: { v: 3, rint: 15, soc: 1 }, groundPins: [['-', 1]],
+    edit: [{ k: 'rint', label: 'Internal R (Ω)', t: 'num' }, socEdit],
     pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 20, y: 0 }], size: () => ({ w: 20, h: 10 }),
     svg(p) {
       let s = lead(0, 0, -8) + lead(20, 0, -8);
@@ -68,8 +138,10 @@
       s += `<text x="10" y="-24" font-size="4.6" fill="#333" text-anchor="middle" pointer-events="none">CR2032</text><text x="10" y="-18" font-size="5" fill="#333" text-anchor="middle" pointer-events="none">3V +</text>`;
       return s + dots(this.pins(p)) + `<text x="-6" y="9" class="plbl small">+</text><text x="26" y="9" class="plbl small">−</text>`;
     },
-    stamp(p, cx) { cx.add({ kind: 'V', a: cx.node(p, '+'), b: cx.node(p, '-'), v: +p.props.v || 3, rs: +p.props.rint || 15, main: true }, p); },
-    readout: srcReadout,
+    stamp(p, cx) { chemStamp(CHEM.coin, p, cx); },
+    measure(p, cx, dt) { chemMeasure(CHEM.coin, p, cx, dt); },
+    readout: (p, cx) => srcReadout(p, cx) + socTxt(p),
+    warn(p, cx) { const st = cx.state(p); if ((st.i || 0) > 0.02) return 'CR2032 overloaded (> 20 mA continuous) — voltage collapses'; },
   });
   // ---------- adjustable bench supply (constant-voltage / constant-current) ----------
   def('bench', {
@@ -100,6 +172,7 @@
     warn(p, cx) { const st = cx.state(p); if (st.cc) return `bench supply in current limit (${fmt(+p.props.ilim, 'A')}) — short or heavy load?`; },
   });
   // ---------- incandescent lamp ----------
+  const LAMP_COLD = 8, LAMP_TAU = 0.04;
   def('lamp', {
     label: 'Incandescent lamp', cat: 'Output', props: { v: 6, w: 1.2 },
     edit: [{ k: 'v', label: 'Rated voltage (V)', t: 'num' }, { k: 'w', label: 'Rated power (W)', t: 'num' }],
@@ -118,10 +191,13 @@
       if (st.burned) s += smoke(15, -54);
       return s + dots(this.pins(p)) + `<text x="15" y="-50" class="plbl">${esc(p.props.v)}V ${esc(p.props.w)}W</text>`;
     },
-    stamp(p, cx) { if (cx.state(p).burned) return; cx.add({ kind: 'R', a: cx.node(p, '1'), b: cx.node(p, '2'), r: this.R(p), main: true }, p); },
+    // tungsten filament: cold R ≈ hot R / 8 (inrush ≈ 8× rated current), heats with τ ≈ 40 ms. Steady state follows the
+    // radiative balance R ∝ P^0.3 (so I ∝ V^0.54, the usual lamp law) and equals V²/W at the rated voltage.
+    stamp(p, cx) { const st = cx.state(p); if (st.burned) return; const rh = this.R(p); if (!(st.rf > 0) || st.rh !== rh) { st.rf = rh / LAMP_COLD; st.rh = rh; } cx.add({ kind: 'R', a: cx.node(p, '1'), b: cx.node(p, '2'), r: st.rf, main: true }, p); },
     measure(p, cx, dt) {
       const e = cx.main(p), st = cx.state(p); if (!e) { st.bright = 0; st.pw = 0; return; }
       const i = cx.I(e), pw = i * i * e.r, rated = +p.props.w || 1; st.i = i; st.pw = pw;
+      if (dt > 0) { const rh = this.R(p), rinf = Math.max(rh / LAMP_COLD, rh * Math.pow(pw / rated, 0.3)); st.rf = rinf + (e.r - rinf) * Math.exp(-dt / LAMP_TAU); e.r = st.rf; }
       st.bright = Math.pow(Math.min(2, pw / rated), 0.6);
       st.over = pw > rated * 2.2 ? (st.over || 0) + dt : 0;
       if (st.over > 0.3) { st.burned = true; cx.log(`💥 ${p.id} filament blew (${fmt(pw, 'W')} on a ${rated} W lamp)`); }
@@ -143,18 +219,24 @@
       return s + dots(this.pins(p)) + `<text x="15" y="-48" class="plbl">${Math.round(Math.abs(w) * 6000)} rpm</text>`;
     },
     stamp(p, cx) {
-      const st = cx.state(p), r = Math.max(0.1, +p.props.r || 8), emf = 0.85 * (+p.props.v || 3) * (st.w || 0);
+      const st = cx.state(p), r = Math.max(0.1, +p.props.r || 8), emf = this.mech(p).ke * (st.w || 0);
       cx.add({ kind: 'G', a: cx.node(p, '+'), b: cx.node(p, '-'), g: 1 / r, main: true }, p);
       st._src = cx.add({ kind: 'I', a: cx.node(p, '+'), b: cx.node(p, '-'), i: -emf / r }, p);
     },
-    measure(p, cx, dt) {
-      const e = cx.main(p), st = cx.state(p); if (!e) return; const r = 1 / e.g, vr = +p.props.v || 3;
-      const v = cx.V(e.a) - cx.V(e.b), emf = 0.85 * vr * (st.w || 0), i = (v - emf) / r; st.i = i;
-      const target = v / (0.85 * vr) * (1 - 0.06), k = 1 - Math.exp(-dt / 0.35);   // speed settles with τ ≈ 0.35 s (small friction load)
-      st.w = (st.w || 0) + (target - (st.w || 0)) * k;
-      if (st._src) st._src.i = -0.85 * vr * st.w / r;
-      st.ang = ((st.ang || 0) + st.w * 360 * 4 * dt) % 360;
+    // electromechanics (per solver step): ω normalised to rated no-load speed; back-EMF Ke·ω with Ke = Vr − I0·R;
+    // J·dω/dt = Ke·i − B·ω − Tc·sgn ω, losses split viscous / Coulomb so no-load current I0 = 7 % of stall (Mabuchi FA-130RA:
+    // 0.15 A no-load vs 2.1 A stall @3 V); mechanical time constant J·R/Ke² = 80 ms. Stall/start-up current = V/R.
+    mech(p) { const vr = +p.props.v || 3, r = Math.max(0.1, +p.props.r || 8), i0 = 0.07 * vr / r, ke = vr - i0 * r; return { vr, r, i0, ke, b: 0.5 * ke * i0, tc: 0.5 * ke * i0, j: 0.08 * ke * ke / r }; },
+    onStep(p, sim, h) {
+      const e = sim.mains.get(p.id), st = sim.partState(p); if (!e || !st._src) return false; const m = this.mech(p), c = sim.circuit;
+      const v = c.v(e.a) - c.v(e.b), w0 = st.w || 0, drive = m.ke * (v - m.ke * w0) / m.r;
+      const fr = Math.abs(w0) < 1e-6 && Math.abs(drive) <= m.tc ? drive : m.tc * Math.sign(w0 || drive);
+      // semi-implicit in the viscous + back-EMF terms (stable for any h)
+      const w = (w0 + h / m.j * (m.ke * v / m.r - fr)) / (1 + h / m.j * (m.b + m.ke * m.ke / m.r));
+      st.w = Math.abs(w) < 1e-9 ? 0 : w; st.i = (v - m.ke * st.w) / m.r; st._src.i = -m.ke * st.w / m.r;
+      st.ang = ((st.ang || 0) + st.w * 360 * 4 * h) % 360; return false;
     },
+    measure(p, cx, dt) { const e = cx.main(p), st = cx.state(p); if (!e) return; const m = this.mech(p); st.i = (cx.V(e.a) - cx.V(e.b) - m.ke * (st.w || 0)) / m.r; },
     readout(p, cx) { const st = cx.state(p); return `${fmt(Math.abs(st.i || 0), 'A')} · ${Math.round(Math.abs(st.w || 0) * 6000)} rpm`; },
     warn(p, cx) { const st = cx.state(p); if (Math.abs(st.i || 0) > 1.5) return 'motor stall current > 1.5 A'; },
   });
