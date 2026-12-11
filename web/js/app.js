@@ -671,7 +671,8 @@ async function fetchRetry(u, o, n = 4) {
     const lines = String(log || '').split('\n').map((ln) => ln.trim()).filter(Boolean);
     const stage = /^(?:Building network stack\b.*|Using cached network stack\.\.\.|Compiling sketch\.\.\.|Linking\.\.\.|compiling…)$/;
     const hit = lines.find((ln) => /^\[\d+(?:\.\d+)?s\] cached\b/.test(ln));
-    if (hit) return hit + '\n';
+    // With the firmware cache on, the server leads with 'Using cached build'. Keep that line, drop the old stage lines.
+    if (hit) return (lines.some((ln) => /^Using cached build\b/.test(ln)) ? 'Using cached build\n' : '') + hit + '\n';
     const rest = lines.filter((ln) => !stage.test(ln));
     return rest.length ? rest.join('\n') + '\n' : '';
   }
