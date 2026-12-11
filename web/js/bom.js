@@ -41,6 +41,7 @@
     battery9v: () => ({ key: 'b9v', name: '9 V battery + snap connector', q: '9V battery snap connector with leads' }),
     aapack: (p) => ({ key: 'aa' + p.n, name: p.n + '×AA battery holder with leads (+ ' + p.n + ' AA cells)', q: p.n + ' AA battery holder with wire leads' }),
     coincell: () => ({ key: 'cr2032', name: 'CR2032 coin cell + holder', q: 'CR2032 battery holder with leads' }),
+    acsource: () => ({ key: 'fgen', name: 'Function / signal generator (sine output)', q: 'DDS function signal generator sine wave' }),
     bench: () => ({ key: 'bench', name: 'Adjustable DC bench power supply 0–30 V', q: 'adjustable DC bench power supply 30V 5A' }),
     lamp: (p) => ({ key: 'lamp' + p.v, name: 'Miniature incandescent lamp ' + p.v + ' V + holder', q: p.v + 'V miniature incandescent bulb with holder' }),
     motor: () => ({ key: 'motor', name: 'Small DC hobby motor 3–6 V', q: 'small DC hobby motor 3V 6V' }),

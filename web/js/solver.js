@@ -3,7 +3,9 @@
  *
  * Netlist: { nodes: N (node 0 = ground), elements: [...] }.  Element kinds:
  *   R  {a,b,r}                    resistor
- *   V  {a,b,v, rs?}               ideal voltage source (a = +); adds a branch current unknown (current a->b through source = i)
+ *   V  {a,b,v, rs?, ac?}          ideal voltage source (a = +); adds a branch current unknown (current a->b through source = i)
+ *                                 ac = {amp, freq, offset, phase(deg)} makes it a sine source: v(t) = offset + amp·sin(2π·freq·t + phase),
+ *                                 evaluated at the end of the backward-Euler step (t + h) in transient, at t in DC
  *   I  {a,b,i}                    current source pushing i from a to b through the external circuit (enters node b)
  *   C  {a,b,c}                    capacitor (BE companion in transient, open in DC unless dcShort)
  *   D  {a,k,is,n,rs?,bv?}         Shockley diode (+ optional reverse breakdown bv for zener)
@@ -11,7 +13,11 @@
  *   M  {d,g,s,type:'n'|'p', vth, k, lambda}   square-law MOSFET
  *   LDO {in,out,gnd,vreg,drop}    behavioural regulator: Vout = clamp(Vin - drop, 0, vreg), current drawn from VIN
  *   G  {a,b,g}                    conductance (stamped like R)
- *   OA {p,n,o,vp,vn,a,ro,hi,lo,oc} behavioural op-amp / comparator output (tanh-limited between rails; oc = open collector)
+ *   OA {p,n,o,vp,vn,a,ro,hi,lo,oc} behavioural op-amp / comparator output (tanh-limited between rails; oc = open collector).
+ *                                 The output stage is memoryless, so a regenerative (positive-feedback) loop has an extra,
+ *                                 unstable "balanced" solution in the linear region that Newton happily converges to. solve()
+ *                                 detects it (incremental loop gain > 1 at the converged point) and re-solves with the output
+ *                                 driven to the rail the real op-amp (finite bandwidth) would run away to — see _regenerative().
  *   L  {a,b,l,st}                 inductor (backward Euler companion; current kept in st.iL across rebuilds)
  *   PT {c,e,il}                   phototransistor collector current il·tanh(Vce/0.15)
  */
@@ -50,7 +56,7 @@
             if (e.a > 0) { addAr(e.a - 1, k, 1); addAr(k, e.a - 1, 1); }
             if (e.b > 0) { addAr(e.b - 1, k, -1); addAr(k, e.b - 1, -1); }
             if (e.rs) addAr(k, k, -e.rs);
-            z[k] += e.v; break;
+            z[k] += e.ac ? acValue(e.ac, this._tEval === undefined ? this.t : this._tEval) : e.v; break;
           }
           case 'C': {
             if (dc) { if (e.dcShort) addG(e.a, e.b, 1e3); break; }
@@ -109,7 +115,17 @@
             } else {
               const lo = V(e.vn) + (e.lo || 0.02), hi = Math.max(lo + 0.02, V(e.vp) - (e.hi || 1.5)), mid = (lo + hi) / 2, half = (hi - lo) / 2, A = e.a || 2e4;
               // limit the tanh argument's change per Newton iteration (like pn-junction limiting) so high gain can't bang between rails
-              let u = A * vd / half; const pb = Math.min(4, Math.max(-4, e._u || 0)); if (!((u > 4 && pb >= 4) || (u < -4 && pb <= -4))) u = Math.min(pb + 1.5, Math.max(pb - 1.5, u)); e._u = u;
+              const g0 = 1 / (e.ro || 20);
+              if (e._force) {   // regenerative transition: output pinned to the rail it runs away to (exact linear stamp)
+                if (e._force > 0) { addA(o, o, g0); addA(o, e.vp, -g0); z[o - 1] -= g0 * (e.hi || 1.5); }
+                else { addA(o, o, g0); addA(o, e.vn, -g0); z[o - 1] += g0 * (e.lo || 0.02); }
+                break;
+              }
+              // limit the tanh argument's change per Newton iteration within one solve (reset every solve, so a stale
+              // value from an earlier time step can never pin the linearisation at the ±4 knee)
+              let u = A * vd / half; const pb = e._uIt;
+              if (pb !== undefined && !((u > 4 && pb >= 4) || (u < -4 && pb <= -4))) { const pc = Math.min(4, Math.max(-4, pb)); u = Math.min(pc + 1.5, Math.max(pc - 1.5, u)); }
+              e._uIt = u; e._u = u;
               const ve = u * half / A, t = Math.tanh(u), vt = mid + half * t, dv = A * (1 - t * t) + 1e-9, g = 1 / (e.ro || 20);
               addA(o, o, g); addA(o, e.p, -g * dv); addA(o, e.n, g * dv);
               z[o - 1] += g * (vt - dv * ve);
@@ -166,12 +182,9 @@
       }
     }
 
-    solve(h = 1e-4, dc = false, maxIter = 120) {
-      this._index();
-      const n = this.size;
-      if (!this._A || this._A.length !== n * n) { this._A = new Float64Array(n * n); this._z = new Float64Array(n); }
-      const A = this._A, z = this._z;
-      let x = this.x.slice();
+    _newton(x, h, dc, maxIter) {
+      const n = this.size, A = this._A, z = this._z;
+      for (const e of this.el) if (e.kind === 'OA') e._uIt = undefined;
       let ok = false, it = 0;
       for (; it < maxIter; it++) {
         this._stamp(A, z, x, h, dc);
@@ -188,8 +201,65 @@
         }
         if (maxd < 1e-7) { ok = true; break; }
       }
-      this.x = x; this.converged = ok; this.iters = it;
-      return ok;
+      return { x, ok, it };
+    }
+    // op-amp tanh argument u = A·vd/half at solution x
+    _oaU(e, x) {
+      const V = (nd) => (nd > 0 ? x[nd - 1] : 0);
+      const lo = V(e.vn) + (e.lo || 0.02), hi = Math.max(lo + 0.02, V(e.vp) - (e.hi || 1.5));
+      return (e.a || 2e4) * (V(e.p) - V(e.n)) / ((hi - lo) / 2);
+    }
+    // Is op-amp e sitting on the unstable middle branch of a positive-feedback loop at the converged point x?
+    // Inject a unit step into the output stage's internal (Thevenin) source and solve the Jacobian: the total internal
+    // change is 1 + dv·Δvd = 1/(1 - loop gain). It goes negative exactly when the incremental loop gain exceeds 1, i.e.
+    // when any real (finite-bandwidth) op-amp would run away from this point to a rail.
+    _regenerative(e, x, h, dc) {
+      const u = this._oaU(e, x); if (!(Math.abs(u) < 8)) return false;
+      const n = this.size, A = this._A, z = this._z;
+      for (const q of this.el) if (q.kind === 'OA') q._uIt = undefined;
+      this._stamp(A, z, x, h, dc);
+      const rhs = new Float64Array(n); rhs[e.o - 1] = 1 / (e.ro || 20);
+      const y = gauss(A, rhs, n); if (!y) return false;
+      const Y = (nd) => (nd > 0 ? y[nd - 1] : 0), t = Math.tanh(u), dv = (e.a || 2e4) * (1 - t * t);
+      return 1 + dv * (Y(e.p) - Y(e.n)) < 0;
+    }
+    solve(h = 1e-4, dc = false, maxIter = 120) {
+      this._index();
+      const n = this.size;
+      if (!this._A || this._A.length !== n * n) { this._A = new Float64Array(n * n); this._z = new Float64Array(n); }
+      this._tEval = dc ? this.t : this.t + h;
+      const x0 = this.x.slice();
+      const oas = this.el.filter((e) => e.kind === 'OA' && !e.oc && e.o > 0);
+      for (const e of oas) e._force = 0;
+      let r = this._newton(x0.slice(), h, dc, maxIter);
+      if (oas.length) {
+        // positive-feedback op-amps: reject the unstable balanced solution (or a failed solve) by driving the output to the
+        // rail it would run away to, keeping that only when it is self-consistent (the inputs then hold it there)
+        for (let pass = 0; pass < 2 * oas.length; pass++) {
+          const bad = oas.filter((e) => (r.ok ? this._regenerative(e, r.x, h, dc) : true));
+          if (!bad.length) break;
+          let fixed = false;
+          for (const e of bad) {
+            const u0 = this._oaU(e, x0), u1 = this._oaU(e, r.x);
+            // leaving a rail -> run to the other one; starting balanced -> follow the drift (default: high)
+            const pref = u0 > 3 ? -1 : u0 < -3 ? 1 : (u1 < 0 ? -1 : 1);
+            for (const dir of [pref, -pref]) {
+              e._force = dir;
+              const rf = this._newton(r.x.slice(), h, dc, maxIter);
+              e._force = 0;
+              if (!rf.ok || !(dir * this._oaU(e, rf.x) > 0)) continue;
+              const rr = this._newton(rf.x.slice(), h, dc, maxIter);   // release the pin: the rail state must hold by itself
+              r = rr.ok && dir * this._oaU(e, rr.x) > 3 ? rr : { x: rf.x, ok: true, it: rf.it };
+              fixed = true; break;
+            }
+            if (fixed) break;
+          }
+          if (!fixed) break;
+        }
+        for (const e of oas) { e._force = 0; e._u = this._oaU(e, r.x); }
+      }
+      this.x = r.x; this.converged = r.ok; this.iters = r.it;
+      return r.ok;
     }
     // advance transient by h: solve, then latch capacitor voltages
     step(h) {
@@ -224,6 +294,9 @@
     }
   }
 
+  // sine source value: offset + amp·sin(2π·freq·t + phase°)
+  function acValue(ac, t) { return (+ac.offset || 0) + (+ac.amp || 0) * Math.sin(2 * Math.PI * (+ac.freq || 0) * t + (+ac.phase || 0) * Math.PI / 180); }
+
   // dense Gaussian elimination with partial pivoting (copies inputs)
   function gauss(A0, b0, n) {
     const A = Float64Array.from(A0), b = Float64Array.from(b0);
@@ -255,7 +328,7 @@
   // Diode parameter helper: choose Is so that I(vf) = ifwd with emission coefficient n
   function diodeFromVf(vf, ifwd = 0.02, n = 2) { return { is: ifwd / Math.exp(vf / (n * VT)), n }; }
 
-  const api = { Circuit, gauss, diodeFromVf, VT };
+  const api = { Circuit, gauss, diodeFromVf, acValue, VT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Solver = api;
 })(typeof window !== 'undefined' ? window : globalThis);

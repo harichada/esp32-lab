@@ -15,7 +15,7 @@
   const TO220 = { tip120: ['TIP120', 'NPN DARL.'], lm7805: ['L7805CV', '5V 1.5A'], irlz44n: ['IRLZ44N', 'N-MOSFET'] };
   const DIP_RE = /^(ne555|opamp|ic74|74|cd40|cd45|lm358|lm393|lm324|mcp3008|mcp23017|l293d|pc817|uln2803)/i;
   // 2D-art blocks: body height per type (units; 1 mm = MM). Default 3 mm.
-  const ART_OPTS = { label: { noBody: true, backing: true }, battery: { h: 7 * 3.937 }, coin: { h: 3 * 3.937 }, battery9v: { h: 9 * 3.937, round: 5 }, buzzer: { h: 9 * 3.937 }, voltmeter: { h: 6 * 3.937 }, ammeter: { h: 6 * 3.937 }, bench: { h: 10 * 3.937 },
+  const ART_OPTS = { label: { noBody: true, backing: true }, battery: { h: 7 * 3.937 }, coin: { h: 3 * 3.937 }, battery9v: { h: 9 * 3.937, round: 5 }, buzzer: { h: 9 * 3.937 }, voltmeter: { h: 6 * 3.937 }, ammeter: { h: 6 * 3.937 }, bench: { h: 10 * 3.937 }, acsource: { h: 10 * 3.937 },
     keypad: { h: 1 * 3.937 }, relay1: { h: 4 * 3.937 }, lamp: { h: 5 * 3.937 }, solenoid: { h: 6 * 3.937 }, stepper28: { h: 8 * 3.937 }, scope: { h: 4 * 3.937 },
     aapack: { h: 5 * 3.937 }, coincell: { h: 2 * 3.937 }, fuse: { h: 2 * 3.937 }, d1n4007: { h: 2 * 3.937 }, d1n5819: { h: 2 * 3.937 }, diode: { h: 1.8 * 3.937 } };
   const RM = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -38,6 +38,35 @@
     stamp(p, cx) { cx.add({ kind: 'V', a: cx.node(p, '+'), b: cx.node(p, '-'), v: +p.props.v, rs: +p.props.rint || 0.01, main: true }, p); },
     readout: srcReadout, warn: srcWarn(1),
   });
+  // ---------- AC / sine voltage source (function generator) ----------
+  // v(t) = offset + amp·sin(2π·freq·t + phase). Values accept SI suffixes ("50k" Hz, "500m" V). Solver: 'V' element with ac.
+  const acParams = (p) => {
+    const num = (k, f) => {   // SI suffixes via Parts.parseVal; a leading minus is allowed (offset / phase)
+      const raw = p.props[k]; if (raw === '' || raw == null) return f;
+      if (typeof raw === 'number') return isFinite(raw) ? raw : f;
+      const s = String(raw).trim(), neg = s.startsWith('-'), v = P.parseVal(neg ? s.slice(1) : s);
+      return isFinite(v) ? (neg ? -v : v) : f;
+    };
+    return { amp: num('amp', 5), freq: Math.max(0, num('freq', 1000)), offset: num('offset', 0), phase: num('phase', 0) };
+  };
+  const acLabel = (p) => { const a = acParams(p); return fmt(a.amp, 'V') + ' pk · ' + fmt(a.freq, 'Hz') + (a.offset ? ' · ' + fmt(a.offset, 'V') + ' DC' : '') + (a.phase ? ' · ' + a.phase + '°' : ''); };
+  def('acsource', {
+    label: 'AC sine voltage source', cat: 'Power', prefix: 'V', props: { amp: 5, freq: 1000, offset: 0, phase: 0, rint: 0.01 }, groundPins: [['-', 1]], dynamic: true,
+    keywords: 'ac sine wave voltage source function generator signal generator oscillator alternating current vac',
+    edit: [{ k: 'amp', label: 'Amplitude (V peak)', t: 'num' }, { k: 'freq', label: 'Frequency (Hz)', t: 'num' }, { k: 'offset', label: 'DC offset (V)', t: 'num' }, { k: 'phase', label: 'Phase (°)', t: 'num' }, { k: 'rint', label: 'Internal R (Ω)', t: 'num' }],
+    pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 30, y: 0 }], size: () => ({ w: 30, h: 10 }),
+    acParams,
+    svg(p) {
+      let s = wireLead(0, 0, -10, '#d32f2f') + wireLead(30, 0, -10, '#222');
+      s += `<rect x="-10" y="-56" width="50" height="46" rx="4" fill="url(#bPsu)" stroke="#6c737c" stroke-width=".6" filter="url(#fShadow)"/>`;
+      s += `<circle cx="15" cy="-34" r="15" fill="#10151b" stroke="#2b3440" stroke-width="1"/>`;
+      s += `<path d="M4 -34 C7.5 -46 11 -46 15 -34 S22.5 -22 26 -34" fill="none" stroke="#3ee07a" stroke-width="1.8" stroke-linecap="round"/>`;
+      s += `<text x="15" y="-14" font-size="4.6" fill="#333" text-anchor="middle" pointer-events="none">AC ~</text>`;
+      return s + dots(this.pins(p)) + `<text x="15" y="-60" class="plbl">${esc(acLabel(p))}</text><text x="-6" y="9" class="plbl small">+</text><text x="36" y="9" class="plbl small">−</text>`;
+    },
+    stamp(p, cx) { const a = acParams(p); cx.add({ kind: 'V', a: cx.node(p, '+'), b: cx.node(p, '-'), v: a.offset + a.amp * Math.sin(a.phase * Math.PI / 180), ac: a, rs: Math.max(1e-3, +p.props.rint || 0.01), main: true }, p); },
+    readout: (p, cx) => acLabel(p) + ' · ' + srcReadout(p, cx), warn: srcWarn(1),
+  });
   // ---------- AA battery pack ----------
   def('aapack', {
     label: 'AA battery pack', cat: 'Power', props: { n: 2 }, groundPins: [['-', 1]],
