@@ -276,8 +276,8 @@ test('Compare shows both boards row by row, with the lab’s status beside the h
   await expect(cell('cpu', 'pico')).toContainText('Neither runs in QEMU.');
   // Example counts are the lab's own list, the same number the Examples button shows.
   const counts = await page.evaluate(() => { const b = (window as unknown as W).Boards; return [b.count('esp32'), b.count('pico')]; });
-  expect(counts).toEqual([42, 3]);
-  await expect(cell('examples', 'esp32')).toHaveText('42');
+  expect(counts).toEqual([44, 3]);
+  await expect(cell('examples', 'esp32')).toHaveText('44');
   await expect(cell('examples', 'pico')).toHaveText('3');
   // The 3D board is not drawing behind the table.
   await expect(page.locator('#hudCanvas')).toBeHidden();

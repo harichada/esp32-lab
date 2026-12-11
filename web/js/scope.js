@@ -9,6 +9,7 @@
   const TB = [1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5, 1];
   const VD = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5];
   const HDIV = 10, VDIV = 8, CAP = 1 << 18;
+  const DEF_VIEW = { vdiv: 1, pos: -3, level: 2.5, tdiv: 0.1 };
   const si = (v, u, d = 3) => { if (!isFinite(v)) return '—'; const a = Math.abs(v); const [k, p] = a === 0 ? [1, ''] : a >= 1e6 ? [1e-6, 'M'] : a >= 1e3 ? [1e-3, 'k'] : a >= 1 ? [1, ''] : a >= 1e-3 ? [1e3, 'm'] : a >= 1e-6 ? [1e6, 'µ'] : [1e9, 'n']; const x = v * k; return (Math.abs(x) >= 100 ? x.toFixed(Math.max(0, d - 3)) : Math.abs(x) >= 10 ? x.toFixed(Math.max(0, d - 2)) : x.toFixed(Math.max(0, d - 1))) + ' ' + p + u; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -41,10 +42,10 @@
   }
 
   const I = root.Instruments = {
-    ch: [1, 2, 3, 4].map((k) => ({ k, on: false, probe: null, buf: new Ring(), vdiv: 1, pos: -3, col: CCOL[k - 1] })),
+    ch: [1, 2, 3, 4].map((k) => ({ k, on: false, probe: null, buf: new Ring(), vdiv: DEF_VIEW.vdiv, pos: DEF_VIEW.pos, col: CCOL[k - 1] })),
     watch: [],   // telemetry strip [{probe, buf, col}]
     lanes: [2, 4, 5, 18, 19, 21, 22, 23].map((g) => ({ gpio: g, buf: new Ring(1 << 16), lastV: -1 })),
-    tdiv: 0.1, hpos: 0.5, trig: { src: 1, slope: 'rise', mode: 'auto', level: 2.5 }, run: true, single: false, persist: true, fft: false, cursors: false, la: false,
+    tdiv: DEF_VIEW.tdiv, hpos: 0.5, trig: { src: 1, slope: 'rise', mode: 'auto', level: DEF_VIEW.level }, run: true, single: false, persist: true, fft: false, cursors: false, la: false,
     cur: [0.3, 0.7], sel: 1, armed: false, status: 'AUTO', decoder: { kind: 'none', a: 0, b: 1, baud: 9600 },
     lastT: -1, sr: 0, Ring, si,
   };
@@ -78,8 +79,23 @@
     I.renderStrip(true); I.toast && I.toast('Pinned ' + probeLabel(pr) + ' to telemetry');
   };
   I.unwatch = (i) => { I.watch.splice(i, 1); I.renderStrip(true); };
+  // A project may preset the scope: { div, trig, ch: { 1: { vdiv, pos }, … } }. Scales snap to the scale list.
+  // Loading a project after one that had a preset puts the defaults back, so one example's view does not leak into the next.
+  const num = (x) => typeof x === 'number' && isFinite(x);
+  function applyPreset(ps) {
+    const has = !!(ps && (ps.ch || num(ps.trig)));
+    if (has || I._preset) { for (const c of I.ch) { c.vdiv = DEF_VIEW.vdiv; c.pos = DEF_VIEW.pos; } I.trig.level = DEF_VIEW.level; I.tdiv = DEF_VIEW.tdiv; }
+    I._preset = has; if (!has) return;
+    for (const c of I.ch) {
+      const s = ps.ch && ps.ch[c.k]; if (!s) continue;
+      if (num(s.vdiv) && s.vdiv > 0) c.vdiv = VD.reduce((b, x) => Math.abs(Math.log(x / s.vdiv)) < Math.abs(Math.log(b / s.vdiv)) ? x : b, VD[0]);
+      if (num(s.pos)) c.pos = s.pos;
+    }
+    if (num(ps.trig)) I.trig.level = ps.trig;
+  }
   I.setProject = function (proj, sim) {
     for (const c of I.ch) { c.on = false; c.probe = null; } I.watch = []; I.clearAll();
+    applyPreset(proj.scope);
     if (proj.scope && proj.scope.div) I.tdiv = TB.reduce((b, x) => Math.abs(Math.log(x / proj.scope.div)) < Math.abs(Math.log(b / proj.scope.div)) ? x : b, 1);
     // legacy “Oscilloscope probe” parts become live channels
     for (const p of proj.parts) if (p.type === 'scope') { const ch = (root.Parts && root.Parts.scopeChannel) ? root.Parts.scopeChannel(p.props.ch) : 1; const c = I.ch[ch - 1]; if (!c) continue; c.on = true; c.probe = { kind: 'probe', ch, label: p.id + ' (CH' + ch + ' probe)' }; }

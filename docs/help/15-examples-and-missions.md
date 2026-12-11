@@ -58,6 +58,8 @@ Examples open read-only. Click **Make a copy**, or simply start editing, and the
 | Sensor panel: joystick, LDR, PIR, HC-SR04, soil (JS) | `sensorsjs` | Advanced |  |
 | TM1637 counter + MAX7219 heart (JS) | `displaysjs` | Advanced |  |
 | 555 timer LED blinker (no ESP32) | `ic_555blink` | Advanced |  |
+| Op-amp test bench (LM358) | `b_opamp` | Advanced |  |
+| Op-amp booster with diode clipping | `b_clip` | Advanced |  |
 | 74HC595 8-LED chaser (shiftOut) | `ic_595chaser` | Advanced |  |
 | Relay + L298N motor + 28BYJ-48 stepper | `act_motion` | Advanced |  |
 | Regulated supply + solenoid (fuse, 1N4007, 7805, AMS1117, TIP120) | `b_power` | Advanced |  |

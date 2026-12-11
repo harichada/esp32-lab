@@ -32,7 +32,7 @@ test('classic welcome: pick each board and see only its examples', async ({ page
     const home = page.locator('#boardHome');
     await expect(home.locator('[data-board="esp32"]')).toBeVisible();
     await expect(home.locator('[data-board="pico"]')).toBeVisible();
-    await expect(home.locator('[data-board="esp32"]')).toContainText('42');
+    await expect(home.locator('[data-board="esp32"]')).toContainText('44');
     await expect(home.locator('[data-board="pico"]')).toContainText('3 examples');
     const card = await home.locator('[data-board="esp32"]').boundingBox();
     expect(card!.height).toBeGreaterThanOrEqual(44);
@@ -68,7 +68,7 @@ test('Studio Dark welcome: pick each board, including at 390 and 360', async ({ 
     }
     await expect(home.locator('#ui3Pick [data-board="esp32"]')).toBeVisible();
     await expect(home.locator('#ui3Pick [data-board="pico"]')).toBeVisible();
-    await expect(home.locator('#ui3Pick [data-board="esp32"]')).toContainText('42');
+    await expect(home.locator('#ui3Pick [data-board="esp32"]')).toContainText('44');
     await expect(home.locator('#ui3Pick [data-board="pico"]')).toContainText('3 examples');
     await noOverflow(page);
     await home.locator('#ui3Pick [data-board="esp32"]').click();
@@ -105,7 +105,7 @@ test('the workbench start cards count examples after the registries load', async
   await page.goto('/?ui=2&resume=0');
   await ready(page);
   const start = page.locator('#ui2Start');
-  await expect(start.locator('[data-board="esp32"]')).toContainText('42');
+  await expect(start.locator('[data-board="esp32"]')).toContainText('44');
   await expect(start.locator('[data-board="pico"]')).toContainText('3 examples');
   expect(errors).toEqual([]);
 });

@@ -38,14 +38,14 @@ async function opensWithoutDialog(page: Page, id: string, ui: string) {
   await expect(page.getByRole('heading', { name: 'Start a circuit' })).toBeHidden();
 }
 
-test('all 42 ESP32 examples load in classic with no start dialog', async ({ page }) => {
+test('all 44 ESP32 examples load in classic with no start dialog', async ({ page }) => {
   const errors = await install(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?resume=0');
   await ready(page);
   await page.locator('#boardHome [data-board="esp32"]').click();
   const ids = await page.locator('#boardGallery [data-ex]').evaluateAll((els) => els.map((el) => el.getAttribute('data-ex') || '').filter(Boolean));
-  expect(ids).toHaveLength(42);
+  expect(ids).toHaveLength(44);
   for (const id of ADDONS) expect(ids).toContain(id);
   expect(ids).toContain('keylock');
   for (const id of ADDONS) await expect(page.locator('#selExample option[value="' + id + '"]')).toHaveCount(1);
@@ -56,13 +56,13 @@ test('all 42 ESP32 examples load in classic with no start dialog', async ({ page
   expect(errors).toEqual([]);
 });
 
-test('the workbench lists those 42 examples after the pick and loads them', async ({ page }) => {
+test('the workbench lists those 44 examples after the pick and loads them', async ({ page }) => {
   const errors = await install(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?ui=2&resume=0');
   await ready(page);
   await page.locator('#ui2Start [data-board="esp32"]').click();
-  await expect.poll(() => page.locator('#ui2StartGallery [data-ex]').count()).toBe(42);
+  await expect.poll(() => page.locator('#ui2StartGallery [data-ex]').count()).toBe(44);
   for (const id of ADDONS) await expect(page.locator('#ui2StartGallery [data-ex="' + id + '"]')).toHaveCount(1);
   await expect(page.locator('#ui2StartGallery [data-ex="keylock"]')).toHaveCount(1);
   const starter = await page.locator('#ui2Start [data-go="guide"]').boundingBox();
