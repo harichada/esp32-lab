@@ -323,7 +323,80 @@ async function fetchRetry(u, o, n = 4) {
     toast('Saved “' + app.proj.name + '” locally in My Projects');
     return true;
   }
+  // The Projects screen (js/projects/browser.js) asks for each action here, so saving and the read-only rules stay in one place.
+  function saveBlob(blob, name) {
+    try {
+      const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; l.click();
+      setTimeout(() => URL.revokeObjectURL(l.href), 1000);
+      return true;
+    } catch (e) { return false; }
+  }
+  /** Download project files given as JSON text: one as .json, several as one zip. Returns how many went in. */
+  function saveTexts(texts) {
+    if (!window.ProjectsZip || !window.ProjectsModel) return 0;
+    const nameOf = (t) => { try { const o = JSON.parse(t); return o && typeof o === 'object' ? String(o.name || '') : null; } catch (e) { return null; } };
+    const found = texts.map((t) => (t ? { text: t, name: nameOf(t) } : null)).filter((f) => f && f.name !== null);
+    if (!found.length) return 0;
+    const names = ProjectsModel.fileNames(found.map((f) => f.name));
+    const one = found.length === 1;
+    const blob = one ? new Blob([found[0].text], { type: 'application/json' })
+      : new Blob([ProjectsZip.build(found.map((f, i) => ({ name: names[i], text: f.text })), new Date())], { type: 'application/zip' });
+    return saveBlob(blob, one ? names[0] : ProjectsZip.fileName(new Date())) ? found.length : 0;
+  }
+  function projectsHost() {
+    const guard = (fn) => { try { return fn(); } catch (e) { showStorageFull(); return null; } };
+    const leaveCurrent = (ids) => { if (app.proj && ids.indexOf(app.proj.id) !== -1) { clearTimeout(saveT); saveT = 0; pendingSave = null; loadExample('blink'); } };
+    return {
+      store,
+      currentId: () => (app.proj && !app.readOnly ? app.proj.id : ''),
+      serverAllowed: serverCopyAllowed,
+      open: openProject,
+      rename: (id, name) => {
+        if (app.proj && app.proj.id === id) { app.proj.name = String(name).slice(0, 80); return !!save(); }
+        return guard(() => store.rename(id, name)) === true;
+      },
+      copy: (ids) => (flushAutosave() ? guard(() => store.duplicateMany(ids)) : null),
+      // Unsaved edits are written first, so the archived copy is the latest one.
+      archive: (ids) => {
+        if (!flushAutosave()) return null;
+        const out = guard(() => store.archiveMany(ids));
+        if (out) leaveCurrent(out.archived.concat(out.dropped));
+        return out;
+      },
+      restore: (ids) => guard(() => store.restoreMany(ids)),
+      purge: (ids) => guard(() => store.purgeMany(ids)),
+      download: (id) => {
+        if (app.proj && app.proj.id === id && !app.readOnly && !flushAutosave()) return false;   // the file holds the latest edits
+        const t = store.exportJson(id); if (!t) return false;
+        const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([t], { type: 'application/json' }));
+        l.download = (window.ProjectsModel ? ProjectsModel.fileNames([JSON.parse(t).name])[0] : 'project.json'); l.click();
+        setTimeout(() => URL.revokeObjectURL(l.href), 1000);
+        return true;
+      },
+      // Several projects leave as one zip file, written in the browser. Returns how many were put in it.
+      zip: (ids) => {
+        if (app.proj && ids.indexOf(app.proj.id) !== -1 && !app.readOnly && !flushAutosave()) return 0;
+        // A stored entry that is not a project object is left out, not allowed to stop the rest.
+        return saveTexts(ids.map((id) => { try { return store.exportJson(id); } catch (e) { return null; } }));
+      },
+      // Projects that are already in hand (the account's) leave the same way: one .json, or one zip of several.
+      saveProjects: (projs) => saveTexts(projs.map((p) => { try { return JSON.stringify(p, null, 1); } catch (e) { return null; } })),
+      saveBlob,
+      // A project fetched from the account is kept on this device and opened, as it always has been.
+      adopt: (proj) => {
+        if (!proj || !flushAutosave()) return false;
+        const saved = guard(() => store.adoptAccount(proj));
+        return saved ? openProject(saved.id) : false;
+      },
+      newBlank: (btn, done) => newBlankDialog(btn, (kind) => { Promise.resolve(importProject(Examples.newBlank(kind))).then((ok) => { if (ok) done(); }); }),
+      importFile: (file, done) => openFile(file, done),
+      setServerCopy: (on) => { store.serverSync = !!on; if (on && !app.readOnly) save(); },
+      listServer: () => store.listServer(),
+      pullServer: async (id) => { try { await store.pullServer(id, flushAutosave); return (await Promise.resolve(openProject(id))) === true; } catch (er) { toast(er.message, true); return false; } },
+    };
+  }
   function projectsDialog() {
+    if (window.ProjectsBrowser && window.Features && Features.on('projbrowser')) { ProjectsBrowser.open(projectsHost()); return; }
     let d = $('#projDlg'); if (!d) { d = document.createElement('div'); d.id = 'projDlg'; d.className = 'modal'; document.body.appendChild(d); }
     if (d._onEsc) window.removeEventListener('keydown', d._onEsc, true);
     const L = store.list();
@@ -2824,7 +2897,7 @@ async function fetchRetry(u, o, n = 4) {
     if (bs) bs.onclick = () => setViewMode('schematic');
     const ex = $('#bExit3d'); if (ex) ex.onclick = () => setViewMode('2d');
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || viewMode !== '3d' || document.querySelector('#newBlankDlg:not([hidden])')) return;
+      if (e.key !== 'Escape' || viewMode !== '3d' || document.querySelector('#newBlankDlg:not([hidden]), #projDlg.pjb:not([hidden])')) return;
       // Studio Dark: Escape clears a 3D selection and stays in the view. A second
       // Escape, with nothing selected, still leaves 3D. Classic always leaves.
       if (document.documentElement.getAttribute('data-ui') === '3' && app.editor && app.editor.sel) {

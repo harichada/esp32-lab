@@ -878,7 +878,9 @@ function loop() {
     const launch = document.createElement('button');
     launch.id = 'bMissions';
     launch.type = 'button';
-    launch.textContent = 'Missions';
+    // The icon shows only where a look asks for icon-only tools (css/afterglow/compact.css); the word is always the name.
+    launch.innerHTML = '<svg class="hud-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span>Missions</span>';
+    launch.title = 'Missions';
     launch.setAttribute('aria-haspopup', 'dialog');
     launch.setAttribute('aria-controls', 'missionsPanel');
     launch.setAttribute('aria-expanded', 'false');

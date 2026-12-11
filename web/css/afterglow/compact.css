@@ -1,0 +1,48 @@
+/* Afterglow, desktop workbench: slimmer header rows and the canvas tools on the bottom tray.
+   - The top bar and the project row under it are shorter and sit closer together.
+   - The project row drops its own "Sign in" button: the top bar already has one (#hudSignIn clicks #bSignIn).
+   - The canvas tools (parts, missions, wire, views) are icon-only and move into the project row when they fit
+     there (js/hud/workbench.js moves them when --hud-tools-place is "row" and checks the fit); otherwise they
+     stay at the top of the canvas. */
+
+/* ---------- 1. header rows ---------- */
+@media (min-width:1381px){
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root{--hud-h:50px}
+}
+@media (min-width:821px){
+  html[data-skin="afterglow"][data-ui="6"][data-cl-env=staging]:root:root:root{--stage-h:30px}
+}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) #hudBar :is(#hudRun,.hud-btn,#hudExamples,#hudCmdk,#hudHelp,#hudSignIn,#hudSupportCta,#hudBoard){min-height:30px;height:30px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) #stageBanner{font-size:12px;padding:2px 12px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top{height:38px;min-height:0}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top :is(#runctl,#tbProj,#tbFold){padding:1px 3px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top :is(#runctl,#tbProj,#tbFold) button{min-height:28px;height:28px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top :is(#runctl,#tbProj) > button.iconbtn{width:30px;min-width:30px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top #authSlot:has(#bSignIn){display:none}
+
+/* ---------- 2. canvas tools: icon-only, and in the project row when they fit ---------- */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m){--hud-tools-place:row}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools{gap:2px;padding:2px 5px;min-height:0}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(button,.hud-tool,.iconbtn){min-height:28px;height:28px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools > :is(#bUndo,#bRedo,#bRot,#bDel){width:30px;min-width:30px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools #hudViewSwitch{height:28px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools label.tgl{height:28px;min-height:28px;padding:0 3px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools .vsep{margin:0}
+/* The word stays in each button as its name (and its tip); only the picture is drawn. */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button){width:30px;min-width:30px;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools #hudViewSwitch button{height:28px;min-height:28px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) :is(#stageWrap,#top) .canvas-tools :is(button,#_ag) .hud-ico{display:block;flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button) > span,
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools label:has(#selWireColor) > span{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- 3. the tools as part of the project row ---------- */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top > .canvas-tools{position:static;inset:auto;flex:none;display:inline-flex;flex-wrap:nowrap;align-items:center;margin:0;transform:none;
+  max-width:none;overflow:visible;z-index:auto;padding:1px 4px}
+/* With the tools gone from the canvas, the example banner takes their place. */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m):has(header#top > .canvas-tools) .projbanner{top:14px;right:240px;width:auto}
+/* Room for the tools on a mid-sized window: the connection light keeps its dot and loses its word, and the
+   "example, read-only" tag steps aside (the banner on the canvas says the same thing). */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top:has(> .canvas-tools) #connDot span{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:1599px){
+  html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body:not(.m) header#top:has(> .canvas-tools) #projKind{display:none}
+}

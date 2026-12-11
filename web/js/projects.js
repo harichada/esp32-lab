@@ -1,5 +1,6 @@
 /* User projects ("My Projects"): examples stay pristine; editing one makes a copy that is saved here.
- * Storage: localStorage (always) + optional server copy (/api/projects, token-gated) when enabled. Pure logic, no DOM. */
+ * Storage: localStorage (always) + optional server copy (/api/projects, token-gated) when enabled. Pure logic, no DOM.
+ * A project the visitor deletes is archived first: it stays in the same blob with an `archived` date. */
 function notifyStorageFull(root, err) {
   try { if (root && typeof root.onStorageFull === 'function') root.onStorageFull(err); }
   catch (e) { /* the page notice is best-effort; the failed write still throws */ }
@@ -8,6 +9,23 @@ function notifyStorageFull(root, err) {
   const KEY = 'esp32lab.projects.v1', CUR = 'esp32lab.current.v1', SRV = 'esp32lab.serverSync';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const NAME_MAX = 80;
+  /** Archived projects are kept this many days, and the archive holds at most this many. */
+  const ARCHIVE = Object.freeze({ days: 30, max: 50 });
+  /** When a stored entry was archived, or null for a live one. A damaged date counts as live. */
+  const archivedAt = (e) => (e && typeof e.archived === 'number' && isFinite(e.archived) && e.archived >= 0 ? e.archived : null);
+  const live = (e) => archivedAt(e) === null;
+  /** A live entry with a project body: one the visitor can copy or archive. */
+  const canArchive = (e) => live(e) && !!e && !!e.proj && typeof e.proj === 'object';
+  /** "Name (copy)", then "(copy 2)", "(copy 3)": the first one not in `names`. */
+  function copyName(name, names) {
+    // Cut to length first and trim separately: a very long run of spaces must not stall the pattern.
+    const base = String(name || 'Project').slice(0, NAME_MAX).replace(/\(copy(?: \d+)?\)$/, '').trimEnd() + ' (copy)';
+    let n = base, i = 2;
+    while (names.has(n)) n = base.replace(/\)$/, ` ${i++})`);
+    return n;
+  }
   class ProjectStore {
     constructor(ls, fetchFn) {
       this.ls = ls || root.clStorage.local;
@@ -48,11 +66,17 @@ function notifyStorageFull(root, err) {
     }
     _all() { try { return JSON.parse(this.ls.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
     _put(all) { this.ls.setItem(KEY, JSON.stringify(all)); }
-    list() { return Object.values(this._all()).map((e) => ({ id: e.id, name: e.name, updated: e.updated, from: e.from || '' })).sort((a, b) => b.updated - a.updated); }
-    snapshot() {
-      return Object.values(this._all()).filter((e) => e && e.id && e.proj).map((e) => ({ id: e.id, name: e.name || '', updated: e.updated || 0, proj: e.proj }));
+    // One write for a bulk change. A full store leaves the previous blob in place and the caller is told.
+    _commit(all) {
+      try { this._put(all); }
+      catch (e) { notifyStorageFull(root, e); throw e; }
     }
-    get(id) { const e = this._all()[id]; return e ? clone(e.proj) : null; }
+    list() { return Object.values(this._all()).filter(live).map((e) => ({ id: e.id, name: e.name, updated: e.updated, from: e.from || '' })).sort((a, b) => b.updated - a.updated); }
+    snapshot() {
+      return Object.values(this._all()).filter((e) => e && e.id && e.proj && live(e)).map((e) => ({ id: e.id, name: e.name || '', updated: e.updated || 0, proj: e.proj }));
+    }
+    // An archived project is not there to open: it comes back only through restoreMany, or a save of it.
+    get(id) { const all = this._all(); const e = typeof id === 'string' && own(all, id) ? all[id] : null; return e && live(e) ? clone(e.proj) : null; }
     // Plain "board"/"tidy", or {"mode","lastSeen"} on a draft. Anything else is unset.
     _layoutMode(raw) {
       if (raw === 'board' || raw === 'tidy') return raw;
@@ -135,8 +159,9 @@ function notifyStorageFull(root, err) {
       const mode = this._readLayout(proj);
       const p = clone(proj); p.id = newId(); p.copiedFrom = proj.example || proj.copiedFrom || proj.id || '';
       delete p.example; delete p.readOnly; delete p.draftId; delete p.schLayout;
-      const base = name || ((proj.name || 'Project').replace(/\s*\(copy( \d+)?\)$/, '') + ' (copy)');
-      const names = new Set(this.list().map((e) => e.name)); let n = base, i = 2; while (names.has(n)) n = base.replace(/\)$/, ` ${i++})`);
+      const names = new Set(this.list().map((e) => e.name));
+      let n = name || copyName(proj.name, names), i = 2;
+      if (name) while (names.has(n)) n = name.replace(/\)$/, ` ${i++})`);
       p.name = n; this.save(p);
       if (mode) this._setLayout(p.id, mode);
       return p;
@@ -145,6 +170,112 @@ function notifyStorageFull(root, err) {
     rename(id, name) { const all = this._all(); if (!all[id] || !name) return false; all[id].name = all[id].proj.name = String(name).slice(0, 80); all[id].updated = Date.now(); this._put(all); if (this.serverSync) this.pushServer(all[id].proj).catch(() => {}); return true; }
     remove(id) { const all = this._all(); delete all[id]; this._put(all); if (this.ls.getItem(CUR) === id) this.ls.removeItem(CUR); if (this.serverSync && this.fetch) this._ask('api/projects/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {}); }
     current() { return this.ls.getItem(CUR); }
+    /* ---- archive: "delete" moves a project here; it is removed for good after ARCHIVE.days ---- */
+    _ids(ids, all, want) {
+      const out = [];
+      for (const id of new Set(Array.isArray(ids) ? ids : [])) {
+        if (typeof id === 'string' && own(all, id) && want(all[id])) out.push(id);
+      }
+      return out;
+    }
+    // The archived ids beyond the newest `keep`, never one of `spare`. Keys, not entry ids: a damaged entry can lie.
+    _oldestPast(all, keep, spare) {
+      return Object.keys(all).filter((id) => !live(all[id]) && spare.indexOf(id) === -1)
+        .sort((a, b) => all[b].archived - all[a].archived).slice(Math.max(0, keep));
+    }
+    // After a project is gone for good: its layout choice, the current pointer and the server copy.
+    _afterGone(ids) {
+      for (const id of ids) {
+        try { this.ls.removeItem('esp32lab.schLayout.' + id); } catch (e) { /* a leftover choice is harmless */ }
+        if (this.ls.getItem(CUR) === id) this.ls.removeItem(CUR);
+        if (this.serverSync && this.fetch) this._ask('api/projects/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {});
+      }
+    }
+    /** Archived projects, newest first, each with the days left before it is removed. */
+    listArchived(now) {
+      const at = finite(now) ? now : Date.now();
+      const all = this._all();
+      return Object.keys(all).map((id) => Object.assign({}, all[id], { id: id })).filter((e) => e.proj && !live(e))
+        .sort((a, b) => b.archived - a.archived)
+        .map((e) => ({ id: e.id, name: e.name || '', updated: e.updated || 0, from: e.from || '', archived: e.archived, daysLeft: Math.min(ARCHIVE.days, Math.max(0, Math.ceil((e.archived + ARCHIVE.days * DAY_MS - at) / DAY_MS))), proj: e.proj }));
+    }
+    /** The archived projects that archiving `ids` would push out for good, oldest last. */
+    wouldDrop(ids) {
+      const all = this._all();
+      const picked = this._ids(ids, all, canArchive).slice(0, ARCHIVE.max);
+      return this._oldestPast(all, ARCHIVE.max - picked.length, picked).map((id) => ({ id: id, name: all[id].name || '' }));
+    }
+    /** Move live projects to the archive. Past the limit the oldest ones archived earlier are removed for
+     * good; a project archived by this call never is. More than ARCHIVE.max at once: the rest stay live (`skipped`). */
+    archiveMany(ids, now) {
+      const at = finite(now) ? now : Date.now();
+      const all = this._all();
+      const picked = this._ids(ids, all, canArchive);
+      const archived = picked.slice(0, ARCHIVE.max), skipped = picked.slice(ARCHIVE.max);
+      if (!archived.length) return { archived: [], dropped: [], skipped: [] };
+      const dropped = this._oldestPast(all, ARCHIVE.max - archived.length, archived);
+      for (const id of archived) all[id] = Object.assign({}, all[id], { archived: at });
+      for (const id of dropped) delete all[id];
+      this._commit(all);
+      for (const id of archived) if (this.ls.getItem(CUR) === id) this.ls.removeItem(CUR);
+      this._afterGone(dropped);
+      return { archived: archived, dropped: dropped, skipped: skipped };
+    }
+    restoreMany(ids) {
+      const all = this._all();
+      const back = this._ids(ids, all, (e) => !live(e));
+      if (!back.length) return [];
+      for (const id of back) { const e = Object.assign({}, all[id]); delete e.archived; all[id] = e; }
+      this._commit(all);
+      return back;
+    }
+    _purge(all, gone, quiet) {
+      if (!gone.length) return [];
+      for (const id of gone) delete all[id];
+      if (quiet) this._put(all); else this._commit(all);
+      this._afterGone(gone);
+      return gone;
+    }
+    /** Delete archived projects for good. A live project is never removed here. */
+    purgeMany(ids) {
+      const all = this._all();
+      return this._purge(all, this._ids(ids, all, (e) => !live(e)));
+    }
+    /** Remove what has been archived for ARCHIVE.days or longer. Never throws: it runs unasked. */
+    purgeExpired(now) {
+      const at = finite(now) ? now : Date.now();
+      try {
+        const all = this._all();
+        const old = Object.keys(all).filter((id) => !live(all[id]) && at - all[id].archived >= ARCHIVE.days * DAY_MS);
+        return this._purge(all, old, true);
+      } catch (e) { return []; }
+    }
+    /** Copy several live projects in one write. The current project stays the current one. */
+    duplicateMany(ids) {
+      const all = this._all();
+      const wanted = this._ids(ids, all, canArchive);
+      if (!wanted.length) return [];
+      const names = new Set(Object.values(all).map((e) => (e ? e.name : '')));
+      const made = wanted.map((from) => {
+        const src = all[from].proj;
+        const p = clone(src);
+        let id = newId();
+        while (own(all, id)) id = newId();
+        p.id = id; p.copiedFrom = src.example || src.copiedFrom || from;
+        delete p.example; delete p.readOnly; delete p.draftId; delete p.schLayout;
+        p.name = copyName(src.name || all[from].name, names);
+        names.add(p.name);
+        all[id] = { id: id, name: p.name, updated: Date.now(), from: p.copiedFrom, proj: p };
+        return { from: from, proj: p };
+      });
+      this._commit(all);
+      for (const m of made) {
+        const mode = this._layoutOf(m.from);
+        if (mode) this._setLayout(m.proj.id, mode);
+        if (this.serverSync) this.pushServer(m.proj).catch(() => {});
+      }
+      return made.map((m) => clone(m.proj));
+    }
     exportJson(id) {
       const p = this.get(id); if (!p) return null;
       const mode = this._layoutOf(id);
@@ -279,7 +410,7 @@ function notifyStorageFull(root, err) {
     if (o.name != null && (typeof o.name !== 'string' || o.name.length > L.text)) return 'The project name in this file is too long.';
     return '';
   }
-  const api = { ProjectStore, newId, checkImport, IMPORT_LIMITS };
+  const api = { ProjectStore, newId, checkImport, IMPORT_LIMITS, ARCHIVE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Projects = api;
 })(typeof window !== 'undefined' ? window : globalThis);

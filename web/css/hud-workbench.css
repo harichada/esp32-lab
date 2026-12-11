@@ -66,15 +66,15 @@ html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .telstrip{bottom:calc(
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .canvas-tools .view-toggle,
 html[data-ui="6"] body[data-hud-mode="workbench"]:not(.m) .canvas-tools #schLayBoard{display:none}
 html[data-ui="6"] body.m #stageWrap #hudViewSwitch,html[data-ui="6"] body.m #stageWrap #hudPartsBtn,html[data-ui="6"] body.m #stageWrap #hudInspBtn{display:none!important}
-html[data-ui="6"] #stageWrap .hud-tool{height:28px;min-height:0;padding:0 10px;border-radius:8px;border:1px solid var(--hud-border-strong);background:transparent;
+html[data-ui="6"] :is(#stageWrap,#top) .hud-tool{height:28px;min-height:0;padding:0 10px;border-radius:8px;border:1px solid var(--hud-border-strong);background:transparent;
   color:inherit;font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
-html[data-ui="6"] #stageWrap .hud-tool svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-html[data-ui="6"] #stageWrap .hud-tool[aria-expanded="true"]{border-color:var(--hud-accent);color:var(--hud-accent)}
-html[data-ui="6"] #stageWrap #hudViewSwitch{display:inline-flex;border:1px solid var(--hud-border-strong);border-radius:8px;overflow:hidden}
-html[data-ui="6"] #stageWrap #hudViewSwitch button{height:28px;min-height:0;padding:0 11px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
-html[data-ui="6"] #stageWrap #hudViewSwitch button+button{border-left:1px solid var(--hud-border-strong)}
-html[data-ui="6"] #stageWrap #hudViewSwitch button[aria-pressed="true"]{background:var(--hud-tint-strong);color:var(--hud-accent)}
-html[data-ui="6"] #stageWrap :is(.hud-tool,#hudViewSwitch button):focus-visible{outline:2px solid var(--hud-accent);outline-offset:-2px}
+html[data-ui="6"] :is(#stageWrap,#top) .hud-tool svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+html[data-ui="6"] :is(#stageWrap,#top) .hud-tool[aria-expanded="true"]{border-color:var(--hud-accent);color:var(--hud-accent)}
+html[data-ui="6"] :is(#stageWrap,#top) #hudViewSwitch{display:inline-flex;border:1px solid var(--hud-border-strong);border-radius:8px;overflow:hidden}
+html[data-ui="6"] :is(#stageWrap,#top) #hudViewSwitch button{height:28px;min-height:0;padding:0 11px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+html[data-ui="6"] :is(#stageWrap,#top) #hudViewSwitch button+button{border-left:1px solid var(--hud-border-strong)}
+html[data-ui="6"] :is(#stageWrap,#top) #hudViewSwitch button[aria-pressed="true"]{background:var(--hud-tint-strong);color:var(--hud-accent)}
+html[data-ui="6"] :is(#stageWrap,#top) :is(.hud-tool,#hudViewSwitch button):focus-visible{outline:2px solid var(--hud-accent);outline-offset:-2px}
 
 /* ---- phones keep the legacy views and Inspector: none of the HUD's workbench panels are shown there ---- */
 html[data-ui="6"] body.m #stageWrap #hudBench,html[data-ui="6"] body.m #stageWrap #hudStim{display:none!important}
@@ -149,3 +149,6 @@ html[data-ui="6"] #bMissionsFloat{display:none!important}
 @media (prefers-reduced-motion:reduce){
   html[data-ui="6"] #tabs .hud-dock-toggle svg{transition:none}
 }
+
+/* Pictures for the text tools: shown only where a look asks for icon-only tools (css/afterglow/compact.css). */
+html[data-ui="6"] :is(#stageWrap,#top) .hud-ico{display:none}

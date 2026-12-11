@@ -38,7 +38,7 @@ html[data-skin="afterglow"]:root:root:root:root header#top{background:rgba(6,8,1
 html[data-skin="afterglow"]:root:root:root:root #top .brand .logo{color:var(--ag-acc)}
 
 /* Dialogs, sheets and popovers: dark glass, hairline, deep shadow. Focus trap and Esc are unchanged. */
-html[data-skin="afterglow"]:root:root:root:root :is(dialog,.modal,.dlg,.sheet,.popover,.menu,.ctxmenu,#cmdk .cmdk-box,#keysDlg,#projDlg,#newBlankDlg,#authDlg,#authSaveDlg){
+html[data-skin="afterglow"]:root:root:root:root :is(dialog,.modal,.dlg,.sheet,.popover,.menu,.ctxmenu,#cmdk .cmdk-box,#keysDlg,#projDlg:not(.pjb),#newBlankDlg,#authDlg,#authSaveDlg){
   background:rgba(10,13,20,.94);color:var(--ag-ink);border-color:var(--ag-line2);box-shadow:var(--bench-dialog-shadow)}
 html[data-skin="afterglow"]:root:root:root:root dialog::backdrop{background:rgba(3,5,9,.66);backdrop-filter:blur(3px)}
 html[data-skin="afterglow"]:root:root:root:root :is(dialog,.modal) :is(h2,h3){font-weight:500;letter-spacing:-.01em}

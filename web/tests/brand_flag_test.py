@@ -77,7 +77,7 @@ class BrandFlagTests(unittest.TestCase):
         self.assertIn(b'afterglow.css', links[-2])
 
     def test_skin_cache_key_moved_with_skin_js(self):
-        self.assertEqual(server.SKIN_CSS_VERSION, '10')
+        self.assertEqual(server.SKIN_CSS_VERSION, '11')
         self.assertIn("'brand'", (WEB / 'js' / 'afterglow' / 'skin.js').read_text())
 
     def test_landing_header_swap(self):

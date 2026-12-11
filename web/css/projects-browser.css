@@ -1,0 +1,146 @@
+/* The Projects screen (js/projects/browser.js). Everything is scoped to #projDlg.pjb with its own tokens,
+ * the same warm system as the Examples dialog and the home page, so no look can restyle it and it
+ * restyles nothing else. Light by default; a dark editor theme (data-tone="dark") keeps the hierarchy. */
+#projDlg.pjb{--x-paper:#F1EADC;--x-raised:#FBF7EE;--x-low:#E8DFCC;--x-ink:#1D1B16;--x-second:#514B40;--x-muted:#6B6254;--x-rule:#D2C9B9;
+  --x-teal:#0D7D8A;--x-teal-ink:#0B6772;--x-teal-soft:#DFEDEB;--x-well:#E9E4D8;--x-warn:#8A2B1E;--x-warn-soft:#F6E3DD;--x-main:#0B6772;--x-main-over:#084F58;
+  --x-sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  position:fixed;inset:0;z-index:65;display:block;padding:0;background:var(--x-paper);
+  color:var(--x-ink);font-family:var(--x-sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;text-align:left;
+  animation:pjb-in .12s ease-out}
+#projDlg.pjb[data-tone="dark"]{--x-paper:#202723;--x-raised:#29322D;--x-low:#313B35;--x-ink:#F1EADC;--x-second:#CFC8B8;--x-muted:#ABA596;--x-rule:#46524B;
+  --x-teal:#6FC7D0;--x-teal-ink:#8AD6DE;--x-teal-soft:#24403F;--x-well:#E9E4D8;--x-warn:#F0A898;--x-warn-soft:#4A2C26;--x-main:#6FC7D0;--x-main-over:#8AD6DE}
+#projDlg.pjb[hidden],#projDlg.pjb [hidden]{display:none!important}
+@keyframes pjb-in{from{opacity:0}to{opacity:1}}
+#projDlg.pjb *,#projDlg.pjb *::before,#projDlg.pjb *::after{box-sizing:border-box}
+#projDlg.pjb :is(h2,h3,h4,p,ul,dl,dd){margin:0;padding:0}
+#projDlg.pjb ul{list-style:none}
+#projDlg.pjb :is(button,input,select,.pjb-btn){font:inherit;color:inherit;letter-spacing:0;text-transform:none;box-shadow:none;text-shadow:none}
+#projDlg.pjb button{appearance:none;margin:0;padding:0;border:0;border-radius:10px;background:none;cursor:pointer;gap:0;text-align:left;
+  white-space:normal;min-width:0;height:auto;line-height:inherit;font-weight:500;transition:background-color .12s,border-color .12s}
+#projDlg.pjb :is(button,input,select,a,[tabindex]):focus-visible,#projDlg.pjb .pjb-file:focus-within{outline:2px solid var(--x-teal);outline-offset:3px}
+#projDlg.pjb svg{display:block}
+
+#projDlg.pjb .pjb-box{display:flex;flex-direction:column;width:100%;height:100%}
+#projDlg.pjb .pjb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px 8px 32px}
+#projDlg.pjb .pjb-head h2{font-size:26px;font-weight:600;line-height:1.25}
+#projDlg.pjb .pjb-close{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--x-rule);background:var(--x-raised);font-size:24px;line-height:1}
+#projDlg.pjb .pjb-close:hover{border-color:var(--x-ink)}
+
+/* The bar: which list, how to find a project in it, and the two ways to add one. */
+#projDlg.pjb .pjb-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 20px;padding:8px 32px 16px;border-bottom:1px solid var(--x-rule)}
+#projDlg.pjb .pjb-views{display:flex;gap:6px}
+#projDlg.pjb .pjb-views button{min-height:44px;padding:0 16px;font-size:15px;border:1px solid var(--x-rule);background:var(--x-raised);color:var(--x-second);white-space:nowrap}
+#projDlg.pjb .pjb-views button:hover{color:var(--x-ink)}
+#projDlg.pjb .pjb-views button[aria-pressed="true"]{background:var(--x-teal-soft);border-color:var(--x-teal);color:var(--x-teal-ink);font-weight:600}
+/* Where the projects are kept: one joined control, so it reads as a choice between two, apart from the lists. */
+#projDlg.pjb .pjb-places{gap:0}
+#projDlg.pjb .pjb-places button{border-radius:0}
+#projDlg.pjb .pjb-places button:first-child{border-radius:10px 0 0 10px}
+#projDlg.pjb .pjb-places button:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
+#projDlg.pjb .pjb-places button[aria-pressed="true"]{position:relative;background:var(--x-main);border-color:var(--x-main);color:var(--x-paper)}
+#projDlg.pjb[aria-busy="true"] .pjb-scroll,#projDlg.pjb[aria-busy="true"] .pjb-sheet-body{cursor:progress}
+#projDlg.pjb .pjb-n{margin-left:6px;font-variant-numeric:tabular-nums;font-weight:400}
+#projDlg.pjb .pjb-find{display:flex;flex-direction:column;gap:2px;min-width:0}
+#projDlg.pjb .pjb-search{flex:0 1 300px}
+#projDlg.pjb .pjb-find label,#projDlg.pjb .pjb-form label{font-size:13px;font-weight:500;color:var(--x-second)}
+#projDlg.pjb :is(.pjb-find,.pjb-form) :is(input,select){width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--x-rule);border-radius:10px;background:var(--x-raised);font-size:16px;color:var(--x-ink)}
+#projDlg.pjb :is(.pjb-find,.pjb-form) :is(input,select):hover{border-color:var(--x-muted)}
+#projDlg.pjb .pjb-make{display:flex;gap:8px;margin-left:auto}
+#projDlg.pjb .pjb-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--x-rule);border-radius:10px;
+  background:var(--x-raised);color:var(--x-ink);font-size:15px;font-weight:500;white-space:nowrap;cursor:pointer}
+#projDlg.pjb .pjb-btn:hover{border-color:var(--x-ink)}
+#projDlg.pjb .pjb-btn.is-main{background:var(--x-main);border-color:var(--x-main);color:var(--x-paper);font-weight:600}
+#projDlg.pjb .pjb-btn.is-main:hover{background:var(--x-main-over);border-color:var(--x-main-over)}
+#projDlg.pjb .pjb-btn.is-danger{background:var(--x-warn);border-color:var(--x-warn);color:var(--x-paper);font-weight:600}
+#projDlg.pjb .pjb-file{position:relative}
+#projDlg.pjb .pjb-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+
+#projDlg.pjb .pjb-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 32px 40px}
+#projDlg.pjb :is(.pjb-status,.pjb-alert){font-size:15px;margin-top:10px}
+#projDlg.pjb .pjb-status{color:var(--x-second)}
+#projDlg.pjb .pjb-alert{color:var(--x-warn);font-weight:500}
+#projDlg.pjb :is(.pjb-status,.pjb-alert):empty{display:none}
+#projDlg.pjb .pjb-link{min-height:24px;padding:0 4px;color:var(--x-teal-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* Tiles: the circuit is the picture; the name and one line of facts sit under it. */
+#projDlg.pjb .pjb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:24px 20px;margin-top:18px}
+#projDlg.pjb .pjb-tile{position:relative}
+/* The tick sits on the picture's corner: a 44px target around a 22px box. */
+#projDlg.pjb .pjb-pick{position:absolute;top:0;left:0;z-index:1;display:grid;place-items:center;width:44px;height:44px;cursor:pointer}
+/* A plain native box on the light picture, the same in both tones. */
+#projDlg.pjb .pjb-pick input{appearance:auto;-webkit-appearance:auto;width:24px;height:24px;margin:0;padding:0;border:0;background:none;color-scheme:light;accent-color:#0B6772;cursor:pointer}
+#projDlg.pjb .is-picked .pjb-well{border-color:var(--x-main);box-shadow:0 0 0 2px var(--x-main)}
+#projDlg.pjb .pjb-picked{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 32px;border-top:1px solid var(--x-rule);background:var(--x-low)}
+#projDlg.pjb .pjb-picked p{font-weight:600;font-variant-numeric:tabular-nums}
+#projDlg.pjb .pjb-picked .pjb-alert{flex:1 1 100%;order:-1;margin-top:0;font-weight:500}
+#projDlg.pjb .pjb-picked .pjb-row{margin-top:0;margin-left:auto}
+#projDlg.pjb .pjb-open{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;border-radius:14px}
+#projDlg.pjb .pjb-well{display:grid;place-items:center;width:100%;height:164px;padding:10px;border:1px solid var(--x-rule);border-radius:14px;background:var(--x-well);overflow:hidden}
+#projDlg.pjb .pjb-well svg{width:100%;height:100%;pointer-events:none}
+#projDlg.pjb .pjb-wait{font-size:13px;font-weight:400;color:#514B40}
+#projDlg.pjb .pjb-open:hover .pjb-well{border-color:var(--x-teal)}
+#projDlg.pjb .is-current .pjb-well{border-color:var(--x-teal);box-shadow:0 0 0 2px var(--x-teal)}
+#projDlg.pjb .pjb-name{font-size:16px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#projDlg.pjb .pjb-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px;font-weight:400;color:var(--x-second)}
+#projDlg.pjb .pjb-tag{padding:1px 10px;border:1px solid var(--x-rule);border-radius:999px;background:var(--x-raised);white-space:nowrap}
+#projDlg.pjb .pjb-now{border-color:var(--x-teal);background:var(--x-teal-soft);color:var(--x-teal-ink);font-weight:600}
+#projDlg.pjb .pjb-empty{padding:48px 0;max-width:60ch;color:var(--x-second)}
+#projDlg.pjb :is(.pjb-note,.pjb-muted){margin-top:20px;font-size:14px;color:var(--x-second)}
+#projDlg.pjb :is(.pjb-server,.pjb-account:not(:empty)){margin-top:32px;padding-top:20px;border-top:1px solid var(--x-rule)}
+#projDlg.pjb :is(.pjb-server,.pjb-account) :is(h3,h4){font-size:17px;font-weight:600;margin-bottom:8px}
+/* The sign-in script fills this part; here it takes the screen's own type and buttons. */
+#projDlg.pjb .pjb-account :is(h3,h4){text-transform:none;letter-spacing:0;color:var(--x-ink)}
+#projDlg.pjb .pjb-account :is(.auth-note,.auth-message,p){max-width:68ch;font-size:14px;color:var(--x-second)}
+#projDlg.pjb .pjb-account .auth-message:not(:empty){margin-top:8px;color:var(--x-ink)}
+#projDlg.pjb .pjb-account button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;padding:0 16px;
+  border:1px solid var(--x-main);border-radius:10px;background:var(--x-main);color:var(--x-paper);font-size:15px;font-weight:600;white-space:nowrap}
+#projDlg.pjb .pjb-account button:hover{background:var(--x-main-over);border-color:var(--x-main-over)}
+#projDlg.pjb .pjb-account button:disabled{border-color:var(--x-rule);background:var(--x-low);color:var(--x-second);cursor:not-allowed}
+#projDlg.pjb .pjb-check{display:flex;align-items:center;gap:10px;min-height:44px;margin-bottom:8px}
+#projDlg.pjb .pjb-check input{width:20px;height:20px;accent-color:var(--x-teal)}
+#projDlg.pjb .pjb-srv li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--x-rule);max-width:560px}
+
+/* The box for one project. */
+/* Above everything in the screen behind it, the tiles' ticks included. */
+#projDlg.pjb .pjb-veil{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:#1d1b1680}
+#projDlg.pjb .pjb-sheet{display:flex;flex-direction:column;width:min(680px,100%);max-height:100%;background:var(--x-paper);border:1px solid var(--x-rule);border-radius:22px;
+  box-shadow:0 24px 60px #1d1b1640;overflow:hidden}
+#projDlg.pjb .pjb-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 8px 24px}
+#projDlg.pjb .pjb-sheet-head h3{font-size:21px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;padding-top:6px}
+#projDlg.pjb .pjb-sheet-body{overflow-y:auto;padding:0 24px 24px}
+#projDlg.pjb .pjb-big{height:260px}
+#projDlg.pjb .pjb-facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:14px}
+#projDlg.pjb .pjb-facts dt{font-size:13px;color:var(--x-second)}
+#projDlg.pjb .pjb-facts dd{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+#projDlg.pjb .pjb-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#projDlg.pjb .pjb-form{display:flex;flex-direction:column;gap:4px;margin-top:18px}
+#projDlg.pjb .pjb-form .pjb-row{margin-top:10px}
+#projDlg.pjb .pjb-ask{margin-top:18px;padding:12px 14px;border-radius:10px;background:var(--x-warn-soft);color:var(--x-ink);overflow-wrap:anywhere}
+
+/* Phones: two tiles across, and the box rises from the bottom edge. */
+@media (max-width:719px){
+  #projDlg.pjb .pjb-head{padding:10px 10px 4px 16px}
+  #projDlg.pjb .pjb-head h2{font-size:22px}
+  #projDlg.pjb .pjb-bar{padding:6px 16px 12px;gap:10px 12px}
+  #projDlg.pjb .pjb-views{flex:1 1 100%}
+  #projDlg.pjb .pjb-views button{flex:1 1 0;text-align:center}
+  #projDlg.pjb .pjb-search{flex:1 1 0}
+  #projDlg.pjb .pjb-make{flex:1 1 100%;margin-left:0}
+  #projDlg.pjb .pjb-make .pjb-btn{flex:1 1 0}
+  #projDlg.pjb .pjb-scroll{padding:4px 16px 32px}
+  #projDlg.pjb .pjb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
+  #projDlg.pjb .pjb-well{height:112px;padding:6px}
+  #projDlg.pjb .pjb-name{font-size:15px}
+  #projDlg.pjb .pjb-veil{padding:0;place-items:end stretch}
+  #projDlg.pjb .pjb-sheet{width:100%;max-height:92%;border-radius:22px 22px 0 0;border-width:1px 0 0}
+  #projDlg.pjb .pjb-sheet-body{padding:0 16px max(20px,env(safe-area-inset-bottom))}
+  #projDlg.pjb .pjb-big{height:190px}
+  #projDlg.pjb .pjb-row .pjb-btn{flex:1 1 calc(50% - 4px)}
+  #projDlg.pjb .pjb-picked{padding:10px 16px max(10px,env(safe-area-inset-bottom))}
+  #projDlg.pjb .pjb-picked .pjb-row{margin-left:0;width:100%}
+  #projDlg.pjb .pjb-picked .pjb-btn{flex:1 1 30%;padding:0 8px;font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){
+  #projDlg.pjb{animation:none}
+  #projDlg.pjb button{transition:none}
+}

@@ -592,7 +592,10 @@
       btn.setAttribute('aria-controls', 'authDlg');
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        openWindow({ opener: btn });
+        // A look may hide this button and click it from its own (the Glass HUD's top bar does): when the
+        // window closes, the keyboard goes back to the control the person used, not to a hidden one.
+        const used = document.activeElement;
+        openWindow({ opener: btn.offsetParent || !used || used === document.body ? btn : used });
       });
       slot.appendChild(btn);
     }
@@ -723,6 +726,65 @@
     });
     group.appendChild(list);
   }
+  /** True for the Projects screen (js/projects/browser.js), which draws account projects itself. */
+  function tiled(dialog) { return !!(dialog && dialog.classList && dialog.classList.contains('pjb')); }
+  function tellScreen(what) {
+    const screen = root.ProjectsBrowser;
+    if (screen && typeof screen[what] === 'function') { try { screen[what](); } catch (e) { /* the screen repaints when it is next opened */ } }
+  }
+  /** Requests about the account's projects, for the Projects screen. The request token stays in here. */
+  async function accountCall(run) {
+    if (!session || !session.signed_in || !session.csrf) throw new AuthError('Sign in to see the projects in your account.', 401);
+    try { return await run(session.csrf); }
+    catch (error) {
+      if (error && (error.status === 401 || error.status === 403)) {
+        refreshSession();
+        throw new AuthError('Your sign-in changed. Sign in again to reach the projects in your account.', error.status, error.data);
+      }
+      if (error && error.status === 429 && error.retryAfter) error.message = 'Too many requests. Try again in ' + Math.ceil(error.retryAfter) + ' seconds.';
+      throw error;
+    }
+  }
+  /** Goes up whenever the sign-in is a different one, so the screen can tell its account data is someone else's. */
+  let sessionSerial = 0;
+  const accountNet = {
+    signedIn: () => !!(session && session.signed_in),
+    serial: () => sessionSerial,
+    list: (q) => accountCall(() => {
+      const query = [];
+      if (q && q.archived) query.push('archived=1');
+      if (q && q.bodies) query.push('bodies=1', 'offset=' + (Number(q.offset) || 0), 'limit=' + (Number(q.limit) || 24));
+      return requestJSON('auth/projects' + (query.length ? '?' + query.join('&') : ''));
+    }),
+    act: (action, ids, confirm) => accountCall((csrf) => requestJSON('auth/projects/' + action, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+      body: JSON.stringify(confirm ? { csrf, ids, confirm: true } : { csrf, ids }),
+    })),
+    get: (id) => accountCall(() => requestJSON('auth/projects/' + encodeURIComponent(id))),
+    // The zip is a file, not JSON: fetched as bytes. A refusal still comes as JSON with a message.
+    zip: (ids) => accountCall(async (csrf) => {
+      let response;
+      // A large zip may take a while, but not for ever: the screen waits on this answer.
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000);
+      try {
+        response = await fetch(here('auth/projects/zip'), {
+          method: 'POST', credentials: 'same-origin', signal: stop.signal,
+          headers: { accept: 'application/zip, application/json', 'content-type': 'application/json', 'x-csrf-token': csrf },
+          body: JSON.stringify({ csrf, ids }),
+        });
+      } catch (error) { clearTimeout(timer); throw new AuthError(stop.signal.aborted ? 'The download took too long. Choose fewer projects and try again.' : "Couldn't reach the account service. Try again."); }
+      if (!response.ok) {
+        clearTimeout(timer);
+        let data = null;
+        try { data = await response.json(); } catch (error) { data = null; }
+        throw new AuthError(data && typeof data.message === 'string' ? data.message : 'The download failed. Try again.',
+          response.status, data, Number(response.headers.get('Retry-After')) || 0);
+      }
+      try { return { blob: await response.blob(), included: Number(response.headers.get('X-Projects-Included')) || 0 }; }
+      catch (error) { throw new AuthError('The download did not finish. Try again.'); }
+      finally { clearTimeout(timer); }
+    }),
+  };
   function fillProjects(dialog) {
     const box = dialog && dialog.querySelector('#authProj');
     if (!box) return;
@@ -734,7 +796,7 @@
       group.setAttribute('aria-labelledby', 'authAccountTitle');
       const title = document.createElement('h4');
       title.id = 'authAccountTitle';
-      title.textContent = 'In your account';
+      title.textContent = tiled(dialog) ? 'Save to your account' : 'In your account';
       const status = document.createElement('p');
       status.id = 'authAccountStatus';
       status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
@@ -752,9 +814,11 @@
       save.onclick = () => saveCurrentProject();
       group.append(title, identity, help, save, saveStatus, status);
       box.appendChild(group);
-      loadAccount(group, status);
+      // The Projects screen shows the account's projects as tiles of its own; the older window lists them here.
+      if (tiled(dialog)) tellScreen('sessionChanged'); else loadAccount(group, status);
       return;
     }
+    if (tiled(dialog)) tellScreen('sessionChanged');
     if (!providerList().length && authStatus !== 'error') return;
     const note = document.createElement('p');
     note.className = 'auth-note';
@@ -900,7 +964,8 @@
       message(status, saveResultMessage(result) + ' Later edits stay local until you save to account again.');
       notifyState();
       const group = document.getElementById('authAccount');
-      if (group) loadAccount(group, document.getElementById('authAccountStatus'));
+      if (tiled(document.getElementById('projDlg'))) tellScreen('accountChanged');
+      else if (group) loadAccount(group, document.getElementById('authAccountStatus'));
       return true;
     } catch (error) {
       const currentStatus = document.getElementById('authAccountSaveStatus');
@@ -1066,14 +1131,14 @@
     sessionRequest = requestJSON('auth/session')
       .then((data) => {
         if (!data.providers || typeof data.providers !== 'object') throw new AuthError('Sign-in options could not be loaded.');
-        if (!session || session.csrf !== data.csrf) lastAccountSave = null;
+        if (!session || session.csrf !== data.csrf) { lastAccountSave = null; sessionSerial++; }
         session = data;
         authStatus = 'ready'; authFailure = null;
         if (root.GuestParts && typeof root.GuestParts.noteSession === 'function') root.GuestParts.noteSession(session);
         mount();
       })
       .catch((error) => {
-        session = null; authStatus = 'error'; authFailure = error; lastAccountSave = null;
+        session = null; authStatus = 'error'; authFailure = error; lastAccountSave = null; sessionSerial++;
         if (root.GuestParts && typeof root.GuestParts.noteSession === 'function') root.GuestParts.noteSession(null);
         mountHeader(); mountMobile(); notifyState();
         const dlg = document.getElementById('authDlg');
@@ -1089,13 +1154,14 @@
     refreshSession();
   }
   function useSession(next) {
-    session = next;
+    session = next; sessionSerial++;
     authStatus = next ? 'ready' : 'idle';
     if (root.GuestParts && typeof root.GuestParts.noteSession === 'function') root.GuestParts.noteSession(session);
     notifyState();
   }
   const api = {
     fillProjects: fillProjects,
+    account: accountNet,
     mountMobile: mountMobile,
     begin: begin,
     here: here,
