@@ -251,10 +251,13 @@
     stamp(p, cx) { const a = cx.node(p, 'A'), k = cx.node(p, 'K'); cx.add({ kind: 'D', a, k, is: 1e-12, n: 1.5, main: true }, p); cx.add({ kind: 'I', a: k, b: a, i: this.iph(+p.props.lux) }, p); },
     readout(p) { return `Iph=${fmt(this.iph(+p.props.lux), 'A')} (reverse-bias it: K to +, A to load)`; },
   }, { bom: () => ({ key: 'bpw34', name: 'Photodiode BPW34', q: 'BPW34 photodiode' }) });
+  // Everlight PT334-6C is specified in irradiance (Ee, mW/cm², VCE 5 V). Broad-band white light on silicon: 1 lux ≈ 0.0079 W/m²
+  // = 7.9e-4 mW/cm². Sensitivity PT_SENS (A per mW/cm²) puts IC(ON) ≈ 5 mA at Ee = 1 mW/cm² (≈ 1270 lux).
+  const PT_EE_PER_LUX = 7.9e-4, PT_SENS = 5.06e-3;
   R.register('phototransistor', {
     label: 'Phototransistor PT334', cat: 'Sensors', prefix: 'Q', props: { lux: 200 }, keywords: 'phototransistor light sensor pt334 ir receiver photo transistor',
     edit: [luxEdit], pins: () => [{ name: 'C', x: 0, y: 0 }, { name: 'E', x: 10, y: 0 }], size: () => ({ w: 10, h: 10 }),
-    il: (lux) => Math.min(0.02, 4e-6 * Math.max(0, lux)),   // ~2 mA at 500 lux
+    il: (lux) => Math.min(0.02, PT_SENS * PT_EE_PER_LUX * Math.max(0, lux)),   // lux → Ee (mW/cm²) → IC(ON); ≈ 2 mA at 500 lux
     svg(p) {
       let s = `<path d="M0 0 V-9" stroke="url(#aLeadV)" stroke-width="1.6"/><path d="M10 0 V-7 l-1.5 -2" stroke="url(#aLeadV)" stroke-width="1.6" fill="none"/>`;
       s += `<path d="M-2.5 -8.5 h15 v-11.5 a7.5 7.5 0 0 0 -15 0 z" fill="#1d1f24" opacity=".92" stroke="#0005" stroke-width=".5"/><path d="M-2.5 -8.5 h15 v-11.5 a7.5 7.5 0 0 0 -15 0 z" fill="url(#aDome)" pointer-events="none"/><rect x="-3.5" y="-9.6" width="17" height="2.6" rx=".8" fill="#1d1f24"/>`;
