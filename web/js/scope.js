@@ -50,9 +50,29 @@
     lastT: -1, sr: 0, Ring, si,
   };
 
+  // “Oscilloscope probe” parts placed / edited / deleted while the circuit is running: Instruments.setProject only runs when a
+  // project is loaded, so a probe dropped onto the canvas afterwards never reached the Scope ("NO PROBES"). Sync them here, cheaply
+  // (one signature compare per step). A part owns its channel (ch.fromPart); a channel the user pinned from the Inspector / by
+  // clicking (no fromPart) is never taken over.
+  function partProbeSig(proj) { let s = ''; for (const q of proj.parts) if (q.type === 'scope') s += q.id + ':' + (root.Parts && root.Parts.scopeChannel ? root.Parts.scopeChannel(q.props && q.props.ch) : 1) + ';'; return s; }
+  I.syncPartProbes = function (proj) {
+    const sig = partProbeSig(proj); if (sig === I._partSig) return false; I._partSig = sig;
+    const want = new Map();   // channel -> part id (first part on a channel wins, like setProject's last-write is unused for duplicates)
+    for (const q of proj.parts) if (q.type === 'scope') { const ch = root.Parts && root.Parts.scopeChannel ? root.Parts.scopeChannel(q.props && q.props.ch) : 1; if (!want.has(ch)) want.set(ch, q.id); }
+    let changed = false; const had = I.ch.some((c) => c.on);
+    for (const c of I.ch) {
+      const id = want.get(c.k);
+      if (c.fromPart && c.fromPart !== id) { c.on = false; c.probe = null; c.fromPart = null; c.buf.clear(); changed = true; }   // part deleted or moved to another channel
+      if (id && (!c.on || c.fromPart)) { if (c.fromPart !== id || !c.on) { c.on = true; c.fromPart = id; c.probe = { kind: 'probe', ch: c.k, label: id + ' (CH' + c.k + ' probe)' }; c.buf.clear(); changed = true; } }
+    }
+    if (changed) { if (!had) { const on = I.ch.find((c) => c.on); if (on) { I.trig.src = on.k; I.sel = on.k; } } I.renderUi(); I.renderStrip(true); }
+    return changed;
+  };
+
   // called by Sim after each step
   I.sample = function (sim) {
     const t = sim.t;
+    if (sim.project && sim.project.parts) I.syncPartProbes(sim.project);
     if (t < I.lastT - 1e-9) I.clearAll();
     if (t === I.lastT) return; I.lastT = t;
     for (const c of I.ch) if (c.on && c.probe) c.buf.push(t, readProbe(sim, c.probe));
@@ -66,11 +86,11 @@
   // ---------------- probing API ----------------
   I.nextFree = () => (I.ch.find((c) => !c.on) || I.ch[I.sel - 1] || I.ch[0]);
   I.probe = function (pr, chk) {
-    const c = chk ? I.ch[chk - 1] : I.nextFree(); c.probe = pr; c.on = true; c.buf.clear(); pr._net = undefined;
+    const c = chk ? I.ch[chk - 1] : I.nextFree(); c.probe = pr; c.on = true; c.fromPart = null; c.buf.clear(); pr._net = undefined;
     I.sel = c.k; if (I.trig.src !== c.k && !I.ch.some((q) => q.on && q.k === I.trig.src && q !== c)) I.trig.src = c.k;
     I.renderUi(); I.toast && I.toast(`CH${c.k} ⟶ ${probeLabel(pr)}`); return c.k;
   };
-  I.unprobe = (k) => { const c = I.ch[k - 1]; c.on = false; c.probe = null; c.buf.clear(); I.renderUi(); };
+  I.unprobe = (k) => { const c = I.ch[k - 1]; c.on = false; c.probe = null; c.fromPart = null; c.buf.clear(); I.renderUi(); };
   I.watchProbe = function (pr) {
     const key = JSON.stringify([pr.kind, pr.part, pr.pin, pr.wire, pr.gpio]);
     if (I.watch.some((w) => w.key === key)) return;
@@ -94,11 +114,11 @@
     if (num(ps.trig)) I.trig.level = ps.trig;
   }
   I.setProject = function (proj, sim) {
-    for (const c of I.ch) { c.on = false; c.probe = null; } I.watch = []; I.clearAll();
+    for (const c of I.ch) { c.on = false; c.probe = null; c.fromPart = null; } I.watch = []; I.clearAll(); I._partSig = partProbeSig(proj);
     applyPreset(proj.scope);
     if (proj.scope && proj.scope.div) I.tdiv = TB.reduce((b, x) => Math.abs(Math.log(x / proj.scope.div)) < Math.abs(Math.log(b / proj.scope.div)) ? x : b, 1);
     // legacy “Oscilloscope probe” parts become live channels
-    for (const p of proj.parts) if (p.type === 'scope') { const ch = (root.Parts && root.Parts.scopeChannel) ? root.Parts.scopeChannel(p.props.ch) : 1; const c = I.ch[ch - 1]; if (!c) continue; c.on = true; c.probe = { kind: 'probe', ch, label: p.id + ' (CH' + ch + ' probe)' }; }
+    for (const p of proj.parts) if (p.type === 'scope') { const ch = (root.Parts && root.Parts.scopeChannel) ? root.Parts.scopeChannel(p.props.ch) : 1; const c = I.ch[ch - 1]; if (!c) continue; c.on = true; c.fromPart = p.id; c.probe = { kind: 'probe', ch, label: p.id + ' (CH' + ch + ' probe)' }; }
     const on = I.ch.filter((c) => c.on); if (on.length) I.trig.src = on[0].k;
     I.renderUi(); I.renderStrip(true);
   };

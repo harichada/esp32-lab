@@ -20,3 +20,9 @@ test('astable flasher alternates', () => {
   assert.deepStrictEqual([...seen].sort(), [1, 2]);
 });
 test('resistor burns open when over-powered', () => { const [p, s] = run('b_led', (p) => { p.parts.find((q) => q.id === 'R1').props.r = 10; p.parts.find((q) => q.id === 'LED1').props.imax = 10; }); assert.ok(st(p, s, 'R1').burned); });
+test('astable flasher keeps flashing: a step that fails to converge must not freeze the circuit', () => {
+  const p = E.EX.b_blink(), s = new Sim(p); let flips = 0, last = null, bad = 0;
+  for (let i = 0; i < 200; i++) { s.advance(0.05); if (!s.circuit.converged) bad++; const on = st(p, s, 'LED1').i > 0.005; if (last !== null && on !== last) flips++; last = on; }   // 10 s
+  assert.ok(flips >= 8, 'LED1 changed state only ' + flips + ' times in 10 s');
+  assert.ok(bad <= 20, bad + ' of 200 advances ended without converging');
+});
