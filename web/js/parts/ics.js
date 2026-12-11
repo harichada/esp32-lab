@@ -4,7 +4,7 @@
  * in lock-step with QEMU), (b) after every transient step (onStep, works with no MCU at all), (c) once per frame (tick).
  * Outputs are stamped as ~25 Ω to VCC / GND (push-pull), sink-only (open drain), or nothing (high-Z). */
 (function (root) {
-  const P = root.Parts, R = root.PartsReg, esc = P.esc, fmt = P.fmt;
+  const P = root.Parts, R = root.PartsReg, esc = P.esc, fmt = P.fmt, S = root.Solver;
   const SIMREF = new WeakMap();   // part -> Sim (I2C device models need pin voltages)
   // ---------- artwork helpers ----------
   const DEFS = `<linearGradient id="icEpoxy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34373d"/><stop offset=".12" stop-color="#23252a"/><stop offset="1" stop-color="#121316"/></linearGradient>
@@ -64,12 +64,17 @@
     if (same(out, st.out)) return false;
     st.out = out; return true;
   }
+  // TI LM358 'voltage output swing from V−': 100 mV @50 µA, 0.75 V @1 mA (typ) → log fit Vol = 0.02 + 0.472·ln(1 + I/270 µA).
+  // LM393 open collector: ro 45 Ω → VOL ≈ 180 mV @4 mA (TI: 150 mV typ, 400 mV max).
+  const LM358_SNK = { i0: 2.7e-4, m: 0.472 };
   function stampOuts(p, cx, ro) {
     const d = P.T[p.type], st = cx.state(p), out = st.out || {}, v = cx.node(p, d.vcc || 'VCC'), g = cx.node(p, d.gnd || 'GND');
     cx.add({ kind: 'R', a: v, b: g, r: d.iq ? 5 / d.iq : 50e3, main: true }, p);
     for (const n in out) {
       const o = out[n], nd = cx.node(p, n); if (!nd && nd !== 0) continue;
-      if (o === 1) cx.add({ kind: 'R', a: nd, b: v, r: ro }, p);
+      if (o === 1 && d.voh && n === 'OUT' && cx.inode) {   // bipolar Darlington high side (NE555): VOH ≈ VCC − 1.4 V
+        const x = cx.inode(), dd = S.diodeFromVf(d.voh, 0.01, 2); cx.add({ kind: 'D', a: v, k: x, is: dd.is, n: dd.n }, p); cx.add({ kind: 'R', a: x, b: nd, r: ro }, p);
+      } else if (o === 1) cx.add({ kind: 'R', a: nd, b: v, r: ro }, p);
       else if (o === 0) cx.add({ kind: 'R', a: nd, b: g, r: ro }, p);
       else if (o === 'w') cx.add({ kind: 'R', a: nd, b: v, r: 33e3 }, p);   // weak pull-up (PCF8574 quasi-bidirectional / MCP23017 GPPU)
     }
@@ -161,7 +166,7 @@
   });
   // ---------- NE555 timer ----------
   chip('ne555', {
-    label: 'NE555 timer', names: ['GND', 'TRIG', 'OUT', 'RESET', 'CTRL', 'THR', 'DIS', 'VCC'], mark: 'NE555P', sub: 'TIMER', ro: 10, vmax: 16, vmin: 4.5, iq: 3e-3,
+    label: 'NE555 timer', names: ['GND', 'TRIG', 'OUT', 'RESET', 'CTRL', 'THR', 'DIS', 'VCC'], mark: 'NE555P', sub: 'TIMER', ro: 10, voh: 1.35, vmax: 16, vmin: 4.5, iq: 3e-3,
     labels: ['GND', 'TRG', 'OUT', 'R̅S̅T̅', 'CV', 'THR', 'DIS', 'VCC'], keywords: '555 timer astable monostable oscillator blinker pwm lm555 ne555',
     stamp(p, cx) { const v = cx.node(p, 'VCC'), g = cx.node(p, 'GND'), c = cx.node(p, 'CTRL'); cx.add({ kind: 'R', a: v, b: c, r: 5e3 }, p); cx.add({ kind: 'R', a: c, b: g, r: 10e3 }, p); },
     logic(p, L) {
@@ -184,7 +189,7 @@
       stamp(p, cx) {
         const v = cx.node(p, 'VCC'), g = cx.node(p, 'GND');
         cx.add({ kind: 'R', a: v, b: g, r: 5 / 0.0007, main: true }, p);
-        for (const k of [1, 2]) cx.add({ kind: 'OA', p: cx.node(p, 'IN' + k + '+'), n: cx.node(p, 'IN' + k + '-'), o: cx.node(p, 'OUT' + k), vp: v, vn: g, oc, a: 2e4, ro: oc ? 15 : 20, hi: 1.5, lo: 0.02, tag: 'oa' + k }, p);
+        for (const k of [1, 2]) cx.add({ kind: 'OA', p: cx.node(p, 'IN' + k + '+'), n: cx.node(p, 'IN' + k + '-'), o: cx.node(p, 'OUT' + k), vp: v, vn: g, oc, a: 2e4, ro: oc ? 45 : 20, hi: 1.5, lo: 0.02, snk: oc ? undefined : LM358_SNK, tag: 'oa' + k }, p);
       },
       readout(p, cx) { return [1, 2].map((k) => `OUT${k}=${fmt(cx.pinV(p, 'OUT' + k) - cx.pinV(p, 'GND'), 'V')}`).join(' · ') + (oc ? ' (open collector: add a pull-up)' : ''); },
       warn(p, cx) { if (cx.pinV(p, 'VCC') - cx.pinV(p, 'GND') > 32) return 'supply above 32 V!'; },

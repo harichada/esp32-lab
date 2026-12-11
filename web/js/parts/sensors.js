@@ -133,7 +133,7 @@
       svg(p, st) { st = st || {}; return A.hdr(o.pins.length) + o.body(p, st) + A.led(o.ledX || 0, -14, true, '#ff3b30') + A.led((o.ledX || 0) + 8, -14, st.doLit, '#38e26b') + A.lbls(o.pins.map((n) => n.replace('VCC', 'VCC'))) + A.dots(this.pins(p)); },
       ratio(p, st) { return o.ratio(p, st || {}); },
       stamp(p, cx) {
-        const st = cx.state(p); load(cx, p, o.ma || 3);
+        const st = cx.state(p); load(cx, p, o.ma || 3); if (o.heaterR) cx.add({ kind: 'R', a: cx.node(p, 'VCC'), b: cx.node(p, 'GND'), r: o.heaterR }, p);   // Hanwei MQ-2 heater RH 33 Ω (≈150 mA @5 V)
         if (o.pins.includes('AO')) vsrc(cx, p, 'VCC', 'AO', this.ratio(p, st), o.rTot || 20e3);
         if (o.pins.includes('DO')) { cx.add({ kind: 'R', a: cx.node(p, 'DO'), b: cx.node(p, 'VCC'), r: 10e3 }, p); if (st.doLow) cx.add({ kind: 'R', a: cx.node(p, 'DO'), b: cx.node(p, 'GND'), r: 30 }, p); }
       },
@@ -163,7 +163,7 @@
         `<rect x="-3" y="-120" width="26" height="70" rx="2" fill="none" stroke="#c9a24a" stroke-width=".8" opacity=".55"/>` + A.chip(4, -36, 12, 10, '555') + A.smd(-4, -20) + A.smd(23, -20) +
         A.silk(10, -92, 'CAPACITIVE', 3.6) + A.silk(10, -86, 'SOIL v1.2', 3.6) + A.title(10, -136, `Soil ${Math.round(m)}%`); },
     bom: () => ({ key: 'soil', name: 'Capacitive soil moisture sensor v1.2', q: 'capacitive soil moisture sensor v1.2' }) });
-  lm393('mq2', { label: 'MQ-2 gas / smoke sensor', prefix: 'GAS', pins: ['VCC', 'GND', 'DO', 'AO'], props: { ppm: 300 }, ma: 150, doLowWhenAbove: true,
+  lm393('mq2', { label: 'MQ-2 gas / smoke sensor', prefix: 'GAS', pins: ['VCC', 'GND', 'DO', 'AO'], props: { ppm: 300 }, ma: 5, heaterR: 33, doLowWhenAbove: true,
     edit: [{ k: 'ppm', label: 'Gas (ppm LPG/smoke)', t: 'range', min: 100, max: 10000, step: 1, log: true, live: true }],
     ratio: (p) => { const rs = 10 * Math.pow(clamp(+p.props.ppm, 50, 20000) / 1000, -0.47), rl = 5; return rl / (rs + rl); }, read: (p) => `${Math.round(p.props.ppm)} ppm`,
     body: (p) => A.pcb(-6, -64, 42, 56) + `<circle cx="15" cy="-42" r="15" fill="url(#sdMetal)" stroke="#4e555d"/><circle cx="15" cy="-42" r="11" fill="#9a8a6a"/>` +

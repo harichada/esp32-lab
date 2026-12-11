@@ -59,6 +59,7 @@
     aapack: (p) => p.n + ' × AA',
     cell18650: (p) => p.mah + ' mAh',
     bench: (p) => '0–' + p.vmax + ' V adjustable',
+    acsource: (p) => p.amp + ' V peak · ' + p.freq + ' Hz sine',
     vcc33: () => SUPPLY,
     vcc5: () => SUPPLY,
     ground: () => 'Virtual ground',

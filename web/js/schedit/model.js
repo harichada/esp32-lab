@@ -16,7 +16,7 @@
   const GRID = 10;
   const LIMIT = 10000;       // a saved position further out than this is not believed (and would make routing slow)
   /** Symbols drawn as a shape (not a labelled box) can be turned; a turned box would put its pin names on their side. */
-  const TURNS = { R: 1, LDR: 1, NTC: 1, F: 1, C: 1, L: 1, D: 1, Z: 1, LED: 1, NPN: 1, PNP: 1, NMOS: 1, PT: 1, SW: 1, SW3: 1, POT: 1, GND: 1, BAT: 1, SRC: 1, MET: 1, XTAL: 1, SPK: 1, MOT: 1, LAMP: 1 };
+  const TURNS = { R: 1, LDR: 1, NTC: 1, F: 1, C: 1, L: 1, D: 1, Z: 1, LED: 1, NPN: 1, PNP: 1, NMOS: 1, PT: 1, SW: 1, SW3: 1, POT: 1, GND: 1, BAT: 1, SRC: 1, AC: 1, MET: 1, XTAL: 1, SPK: 1, MOT: 1, LAMP: 1 };
 
   const ON = { '1': 1, 'true': 1, 'yes': 1, 'on': 1 };
   const OFF = { '0': 1, 'false': 1, 'no': 1, 'off': 1 };

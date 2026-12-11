@@ -97,6 +97,7 @@
     if (t === 'led' || t === 'irled') return pr.color || (t === 'irled' ? 'IR' : '');
     if (t === 'zener') return (pr.vz || '') + 'V';
     if (t === 'bench' && d && d.vset) return d.vset(part) + 'V';
+    if (t === 'acsource' && d && d.acParams) { const a = d.acParams(part); return compact(a.amp, 'V') + ' ' + compact(a.freq, 'Hz') + (a.offset ? ' +' + compact(a.offset, 'V') : ''); }
     if (SRC.has(t) && pr.v) return String(pr.v).replace(/\.0$/, '') + 'V';
     if (t === 'vcc33') return '3.3V';
     if (t === 'vcc5') return '5V';
@@ -108,7 +109,7 @@
   }
   function refOf(part, seq) {
     if (/^[A-Z]{1,6}\d+$/.test(part.id) && part.id.length <= 8) return part.id;
-    const map = { resistor: 'R', capacitor: 'C', ecap: 'C', ccap: 'C', inductor: 'L', diode: 'D', zener: 'D', d1n4007: 'D', d1n5819: 'D', led: 'D', irled: 'D', npn: 'Q', pnp: 'Q', n2n3904: 'Q', p2n3906: 'Q', tip120: 'Q', nmos: 'Q', irlz44n: 'Q', phototransistor: 'Q', esp32: 'U', ne555: 'U', ground: 'GND', battery: 'BT', battery9v: 'BT', bench: 'PS', multimeter: 'M', pushbutton: 'SW', key: 'SW', toggle: 'SW', potentiometer: 'RV', ldr: 'LDR', keypad: 'KP', servo: 'M' };
+    const map = { resistor: 'R', capacitor: 'C', ecap: 'C', ccap: 'C', inductor: 'L', diode: 'D', zener: 'D', d1n4007: 'D', d1n5819: 'D', led: 'D', irled: 'D', npn: 'Q', pnp: 'Q', n2n3904: 'Q', p2n3906: 'Q', tip120: 'Q', nmos: 'Q', irlz44n: 'Q', phototransistor: 'Q', esp32: 'U', ne555: 'U', ground: 'GND', battery: 'BT', battery9v: 'BT', bench: 'PS', acsource: 'V', multimeter: 'M', pushbutton: 'SW', key: 'SW', toggle: 'SW', potentiometer: 'RV', ldr: 'LDR', keypad: 'KP', servo: 'M' };
     let pre = map[part.type];
     if (!pre && /^(ic|cd|lm|ne|74)/.test(part.type)) pre = 'U';
     pre = pre || 'U';
@@ -117,7 +118,7 @@
   }
   function kindOf(part, nTerms) {
     const t = part.type;
-    const map = { resistor: 'R', ldr: 'LDR', ntc: 'NTC', capacitor: 'C', ecap: 'C', ccap: 'C', inductor: 'L', diode: 'D', zener: 'Z', d1n4007: 'D', d1n5819: 'D', photodiode: 'D', led: 'LED', irled: 'LED', npn: 'NPN', pnp: 'PNP', n2n3904: 'NPN', p2n3906: 'PNP', tip120: 'NPN', nmos: 'NMOS', irlz44n: 'NMOS', phototransistor: 'PT', pushbutton: 'SW', key: 'SW', tact12: 'SW', toggle: 'SW', latchbtn: 'SW', reed: 'SW', tilt: 'SW', slideswitch: 'SW3', potentiometer: 'POT', trimmer: 'POT', ground: 'GND', battery: 'BAT', battery9v: 'BAT', aapack: 'BAT', coincell: 'BAT', cell18650: 'BAT', bench: 'SRC', vcc33: 'SRC', vcc5: 'SRC', esp32: 'ESP', multimeter: 'MET', voltmeter: 'MET', ammeter: 'MET', fuse: 'F', lamp: 'LAMP', crystal: 'XTAL', buzzer: 'SPK', buzzerp: 'SPK', motor: 'MOT' };
+    const map = { resistor: 'R', ldr: 'LDR', ntc: 'NTC', capacitor: 'C', ecap: 'C', ccap: 'C', inductor: 'L', diode: 'D', zener: 'Z', d1n4007: 'D', d1n5819: 'D', photodiode: 'D', led: 'LED', irled: 'LED', npn: 'NPN', pnp: 'PNP', n2n3904: 'NPN', p2n3906: 'PNP', tip120: 'NPN', nmos: 'NMOS', irlz44n: 'NMOS', phototransistor: 'PT', pushbutton: 'SW', key: 'SW', tact12: 'SW', toggle: 'SW', latchbtn: 'SW', reed: 'SW', tilt: 'SW', slideswitch: 'SW3', potentiometer: 'POT', trimmer: 'POT', ground: 'GND', battery: 'BAT', battery9v: 'BAT', aapack: 'BAT', coincell: 'BAT', cell18650: 'BAT', bench: 'SRC', acsource: 'AC', vcc33: 'SRC', vcc5: 'SRC', esp32: 'ESP', multimeter: 'MET', voltmeter: 'MET', ammeter: 'MET', fuse: 'F', lamp: 'LAMP', crystal: 'XTAL', buzzer: 'SPK', buzzerp: 'SPK', motor: 'MOT' };
     if (map[t]) return map[t];
     if (nTerms >= 6 && nTerms % 2 === 0 && /^(ne555|lm358|lm393|ic74|ic740|cd40|cd45|l293|uln|pc817)/.test(t)) return 'DIP';
     return 'BOX';
@@ -1712,7 +1713,7 @@
       for (const t of s.terms) if (t.lx === undefined) { t.dir = 'r'; t.lx = s.w; t.ly = 30; }
       return;
     }
-    if (s.kind === 'BAT' || s.kind === 'SRC') {
+    if (s.kind === 'BAT' || s.kind === 'SRC' || s.kind === 'AC') {
       s.w = 80; s.h = 60;
       const plus = s.terms.find((t) => t.name === '+' || t.name === 'VOUT') || s.terms[0];
       const minus = s.terms.find((t) => t.name === '-' || t.name === 'GND') || s.terms[1];
@@ -2930,6 +2931,7 @@
     else if (k === 'GND') body = drawGndPart(shape);
     else if (k === 'BAT') body = drawBat(shape);
     else if (k === 'SRC') body = drawSrc(shape);
+    else if (k === 'AC') body = drawAc(shape);
     else if (k === 'MET') body = drawMeter(shape);
     else if (k === 'XTAL') body = drawXtal(shape);
     else if (k === 'SPK' || k === 'MOT' || k === 'LAMP') body = drawCircleDev(shape);
@@ -3102,6 +3104,17 @@
     const minus = sym.terms.find((t) => t !== plus);
     if (minus) d += ' ' + stub(minus, cx, cy + (minus.dir === 'b' ? 14 : minus.dir === 't' ? -14 : 0));
     return `<path d="${d}" class="sch-stroke"/><text class="sch-title" data-kind="title" data-natural="11" data-full="${esc(sym.value || sym.title)}" x="${cx}" y="${cy + 4}">${esc(sym.value || sym.title)}</text>`;
+  }
+  // AC / sine source: standard circle with one full sine period inside and a "+" by the positive terminal
+  function drawAc(sym) {
+    const plus = sym.terms.find((t) => t.name === '+') || sym.terms[0];
+    const r = plus.dir === 'r', cx = r ? plus.x - 26 : plus.x + 26, cy = plus.y;
+    let d = `M${plus.x} ${plus.y} H${cx + (r ? 14 : -14)} M${cx - 14} ${cy} a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0`;
+    const minus = sym.terms.find((t) => t !== plus);
+    if (minus) d += ' ' + stub(minus, cx, cy + (minus.dir === 'b' ? 14 : minus.dir === 't' ? -14 : 0));
+    const wave = `M${cx - 9} ${cy} C${cx - 6} ${cy - 11} ${cx - 3} ${cy - 11} ${cx} ${cy} S${cx + 6} ${cy + 11} ${cx + 9} ${cy}`;
+    const px = r ? cx + 9 : cx - 9, py = cy - 17;
+    return `<path d="${d}" class="sch-stroke"/><path d="${wave}" class="sch-stroke sch-ac-wave" fill="none"/><path d="M${px - 3} ${py} h6 M${px} ${py - 3} v6" class="sch-stroke"/>`;
   }
   function drawMeter(sym) {
     const cy = axisY(sym), cx = sym.x + sym.w / 2;
