@@ -69,6 +69,10 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       stylesheet (css/afterglow/afterglow.css) and its loader (js/afterglow/skin.js) on the lab page,
       and the same stylesheet on the help pages, the notices page and the 404 page. ?skin=off turns it
       off for one visit. Unset, off, or any other value serves every page unchanged.
+      SIM_TELEMETRY_BAR (default: on only when SIM_THEME names a skin). 1, true, yes, or on puts
+      <meta name="telemetry-bar" content="1">, css/telemetry_bar.css and js/telemetry_bar.js on the lab page: a
+      docked bar above the circuit that replaces the small floating telemetry strip. 0, false, no, or off
+      keeps the strip. ?telbar=0 turns the bar off for one visit. Unset without a skin serves the page unchanged.
       SIM_PICO (default on). Unset, empty, 1, true, yes, or on leaves the lab page without a pico
       tag; the client then loads the Raspberry Pi Pico. 0, false, no, or off is the kill switch and
       puts <meta name="pico" content="0"> on the page so the client skips that script. ?pico=0 forces
@@ -3096,12 +3100,25 @@ def ui6_enabled(env=None):
     return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
 # Afterglow skin (SIM_THEME=afterglow). Off by default; off serves every page byte-for-byte unchanged.
 SKINS = ('afterglow',)
-SKIN_CSS_VERSION = '7'
+SKIN_CSS_VERSION = '8'
 def theme_skin(env=None):
     """The skin name when SIM_THEME names a known skin, else ''. Default ''."""
     env = os.environ if env is None else env
     raw = str(env.get('SIM_THEME', '') or '').strip().lower()
     return raw if raw in SKINS else ''
+TELBAR_META = b'<meta name="telemetry-bar" content="1">'
+TELBAR_TAIL = (b'<link rel="stylesheet" href="css/telemetry_bar.css?v=1">\n'
+               b'<script src="js/telemetry_bar.js?v=1" defer></script>\n')
+def telemetry_bar_enabled(env=None):
+    """Docked telemetry bar above the circuit. An explicit SIM_TELEMETRY_BAR wins (1/true/yes/on or 0/false/no/off);
+    when it is unset the bar is on only with a skin theme (staging), so a plain server sends the page unchanged."""
+    env = os.environ if env is None else env
+    raw = str(env.get('SIM_TELEMETRY_BAR', '') or '').strip().lower()
+    if raw in _COMPILE_HINTS_ON:
+        return True
+    if raw in _PICO_OFF:
+        return False
+    return bool(theme_skin(env))
 def skin_meta(skin):
     return b'<meta name="skin" content="' + skin.encode() + b'">'
 def skin_head_tail(skin, prefix=''):
@@ -3202,8 +3219,13 @@ def lab_page(env=None):
     skin = theme_skin(env)
     if skin and b'<meta name="skin"' not in body:
         head.append(skin_meta(skin))
+    tb = telemetry_bar_enabled(env) and b'name="telemetry-bar"' not in body
+    if tb:
+        head.append(TELBAR_META)
     if head:
         body = body.replace(b'<head>', b'<head>\n' + b'\n'.join(head), 1)
+    if tb and b'</head>' in body:
+        body = body.replace(b'</head>', TELBAR_TAIL + b'</head>', 1)
     if skin and b'data-skin-css=' not in body and b'</head>' in body:
         body = body.replace(b'</head>', skin_head_tail(skin) + b'</head>', 1)
     if skin:

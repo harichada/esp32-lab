@@ -17,11 +17,15 @@ PAGE = (WEB / 'index.html').read_bytes()
 META = b'<meta name="skin" content="afterglow">'
 CSS = b'css/afterglow/afterglow.css'
 JS = b'js/afterglow/skin.js'
+TB_META = b'<meta name="telemetry-bar" content="1">'
+TB_CSS = b'<link rel="stylesheet" href="css/telemetry_bar.css?v=1">'
+TB_JS = b'<script src="js/telemetry_bar.js?v=1" defer></script>'
 
 
 class AfterglowFlagTests(unittest.TestCase):
     def tearDown(self):
         os.environ.pop('SIM_THEME', None)
+        os.environ.pop('SIM_TELEMETRY_BAR', None)
 
     def test_page_file_has_no_skin(self):
         self.assertNotIn(b'afterglow', PAGE)
@@ -62,9 +66,39 @@ class AfterglowFlagTests(unittest.TestCase):
             self.assertIn(b'fonts/Inter-var.woff2', PAGE)
             # nothing else in the page changes
             stripped = body.replace(META + b'\n', b'', 1)
+            # the docked telemetry bar rides along with the skin by default (SIM_TELEMETRY_BAR unset)
+            self.assertEqual(body.count(TB_META), 1)
+            self.assertEqual(body.count(TB_CSS), 1)
+            self.assertEqual(body.count(TB_JS), 1)
+            stripped = stripped.replace(TB_META + b'\n', b'', 1).replace(TB_CSS + b'\n' + TB_JS + b'\n', b'', 1)
             stripped = stripped.replace(b'href="fonts/HankenGrotesk-var.woff2"', b'href="fonts/Inter-var.woff2"')
             stripped = re.sub(rb'<link rel="stylesheet" data-skin-css="afterglow"[^>]*>\n<script src="js/afterglow/skin\.js[^"]*"><\/script>\n', b'', stripped, count=1)
             self.assertEqual(stripped, PAGE)
+
+    def test_telemetry_bar_switch(self):
+        os.environ.pop('SIM_THEME', None)
+        # no theme, no switch: the page is untouched
+        os.environ.pop('SIM_TELEMETRY_BAR', None)
+        body, plain = server.lab_page()
+        self.assertTrue(plain)
+        self.assertEqual(body, PAGE)
+        # an explicit on adds only the meta, the stylesheet and the script
+        for value in ('1', 'true', 'ON'):
+            os.environ['SIM_TELEMETRY_BAR'] = value
+            body, plain = server.lab_page()
+            self.assertFalse(plain, value)
+            self.assertEqual(body.count(TB_META), 1)
+            stripped = body.replace(TB_META + b'\n', b'', 1).replace(TB_CSS + b'\n' + TB_JS + b'\n', b'', 1)
+            self.assertEqual(stripped, PAGE)
+            self.assertNotIn(b'afterglow', body)
+        # the skin without the bar: an explicit off keeps today's strip
+        os.environ['SIM_THEME'] = 'afterglow'
+        for value in ('0', 'off', 'No'):
+            os.environ['SIM_TELEMETRY_BAR'] = value
+            body, _ = server.lab_page()
+            self.assertNotIn(b'telemetry-bar', body)
+            self.assertNotIn(b'telemetry_bar', body)
+            self.assertEqual(body.count(META), 1)
 
     def test_static_pages(self):
         help_page = (WEB / 'help' / 'index.html').read_bytes()
