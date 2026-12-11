@@ -149,3 +149,6 @@ html[data-ui="6"] #bMissionsFloat{display:none!important}
 @media (prefers-reduced-motion:reduce){
   html[data-ui="6"] #tabs .hud-dock-toggle svg{transition:none}
 }
+
+/* Pictures for the text tools: shown only where a look asks for icon-only tools (css/afterglow/compact.css). */
+html[data-ui="6"] #stageWrap .hud-ico{display:none}

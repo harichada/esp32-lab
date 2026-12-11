@@ -8,6 +8,16 @@
   const root = /** @type {any} */ (globalRoot);
   const doc = /** @type {Document} */ (root.document);
   const VIEWS = [['2d', '2D'], ['sch', 'Sch'], ['3d', '3D'], ['bb', 'Breadboard']];
+  /** A picture and a tip for each view. The pictures show only where a look asks for icon-only tools
+   * (css/afterglow/compact.css); the words stay in the button as its name. */
+  /** @type {Record<string, string[]>} */
+  const VIEW_ART = {
+    '2d': ['2D view', '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>'],
+    sch: ['Schematic view', '<path d="M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4"/>'],
+    '3d': ['3D view', '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'],
+    bb: ['Breadboard view', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v1M11 10v1M15 10v1M7 13.5v1M11 13.5v1M15 13.5v1"/>'],
+  };
+  const ICO = '<svg class="hud-ico" viewBox="0 0 24 24" aria-hidden="true">';
   /** Dock tabs in the order the drawer shows them. "logic" is the analyzer inside the Scope tab. */
   const TAB_ORDER = ['code', 'serial', 'scope', 'logic', 'net', 'dev', 'bom', 'build', 'warn', 'about'];
 
@@ -235,10 +245,13 @@
     const insp = doc.createElement('button');
     insp.type = 'button'; insp.id = 'hudInspBtn'; insp.className = 'hud-tool';
     insp.setAttribute('aria-expanded', 'false'); insp.setAttribute('aria-controls', 'side');
-    insp.textContent = 'Inspector';
+    insp.innerHTML = ICO + '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Inspector</span>';
+    insp.title = 'Inspector';
+    parts.title = 'Search parts';
     const sw = doc.createElement('div');
     sw.id = 'hudViewSwitch'; sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'Circuit view');
-    sw.innerHTML = VIEWS.map((v) => '<button type="button" data-hview="' + v[0] + '" aria-pressed="false">' + v[1] + '</button>').join('');
+    sw.innerHTML = VIEWS.map((v) => '<button type="button" data-hview="' + v[0] + '" aria-pressed="false" title="' + VIEW_ART[v[0]][0] + '">' +
+      ICO + VIEW_ART[v[0]][1] + '</svg><span>' + v[1] + '</span></button>').join('');
     tools.insertBefore(parts, tools.firstChild);
     tools.appendChild(sw);
     tools.appendChild(insp);

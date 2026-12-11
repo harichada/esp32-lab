@@ -26,17 +26,21 @@ html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode=
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(button,.hud-tool,.iconbtn){min-height:28px;height:28px}
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools > :is(#bUndo,#bRedo,#bRot,#bDel){width:30px;min-width:30px}
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools #hudViewSwitch{height:28px}
-html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools #hudViewSwitch button{height:24px;min-height:24px;padding:0 9px}
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools label.tgl{height:28px;min-height:28px;padding:0 6px}
-html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button){font-size:11px!important;letter-spacing:.08em!important;padding:0 8px!important}
+/* Icon-only tools: the word stays in each button as its name (and its tip); only the picture is drawn. */
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button){width:30px;min-width:30px;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools #hudViewSwitch button{height:28px;min-height:28px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) #stageWrap .canvas-tools :is(button,#_ag) .hud-ico{display:block;flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button) > span,
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools label:has(#selWireColor) > span{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .canvas-tools .vsep{margin:0 2px}
-html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) #dock .tabs > button{padding-left:10px;padding-right:10px}
+html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) #dock .tabs > button{padding-left:7px;padding-right:7px}
 /* The compile strip opens at the top of the canvas and used to push the tools down out of its way. They are no
    longer under it, so they stay put. (The base rule has an id inside :has(), hence the matching selector.) */
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m):has(#compileStrip:not([hidden])) .canvas-tools{transform:none}
 /* What used to sit under the tools moves up into their place; what rests on the tray makes room for the row. */
 html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .projbanner{top:14px;right:240px;width:auto}
-@media (max-width:1639px){
+@media (max-width:1279px){
   html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .ag-wbhud .rd{bottom:48px}
   html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .hint{bottom:calc(var(--hud-dock-now,40px) + 58px)}
   html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not(.m) .telstrip{bottom:calc(var(--hud-dock-now,40px) + 96px)}
@@ -54,7 +58,7 @@ html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode=
 /* ---------- 3. wide window, tray closed: the tools share the line of the Code / Serial tabs ----------
    The tray shrinks to its tabs and the tools take the rest of the line. When the tray is opened it needs the
    full width again, so the tools go back to resting on top of it (section 2). */
-@media (min-width:1640px){
+@media (min-width:1280px){
   html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not([data-hud-dock="peek"]):not([data-hud-dock="open"]):not(.m) #dock.panel{right:auto;width:max-content;max-width:calc(100% - 28px)}
   html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not([data-hud-dock="peek"]):not([data-hud-dock="open"]):not(.m) #dock .tabs-sp{flex:0 0 10px}
   html[data-skin="afterglow"][data-ui="6"]:root:root:root:root body[data-hud-mode="workbench"]:not([data-hud-dock="peek"]):not([data-hud-dock="open"]):not(.m) .canvas-tools{left:auto!important;right:14px;bottom:12px;height:40px;padding:2px 6px;align-items:center}

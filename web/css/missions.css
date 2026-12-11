@@ -167,3 +167,6 @@ html[data-ui="2"] body.m #bMissionsFloat {
     min-height: 44px;
   }
 }
+
+/* The launcher's picture shows only where a look asks for icon-only tools. */
+#bMissions .hud-ico { display: none; }

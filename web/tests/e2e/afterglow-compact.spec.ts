@@ -73,7 +73,7 @@ test('the header rows are slim and touch, and only the top bar offers Sign in', 
   expect(errors).toEqual([]);
 });
 
-for (const width of [860, 1024, 1280, 1440]) {
+for (const width of [860, 1024, 1200]) {
   test('at ' + width + 'px the tools rest on the bottom tray and nothing covers them', async ({ page }) => {
     const errors = await open(page, { width, height: 900 });
     const tools = await box(page, '.canvas-tools'), dock = await box(page, '#dock'), stage = await box(page, '#stageWrap');
@@ -87,8 +87,25 @@ for (const width of [860, 1024, 1280, 1440]) {
   });
 }
 
-test('on a wide window the tools share the line of the Code tabs, and step up when the tray opens', async ({ page }) => {
-  const errors = await open(page, { width: 1920, height: 1000 });
+test('the text tools are icon-only, and each keeps its name and a tip', async ({ page }) => {
+  await open(page, { width: 1440, height: 900 });
+  const tools = await page.evaluate(() => Array.from(document.querySelectorAll('.canvas-tools :is(#hudPartsBtn,#bMissions,#hudInspBtn,#hudViewSwitch button)')).map((b) => {
+    const r = b.getBoundingClientRect(), svg = b.querySelector('svg')!, word = b.querySelector('span')!.getBoundingClientRect();
+    return { name: b.textContent!.trim(), tip: b.getAttribute('title') || '', w: Math.round(r.width), art: Math.round(svg.getBoundingClientRect().width), artShown: getComputedStyle(svg).display !== 'none', word: Math.round(word.width) };
+  }));
+  expect(tools.map((t) => t.name)).toEqual(['Search parts', 'Missions', '2D', 'Sch', '3D', 'Breadboard', 'Inspector']);
+  for (const t of tools) {
+    expect(t.tip, t.name + ' has a tip').not.toBe('');
+    expect(t.w, t.name + ' is icon-sized').toBeLessThanOrEqual(32);
+    expect(t.artShown && t.art >= 12, t.name + ' shows its picture').toBe(true);
+    expect(t.word, t.name + ' does not draw its word').toBeLessThanOrEqual(1);
+  }
+  await expect(page.getByRole('button', { name: 'Inspector' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Breadboard' })).toBeVisible();
+});
+
+for (const width of [1280, 1440, 1920]) test('at ' + width + 'px the tools share the line of the Code tabs, and step up when the tray opens', async ({ page }) => {
+  const errors = await open(page, { width, height: 1000 });
   let tools = await box(page, '.canvas-tools'), dock = await box(page, '#dock');
   expect(Math.abs((tools.top + tools.bottom) / 2 - (dock.top + dock.bottom) / 2)).toBeLessThanOrEqual(1);
   expect(tools.left).toBeGreaterThanOrEqual(dock.right);
@@ -101,7 +118,7 @@ test('on a wide window the tools share the line of the Code tabs, and step up wh
   // Open the tray: it takes the full width, and the tools rest on top of it.
   await page.locator('#hudDockToggle').click();
   await expect.poll(() => page.evaluate(() => document.body.getAttribute('data-hud-dock'))).not.toBe('closed');
-  await expect.poll(async () => (await box(page, '#dock')).width).toBeGreaterThan(1800);
+  await expect.poll(async () => (await box(page, '#dock')).width).toBeGreaterThan(width - 40);
   await expect.poll(async () => { const t = await box(page, '.canvas-tools'), d = await box(page, '#dock'); return d.top - t.bottom; }).toBeGreaterThanOrEqual(0);
   tools = await box(page, '.canvas-tools'); dock = await box(page, '#dock');
   expect(dock.top - tools.bottom).toBeLessThanOrEqual(8);
@@ -110,7 +127,7 @@ test('on a wide window the tools share the line of the Code tabs, and step up wh
   expect(errors).toEqual([]);
 });
 
-for (const width of [1440, 1920]) {
+for (const width of [1024, 1440]) {
   test('at ' + width + 'px the tools stay where they are while the compile strip shows', async ({ page }) => {
     await open(page, { width, height: 1000 });
     const before = await box(page, '.canvas-tools');
