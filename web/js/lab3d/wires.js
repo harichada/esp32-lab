@@ -1,4 +1,4 @@
-/* Lab3D jumper wires: every wire in the project becomes a sagging cable between two DuPont
+/* Lab3D jumper wires: every wire in the project becomes a cable arching between two DuPont
  * connectors. All cables share one mesh and all current markers share one instanced mesh.
  * The markers read the bridge's wireCurrentsMa lane each frame and allocate nothing. */
 (function (globalRoot) {
@@ -6,15 +6,59 @@
   const root = /** @type {any} */ (globalRoot);
   const Lab3D = root.Lab3D || (root.Lab3D = {});
   const CONN_H = 13;          // steel pin (2 mm) plus the plastic housing (11 mm), above the seat
-  const TUBE_R = 0.62, RADIAL = 6;
+  const TUBE_R = 0.62, RADIAL = 8;
   const SIGNAL = 0x00f0ff, POWER = 0xf59e0b;
   const MIN_MA = 0.02;        // below this a wire is treated as carrying no current
 
   const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => Math.max(lo, Math.min(hi, v));
 
+  const FILLET = 6;           // mm a bend is rounded over, each side of the corner
+  const STEP = 4;             // mm between control points along the route
+  const LIFT = 0.35;          // share of the arch the cable climbs straight up out of a housing
+
+  /** @typedef {{ x: number, z: number }} Flat a point seen from above */
+  /** @param {Flat} p @param {Flat} q */
+  const gap = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
+  /** @param {Flat[]} line */
+  function lengthOf(line) { let n = 0; for (let i = 1; i < line.length; i++) n += gap(line[i - 1], line[i]); return n; }
+
+  /** The route seen from above with every corner rounded. @param {Flat[]} path @returns {Flat[]} */
+  function rounded(path) {
+    const out = [path[0]];
+    for (let i = 1; i < path.length - 1; i++) {
+      const p0 = path[i - 1], p = path[i], p1 = path[i + 1], la = gap(p0, p), lb = gap(p, p1);
+      const ux = (p.x - p0.x) / la, uz = (p.z - p0.z) / la, vx = (p1.x - p.x) / lb, vz = (p1.z - p.z) / lb;
+      const d = Math.min(FILLET, 0.45 * la, 0.45 * lb);
+      if (ux * vx + uz * vz > 0.995 || d < 0.3) { out.push(p); continue; }
+      const sx = p.x - ux * d, sz = p.z - uz * d, ex = p.x + vx * d, ez = p.z + vz * d;
+      for (let k = 0; k <= 6; k++) { const t = k / 6, u = 1 - t; out.push({ x: u * u * sx + 2 * u * t * p.x + t * t * ex, z: u * u * sz + 2 * u * t * p.z + t * t * ez }); }
+    }
+    out.push(path[path.length - 1]);
+    return out;
+  }
+  /** `n + 1` points the same distance apart along a line, ends included. @param {Flat[]} line @param {number} n @returns {Flat[]} */
+  function evenly(line, n) {
+    const total = lengthOf(line), out = [line[0]];
+    let seg = 1, done = 0;
+    for (let i = 1; i < n; i++) {
+      const want = total * i / n;
+      while (seg < line.length - 1 && done + gap(line[seg - 1], line[seg]) < want) { done += gap(line[seg - 1], line[seg]); seg++; }
+      const l = gap(line[seg - 1], line[seg]) || 1, t = clamp((want - done) / l, 0, 1);
+      out.push({ x: line[seg - 1].x + (line[seg].x - line[seg - 1].x) * t, z: line[seg - 1].z + (line[seg].z - line[seg - 1].z) * t });
+    }
+    out.push(line[line.length - 1]);
+    return out;
+  }
+  /** Pull every inner point towards its neighbours, so steps shorter than the rounding become a slope. @param {Flat[]} line @returns {Flat[]} */
+  function relaxed(line) {
+    return line.map((p, i) => (i === 0 || i === line.length - 1) ? p
+      : { x: (line[i - 1].x + 2 * p.x + line[i + 1].x) / 4, z: (line[i - 1].z + 2 * p.z + line[i + 1].z) / 4 });
+  }
+
   /**
-   * Control points of one cable, as [x, y, z] triples. The cable leaves each housing upward,
-   * arches over the board, and sags in the middle. Bend points from the 2D wire become waypoints.
+   * Control points of one cable, as [x, y, z] triples, evenly spaced along the route. The cable leaves each
+   * housing straight up and makes one arch from end to end. Bend points from the 2D wire steer the route seen
+   * from above, with rounded corners; they are never extra peaks, so a wire with many bends does not wave.
    * @param {{ x: number, y: number, z: number }} a seat of end A
    * @param {{ x: number, y: number, z: number }} b seat of end B
    * @param {{ x: number, z: number }[]} [bends]
@@ -22,26 +66,37 @@
    */
   function controlPoints(a, b, bends) {
     const ay = a.y + CONN_H, by = b.y + CONN_H;
-    const via = bends || [];
-    /** @type {{ x: number, z: number }[]} */
-    const path = [{ x: a.x, z: a.z }].concat(via, [{ x: b.x, z: b.z }]);
-    let len = 0;
-    for (let i = 1; i < path.length; i++) len += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
-    const arch = clamp(len * 0.22, 5, 24), sag = Math.min(arch * 0.5, len * 0.07);
-    const top = Math.max(ay, by) + arch;
-    /** @type {number[][]} */
-    const out = [[a.x, ay, a.z], [a.x, ay + arch * 0.45, a.z]];
-    for (let i = 1; i < path.length; i++) {
-      const p = path[i - 1], q = path[i];
-      // The span between two waypoints droops under its own weight.
-      out.push([p.x + (q.x - p.x) * 0.25, top - sag * 0.35, p.z + (q.z - p.z) * 0.25]);
-      out.push([(p.x + q.x) / 2, top - sag, (p.z + q.z) / 2]);
-      out.push([p.x + (q.x - p.x) * 0.75, top - sag * 0.35, p.z + (q.z - p.z) * 0.75]);
-      if (i < path.length - 1) out.push([q.x, top, q.z]);
+    /** @type {Flat[]} */ const path = [];
+    for (const q of [{ x: a.x, z: a.z }].concat(bends || [], [{ x: b.x, z: b.z }])) {
+      // Wire data comes from saved projects: a bend that is not two numbers is left out.
+      if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.z)) continue;
+      if (!path.length || gap(path[path.length - 1], q) > 0.05) path.push({ x: q.x, z: q.z });
     }
-    out.push([b.x, by + arch * 0.45, b.z], [b.x, by, b.z]);
+    const len = lengthOf(path);
+    const arch = clamp(len * 0.22, 5, 24), lift = arch * LIFT;
+    // Both ends in one place: a small loop, so the cable is still there to see and to click.
+    if (path.length < 2 || len < 1) return [[a.x, ay, a.z], [a.x + 1, Math.max(ay, by) + arch, a.z], [b.x, by, b.z]];
+    const n = clamp(Math.ceil(len / STEP), 4, 512);   // the spacing stays under the rounding, however long the wire
+    let line = evenly(rounded(path), n);
+    for (let pass = 0; pass < 2; pass++) line = relaxed(line);
+    line = evenly(line, n);
+    /** @type {number[][]} */
+    const out = [[a.x, ay, a.z], [a.x, ay + lift, a.z]];
+    for (let i = 1; i < n; i++) {
+      const s = i / n, flat = 1 - Math.pow(2 * s - 1, 4);   // climbs early, stays level over the middle
+      out.push([line[i].x, ay + (by - ay) * s + lift + (arch - lift) * flat, line[i].z]);
+    }
+    out.push([b.x, by + lift, b.z], [b.x, by, b.z]);
     return out;
   }
+  /** One sRGB channel, 0 to 1, as the linear value the renderer lights with. @param {number} v */
+  const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  /**
+   * A palette colour as linear [r, g, b]. The renderer encodes to sRGB on output, so a palette value used
+   * as it is would be encoded twice and come out pale.
+   * @param {number} hex 0xRRGGBB as picked in the 2D editor @returns {number[]}
+   */
+  function cableColor(hex) { return [toLinear(((hex >> 16) & 255) / 255), toLinear(((hex >> 8) & 255) / 255), toLinear((hex & 255) / 255)]; }
   /** Current markers on a cable of this length. @param {number} lenMm */
   function pulseCount(lenMm) { return clamp(Math.round(lenMm / 9), 2, 8); }
   /** Marker speed in mm/s: faster with more current, on a log scale so microamps still move. @param {number} mA */
@@ -74,11 +129,11 @@
       const cps = controlPoints(w.a, w.b, w.bends).map((p) => new T.Vector3(p[0], p[1], p[2]));
       const curve = new T.CatmullRomCurve3(cps, false, 'centripetal');
       const len = curve.getLength();
-      const n = clamp(Math.ceil(len / 2.2), 10, 44);
+      const n = clamp(Math.ceil(len / 1.5), 16, 256);   // short enough steps that a bend reads as a curve, not as facets
       const pts = curve.getSpacedPoints(n), frames = curve.computeFrenetFrames(n, false);
       const table = new Float32Array((n + 1) * 3);
       const base = pos.length / 3, tri0 = idx.length / 3;
-      c.setHex(w.color);
+      const rgb = cableColor(w.color);
       for (let i = 0; i <= n; i++) {
         const p = pts[i], N = frames.normals[i], B = frames.binormals[i];
         table[i * 3] = p.x; table[i * 3 + 1] = p.y; table[i * 3 + 2] = p.z;
@@ -87,7 +142,7 @@
           const nx = cs * N.x + sn * B.x, ny = cs * N.y + sn * B.y, nz = cs * N.z + sn * B.z;
           pos.push(p.x + nx * TUBE_R, p.y + ny * TUBE_R, p.z + nz * TUBE_R);
           nor.push(nx, ny, nz);
-          col.push(c.r, c.g, c.b);
+          col.push(rgb[0], rgb[1], rgb[2]);
         }
       }
       for (let i = 0; i < n; i++) {
@@ -128,13 +183,15 @@
       group.add(pin, housing);
       bin.track(pin); bin.track(housing);
 
-      // Current markers. Unlit and outside tone mapping, so the two signal colours stay exact.
+      // Current markers. Unlit and outside tone mapping; with the colours made linear like the cables',
+      // the two signal colours reach the screen as written.
       pulses = new T.InstancedMesh(bin.track(new T.SphereGeometry(0.95, 10, 8)), bin.track(new T.MeshBasicMaterial({ toneMapped: false })), pulseTotal);
       pulses.frustumCulled = false;
       const m = pulses.instanceMatrix.array;
       m.fill(0);
       list.forEach((w, i) => {
-        c.setHex(w.power ? POWER : SIGNAL);
+        const rgb = cableColor(w.power ? POWER : SIGNAL);
+        c.setRGB(rgb[0], rgb[1], rgb[2]);
         for (let k = 0; k < wires[i].count; k++) pulses.setColorAt(wires[i].first + k, c);
       });
       pulses.instanceColor.needsUpdate = true;
@@ -211,6 +268,6 @@
   }
 
   Lab3D.buildWires = buildWires;
-  Lab3D.wireMath = { controlPoints: controlPoints, pulseCount: pulseCount, pulseSpeed: pulseSpeed, CONN_H: CONN_H, SIGNAL: SIGNAL, POWER: POWER, MIN_MA: MIN_MA };
+  Lab3D.wireMath = { controlPoints: controlPoints, cableColor: cableColor, pulseCount: pulseCount, pulseSpeed: pulseSpeed, CONN_H: CONN_H, SIGNAL: SIGNAL, POWER: POWER, MIN_MA: MIN_MA };
   if (typeof module !== 'undefined' && module && module.exports) module.exports = Lab3D.wireMath;
 })(typeof window !== 'undefined' ? window : globalThis);

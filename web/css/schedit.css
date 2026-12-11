@@ -1,0 +1,54 @@
+/* Schematic editing (js/schedit/). Every rule needs a class or element that exists only while the "schedit"
+   switch is on, so with it off this file changes nothing. */
+#stageSch.sch-edit .sch-sym .sch-hit{cursor:grab}
+#stageSch:is(.sch-moving,.sch-dragging) .sch-sym .sch-hit{cursor:grabbing}
+/* While symbols are dragged their wires go with them. On a circuit too large to redraw at that pace the wires
+   keep the old routes, dimmed, and are redrawn on release. */
+#stageSch.sch-moving :is(.sch-wire,.sch-dot,.sch-netlbl,.sch-rail,.sch-gnd,.sch-flag){opacity:.3}
+#stageSch .sch-marquee{fill:var(--acc-bg,rgba(80,160,255,.14));stroke:var(--acc,#3b82f6);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke;pointer-events:none}
+.sch-retidy{margin-left:6px}
+.sch-retidy:focus-visible{outline:2px solid var(--acc,#3b82f6);outline-offset:2px}
+
+/* Wiring (js/schedit/wire.js). Pin targets are invisible until a wire is being drawn; then the pins it may end
+   on are ringed and the others are left quiet. */
+#stageSch .sch-pinhit{fill:transparent;stroke:none;cursor:crosshair;pointer-events:all}
+#stageSch .sch-pinhit:hover{fill:var(--acc-bg,rgba(80,160,255,.2));stroke:var(--acc,#3b82f6);stroke-width:1.5;vector-effect:non-scaling-stroke}
+#stageSch.sch-wiring .sch-pinhit.ok{stroke:var(--acc,#3b82f6);stroke-width:1.5;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
+#stageSch.sch-wiring .sch-pinhit.from{fill:var(--acc,#3b82f6);fill-opacity:.35;stroke:var(--acc,#3b82f6);stroke-width:2;vector-effect:non-scaling-stroke}
+#stageSch.sch-wiring .sch-pinhit.no{cursor:not-allowed}
+#stageSch.sch-wiring .sch-pinhit.no:hover{fill:transparent;stroke:var(--txt2,#888);stroke-width:1;stroke-dasharray:none}
+#stageSch .sch-rubber{fill:none;stroke:var(--acc,#3b82f6);stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none}
+#stageSch.sch-edit .sch-hitnet{cursor:pointer}
+#stageSch.sch-edit .sch-hitnet.sel{stroke:var(--acc,#3b82f6);stroke-opacity:.38}
+
+/* Loose wires (js/schedit/loose.js): dashed, slanted and ringed as well as red, so colour is not the only sign. */
+#stageSch .sch-loose{cursor:pointer;outline:none}
+#stageSch .sch-loose-line{fill:none;stroke:var(--err,#dc2626);stroke-width:2;stroke-dasharray:4 3;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
+#stageSch .sch-loose-end{fill:var(--canvas,#fff);stroke:var(--err,#dc2626);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+#stageSch .sch-loose-hit{fill:none;stroke:transparent;stroke-width:16;stroke-linecap:round;pointer-events:stroke}
+#stageSch .sch-loose:hover .sch-loose-line,#stageSch .sch-loose.sel .sch-loose-line{stroke-width:3.5}
+#stageSch .sch-loose.sel .sch-loose-end{fill:var(--err,#dc2626)}
+#stageSch .sch-loose:focus-visible .sch-loose-hit{stroke:var(--acc,#3b82f6);stroke-opacity:.35}
+#stageSch .sch-loose:focus-visible .sch-loose-end{stroke:var(--acc,#3b82f6);stroke-width:3}
+@media (pointer:coarse){#stageSch .sch-loose-hit{stroke-width:28}}
+
+/* Adding a part (js/schedit/add.js): the outline that follows the pointer until the sheet is clicked. */
+#stageSch.sch-placing{cursor:copy}
+#stageSch .sch-ghost{pointer-events:none}
+#stageSch .sch-ghost rect{fill:var(--acc-bg,rgba(80,160,255,.12));stroke:var(--acc,#3b82f6);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+#stageSch .sch-ghost text{fill:var(--txt,currentColor);font-size:9px}
+
+/* Keyboard and touch (js/schedit/access.js). */
+#stageSch.sch-edit .sch-sym:focus{outline:none}
+#stageSch.sch-edit .sch-sym:focus-visible .sch-hit{stroke:var(--acc,#3b82f6);stroke-width:2.5;stroke-dasharray:none;vector-effect:non-scaling-stroke}
+#stageSch.sch-edit .sch-pinhit:focus{outline:none}
+#stageSch.sch-edit .sch-pinhit:focus-visible{fill:var(--acc,#3b82f6);fill-opacity:.3;stroke:var(--acc,#3b82f6);stroke-width:2.5;stroke-dasharray:none;vector-effect:non-scaling-stroke}
+.sch-actbar{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100% - 16px);padding:6px;border-radius:10px;background:var(--panel,#fff);border:1px solid var(--border,#c8ccd4);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.sch-actbar[hidden],.sch-actbar .sch-act[hidden]{display:none}
+.sch-actbar .sch-act{min-height:32px;min-width:44px;padding:4px 10px;border-radius:7px;border:1px solid var(--border,#c8ccd4);background:var(--panel2,transparent);color:var(--txt,inherit);font:inherit;font-size:13px;cursor:pointer}
+.sch-actbar .sch-act[aria-pressed="true"]{background:var(--acc,#3b82f6);border-color:var(--acc,#3b82f6);color:var(--on-acc,#fff)}
+.sch-actbar .sch-act:focus-visible{outline:2px solid var(--acc,#3b82f6);outline-offset:2px}
+@media (pointer:coarse),(max-width:820px){.sch-actbar{left:8px;right:8px;transform:none;max-width:none;flex-wrap:nowrap;gap:4px;padding:4px}.sch-actbar .sch-act{min-height:44px;padding:4px 8px;font-size:12px;flex:0 1 auto;white-space:nowrap}}
+
+/* A message about an edit never takes a tap meant for the sheet under it. */
+.toast.sch-toast{pointer-events:none}

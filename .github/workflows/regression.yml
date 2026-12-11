@@ -69,7 +69,7 @@ jobs:
     name: Glass HUD (types, ?ui=6, axe)
     # Same runner pin as the browser job: Playwright 1.58 has no Chromium build for 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25   # the suite itself takes about 14 minutes on the runner; 15 left no room for setup
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -495,7 +495,10 @@
     if (view && view !== '2d') sp.set('view', view);
     else sp.delete('view');
     const q = sp.toString();
-    return path + (q ? '?' + q : '');
+    // The part after "#" names where the visitor is (workbench, learn, ...). Without it the home page would
+    // cover a circuit in progress on the way back. Only a plain name is passed on; the server checks it again.
+    const place = /^#[A-Za-z0-9_-]{1,32}$/.test(location.hash) ? location.hash : '';
+    return path + (q ? '?' + q : '') + place;
   }
   function svgMark() {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

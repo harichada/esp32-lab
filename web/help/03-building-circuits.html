@@ -165,6 +165,96 @@
 <li>In the <strong>3D</strong> view, a separate <strong>Fit all</strong> button frames the whole 3D model.</li>
 <li>The minimap is a small overview of the canvas.</li>
 </ul>
+<h2 id="edit-in-the-schematic">Edit in the schematic</h2>
+<p>Schematic editing is an optional feature, so you may not have it yet. When it is on, the hint under the schematic starts with "Drag a part to move it" (on a phone, "Tap a pin, then another pin"), and you can build microcontroller circuits (ESP32, Raspberry Pi Pico, more boards coming) in the schematic as well as on the breadboard. Both views show the same circuit: a change in one appears in the other, and the simulation is the same.</p>
+<p>Editing works in the <strong>Tidy</strong> arrangement.</p>
+<table>
+<thead>
+<tr>
+<th>To do this</th>
+<th>Mouse or keyboard</th>
+<th>Phone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add a part</td>
+<td>Pick it in the parts list, then click the sheet. Or drag it from the list onto the sheet</td>
+<td>Pick it in the parts list, then tap the sheet</td>
+</tr>
+<tr>
+<td>Connect two pins</td>
+<td>Click a pin, then the other pin. Click the empty sheet on the way to add a corner</td>
+<td>Tap a pin, then the other pin</td>
+</tr>
+<tr>
+<td>Stop drawing a wire</td>
+<td>Press Esc</td>
+<td>Tap <strong>Cancel</strong></td>
+</tr>
+<tr>
+<td>Take the wires off a pin</td>
+<td>Click the pin, then press Delete</td>
+<td>Tap the pin, then <strong>Disconnect</strong></td>
+</tr>
+<tr>
+<td>Remove a connection</td>
+<td>Click its line, then press Delete</td>
+<td>Tap its line, then <strong>Delete wires</strong></td>
+</tr>
+<tr>
+<td>Move a part</td>
+<td>Drag it, or select it and use the arrow keys</td>
+<td>Drag it</td>
+</tr>
+<tr>
+<td>Turn a symbol</td>
+<td>Select it and press R</td>
+<td>Select it and tap <strong>Turn</strong></td>
+</tr>
+<tr>
+<td>Select several parts</td>
+<td>Shift-click each one, or hold Shift and drag a box</td>
+<td>Tap <strong>Multi-select</strong>, then tap each part</td>
+</tr>
+<tr>
+<td>Duplicate</td>
+<td>Ctrl+D (Cmd+D on a Mac)</td>
+<td>Tap <strong>Duplicate</strong></td>
+</tr>
+<tr>
+<td>Delete a part</td>
+<td>Select it and press Delete</td>
+<td>Select it and tap <strong>Delete</strong></td>
+</tr>
+<tr>
+<td>Change a value</td>
+<td>Select the part and use the <strong>Inspector</strong></td>
+<td>The same</td>
+</tr>
+<tr>
+<td>Fix a loose wire (shown in red)</td>
+<td>Click it, then press Delete. Or click it, press C (or choose <strong>Connect</strong>), then click the pin it should go to</td>
+<td>Tap it, then <strong>Delete wire</strong> or <strong>Connect</strong></td>
+</tr>
+<tr>
+<td>Undo or redo</td>
+<td>Ctrl+Z, Ctrl+Y</td>
+<td>The undo and redo buttons</td>
+</tr>
+</tbody>
+</table>
+<p>Things to know:</p>
+<ul>
+<li>A part you add in the schematic also appears in the breadboard view, in a free spot where it touches nothing. It is connected only by the wires you draw.</li>
+<li>A connection you make is an ordinary wire. You will see it in the breadboard view too.</li>
+<li>When you delete a part, its wires stay, as jumpers do on a real board. A wire that now leads nowhere is drawn as a short dashed red line with a ring at its end, on the pin it still hangs from. It does no harm on its own, but the next part placed where its free end sits would be connected to it. Delete it, or connect it to the pin you meant.</li>
+<li>Parts that share a breadboard row are connected by the row, not by a wire. To separate them, move one of them in the breadboard view.</li>
+<li>Turning a symbol changes the drawing only. Boards and chips stay upright so their pin names are readable.</li>
+<li>Once you move something, the schematic keeps your arrangement and saves it with the project. <strong>Re-tidy</strong>, next to <strong>Fit all</strong>, puts every part back in the neat arrangement. You can undo it.</li>
+<li>With the keyboard alone: press Tab to reach a part and Enter to select it. Tab then reaches its pins. Press Enter on a pin to start a wire, Tab to the pin you want, and Enter again to connect.</li>
+<li>On a phone, zoom in with two fingers when pins are close together.</li>
+</ul>
 <h2 id="inspector">Inspector</h2>
 <p>The <strong>Inspector</strong> shows details of what you have selected. Before you select anything it reads <strong>Select a part or wire</strong>.</p>
 <ol>

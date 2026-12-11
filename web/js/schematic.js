@@ -1468,6 +1468,10 @@
       }
     }
 
+    // Schematic editing (js/schedit/place.js): parts somebody has placed by hand go where they were put.
+    // Nothing is passed while no part has a position, and the breadboard seating never takes one.
+    if (!wantMatch && opt && typeof opt.place === 'function') opt.place(symbols);
+
     // Absolute pins, rails, routes.
     for (const s of symbols) for (const t of s.terms) { t.x = s.x + t.lx; t.y = s.y + t.ly; }
     const rails = [];
@@ -1487,6 +1491,8 @@
     }
     const routed = routeNets(symbols, netTerms, meta, obstacles, wantMatch);
     let polys = routed.polys;
+    // Wires whose corners the user laid by hand are drawn through them (js/schedit/route.js); absent without the switch.
+    if (!wantMatch && opt && typeof opt.routes === 'function') polys = opt.routes(polys, symbols) || polys;
     let dots = junctions(polys, symbols);
     let labels = wireLabels(polys, netTerms, meta);
     let texts = placeTexts(symbols, rails, polys, labels, wantMatch);
@@ -2911,22 +2917,24 @@
     const on = sel && sel === sym.id ? ' sel' : '';
     let body = '';
     const k = sym.kind;
-    if (k === 'R' || k === 'LDR' || k === 'NTC' || k === 'F') body = draw2pinZig(sym, k);
-    else if (k === 'C') body = drawCap(sym);
-    else if (k === 'L') body = drawInductor(sym);
-    else if (k === 'D' || k === 'Z' || k === 'LED') body = drawDiode(sym);
-    else if (k === 'NPN' || k === 'PNP') body = drawBjt(sym);
-    else if (k === 'NMOS') body = drawMos(sym);
-    else if (k === 'PT') body = drawPt(sym);
-    else if (k === 'SW' || k === 'SW3') body = drawSw(sym);
-    else if (k === 'POT') body = drawPot(sym);
-    else if (k === 'GND') body = drawGndPart(sym);
-    else if (k === 'BAT') body = drawBat(sym);
-    else if (k === 'SRC') body = drawSrc(sym);
-    else if (k === 'MET') body = drawMeter(sym);
-    else if (k === 'XTAL') body = drawXtal(sym);
-    else if (k === 'SPK' || k === 'MOT' || k === 'LAMP') body = drawCircleDev(sym);
+    const shape = sym.draw || sym;   // a turned symbol is drawn as designed, then turned as a whole
+    if (k === 'R' || k === 'LDR' || k === 'NTC' || k === 'F') body = draw2pinZig(shape, k);
+    else if (k === 'C') body = drawCap(shape);
+    else if (k === 'L') body = drawInductor(shape);
+    else if (k === 'D' || k === 'Z' || k === 'LED') body = drawDiode(shape);
+    else if (k === 'NPN' || k === 'PNP') body = drawBjt(shape);
+    else if (k === 'NMOS') body = drawMos(shape);
+    else if (k === 'PT') body = drawPt(shape);
+    else if (k === 'SW' || k === 'SW3') body = drawSw(shape);
+    else if (k === 'POT') body = drawPot(shape);
+    else if (k === 'GND') body = drawGndPart(shape);
+    else if (k === 'BAT') body = drawBat(shape);
+    else if (k === 'SRC') body = drawSrc(shape);
+    else if (k === 'MET') body = drawMeter(shape);
+    else if (k === 'XTAL') body = drawXtal(shape);
+    else if (k === 'SPK' || k === 'MOT' || k === 'LAMP') body = drawCircleDev(shape);
     else body = drawBox(sym);
+    if (sym.turn) body = `<g transform="${sym.turn}">${body}</g>`;
     const names = (k === 'ESP' || k === 'DIP' || k === 'BOX' || k === 'SW3' || k === 'POT') ? sym.terms.map((t) => pinName(t, sym, k === 'ESP' || k === 'DIP' || k === 'BOX')).join('') : '';
     const ncs = sym.kind === 'ESP' ? '' : sym.terms.filter((t) => t.nc).map(drawNc).join('');
     const glow = sym.led ? `<circle class="sch-glow" data-glow="${esc(sym.id)}" cx="${(sym.terms[0] ? (sym.terms[0].x + (sym.terms[1] ? sym.terms[1].x : sym.terms[0].x)) / 2 : sym.x + sym.w / 2)}" cy="${sym.y + sym.h / 2}" r="14" fill="${sym.led}" opacity="0"/>` : '';
@@ -3298,7 +3306,7 @@
       else if (concealed && mode === 'full') mode = 'short';
       sym.dataset.labHidden = hidden ? '1' : '0';
       sym.dataset.labShort = mode === 'short' ? '1' : '0';
-      sym.tabIndex = hidden ? 0 : -1;
+      sym.tabIndex = (hidden || svg.classList.contains('sch-edit')) ? 0 : -1;   // while the schematic is being edited every symbol is a Tab stop (js/schedit/access.js)
       for (const el of mine) rememberLabel(el);
       for (const el of mine) {
         const b = screenBox(el, 0);
@@ -3431,7 +3439,7 @@
         const schematicSentence = (s) => /View only|Edit wiring in 2D|mirrors the symbol/.test(s || '');
         if (this.active) {
           if (!this._hint0 && !schematicSentence(hint.textContent)) this._hint0 = hint.textContent;
-          hint.textContent = root.Pinch.schematicHint();
+          hint.textContent = (this.hooks.hint && this.hooks.hint()) || root.Pinch.schematicHint();
         } else {
           const ed = root.app && root.app.editor;
           if (ed && typeof ed.setHint === 'function') ed.setHint();
@@ -3471,7 +3479,7 @@
       const sig = this._layoutSig();
       if (sig === this._sig && this.model) { if (fit) { this.paint(); this.fit(); } return; }
       this._sig = sig;
-      try { this.model = layout(this.proj, { match: this._useMatch() }); }
+      try { this.model = layout(this.proj, { match: this._useMatch(), place: (this.hooks.place && this.hooks.place(this.proj)) || undefined, routes: (this.hooks.routes && this.hooks.routes(this.proj)) || undefined }); }
       catch (e) { console.error('schematic layout', e); this.model = { symbols: [], rails: [], polys: [], dots: [], labels: [], texts: [], bounds: { x: 0, y: 0, w: 10, h: 10 }, fallback: true }; }
       this.paint();
       this._syncNotice();
@@ -3590,6 +3598,7 @@
       this.svg.innerHTML = `<g id="schRoot">${toSvg(this.model, this.sel)}</g>`;
       this._labelZoom = 0;
       this.apply();
+      if (this.hooks.painted) this.hooks.painted(this);
     }
     apply() {
       const r = this.svg.getBoundingClientRect();
@@ -3756,6 +3765,8 @@
         this._fitGen = (this._fitGen || 0) + 1;
         if (e.button != null && e.button !== 0) return;
         if (this._pinchLock) { e.preventDefault(); return; }
+        // Schematic editing takes the press when it starts on something it can move or select.
+        if (this.hooks.pointer && this.hooks.pointer(e, this) === true) return;
         const token = gesture;
         const pid = e.target.closest && e.target.closest('[data-pid]');
         const start = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, pid: pid && pid.dataset.pid, drag: false };
@@ -3879,7 +3890,7 @@
         const d = part && P.T[part.type];
         let r = '';
         if (part && this.hooks.readout) { try { r = this.hooks.readout(part) || ''; } catch (e) { r = ''; } }
-        html = part ? `<b>${esc(part.id)}</b> ${esc(d ? d.label : part.type)}${r ? '<br>' + esc(r) : ''}<br><span class="muted">Schematic is view-only</span>` : '';
+        html = part ? `<b>${esc(part.id)}</b> ${esc(d ? d.label : part.type)}${r ? '<br>' + esc(r) : ''}<br><span class="muted">${esc((this.hooks.tipNote && this.hooks.tipNote()) || 'Schematic is view-only')}</span>` : '';
       } else if (net) {
         html = `<b>Net</b> ${esc(net.dataset.name || ('N' + net.dataset.net))}`;
       }
@@ -3893,13 +3904,23 @@
 
   function signature(proj) {
     return JSON.stringify({
-      p: (proj.parts || []).map((q) => [q.id, q.type, q.x, q.y, q.rot, q.schFlipX ? 1 : 0, q.schFlipY ? 1 : 0, q.props]),
-      w: (proj.wires || []).map((w) => [Math.round(w.a.x), Math.round(w.a.y), Math.round(w.b.x), Math.round(w.b.y)]),
+      p: (proj.parts || []).map((q) => {
+        const row = [q.id, q.type, q.x, q.y, q.rot, q.schFlipX ? 1 : 0, q.schFlipY ? 1 : 0, q.props];
+        const at = q.sch && root.SchEditModel ? root.SchEditModel.posOf(q) : null;   // a hand-set schematic position, once checked (js/schedit); absent on every other part
+        if (at) row.push(at);
+        return row;
+      }),
+      w: (proj.wires || []).map((w) => {
+        const row = [Math.round(w.a.x), Math.round(w.a.y), Math.round(w.b.x), Math.round(w.b.y)];
+        const laid = w.sch && root.SchEditRoute ? root.SchEditRoute.cornersOf(w) : null;   // corners laid by hand in the schematic, once checked; absent on every other wire
+        if (laid) row.push(laid);
+        return row;
+      }),
     });
   }
 
   const api = {
-    layout, toSvg, SchematicView, signature, pinNets: pinNetMap,
+    layout, toSvg, SchematicView, signature, pinNets: pinNetMap, GRID: GS,
     separateSymbols, wireJoints, layoutStoreKey, layoutModeOf, storedLayout, writeLayout, carryLayout, migrateDraftLayout, releaseDraft, sweepDrafts, touchOwned, decodeLayout, DRAFT_TTL_MS, DRAFT_HEARTBEAT_MS, screenLabelPx, labelScreenPx, openScale, chooseOpen, openFrame, labelScreenTarget, shortPartLabel, settlePartLabels, READABLE_PX, MIN_LABEL_FONT,
     configureMatch,
   };
