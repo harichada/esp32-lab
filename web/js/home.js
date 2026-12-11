@@ -66,7 +66,7 @@
       tabList().map((t) => '<li><a href="#' + t[0] + '" data-home="mode" data-mode="' + t[0] + '">' + navIcon(t[0]) + '<span class="home-tab-t">' + t[1] + '</span></a></li>').join('') + '</ul>';
   }
   function barHtml() {
-    return '<header class="home-bar"><a class="home-brand" href="#home" data-home="top" aria-label="Open Source Box home"><span class="home-logo">' + BOLT + '</span><span>Open Source Box</span></a>' +
+    return '<header class="home-bar"><a class="home-brand" href="#home" data-home="top" aria-label="Open Source Box home">' + (root.OSBBrand && root.OSBBrand.on ? root.OSBBrand.logo() : '<span class="home-logo">' + BOLT + '</span><span>Open Source Box</span>') + '</a>' +
       '<nav id="homeTabs" class="home-tabs" aria-label="Lab modes">' + tabsHtml() + '</nav><span class="home-spring"></span>' +
       '<div class="home-nav">' + (root.SupportCta ? root.SupportCta.home() : '') + '<button type="button" data-home="examples">' + navIcon('examples') + '<span>Examples</span></button>' +
       '<button type="button" data-home="projects">' + navIcon('projects') + '<span>Projects</span></button>' +

@@ -44,7 +44,7 @@
     if (leaving || !landingUrl) return;
     leaving = true;
     html.classList.add('ag-landing-open');
-    if (q) ['gl', 'static', 'capture'].forEach(function (k) { if (q.has(k)) landingUrl.searchParams.set(k, q.get(k) || ''); });
+    if (q) ['gl', 'static', 'capture', 'brand'].forEach(function (k) { if (q.has(k)) landingUrl.searchParams.set(k, q.get(k) || ''); });
     root.location.replace(landingUrl.href);
   }
   function sync() {

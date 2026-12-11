@@ -43,7 +43,7 @@
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', 'Lab controls');
     bar.innerHTML =
-      '<span class="hud-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>Open Source Box</span></span>' +
+      '<span class="hud-brand">' + (root.OSBBrand && root.OSBBrand.on ? root.OSBBrand.logo() : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>Open Source Box</span>') + '</span>' +
       '<label class="hud-board"><span class="sr-only">Active board</span><select id="hudBoard"></select></label>' +
       '<nav id="hudModes" aria-label="Lab modes"><ul>' + homeTab() + TABS.map((t) =>
         '<li><a href="#' + t[0] + '" data-mode="' + t[0] + '">' + tabIcon(t[0]) + '<span class="hud-tab-t">' +

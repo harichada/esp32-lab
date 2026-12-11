@@ -73,6 +73,10 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       <meta name="telemetry-bar" content="1">, css/telemetry_bar.css and js/telemetry_bar.js on the lab page: a
       docked bar above the circuit that replaces the small floating telemetry strip. 0, false, no, or off
       keeps the strip. ?telbar=0 turns the bar off for one visit. Unset without a skin serves the page unchanged.
+      SIM_BRAND (default unset). opencorner (or 1, true, yes, on) turns on the Open Corner brand: the lab page gets
+      <meta name="brand" content="opencorner">, the favicons, css/brand.css and js/brand.js (new app bar logo), and the
+      Afterglow landing gets the Open Corner header, phone menu, amber CTA and footer lockup. ?brand=0 (or off) turns it
+      off for one visit. Unset, 0, off, or any other value serves every page unchanged.
       SIM_PICO (default on). Unset, empty, 1, true, yes, or on leaves the lab page without a pico
       tag; the client then loads the Raspberry Pi Pico. 0, false, no, or off is the kill switch and
       puts <meta name="pico" content="0"> on the page so the client skips that script. ?pico=0 forces
@@ -87,6 +91,7 @@ import asyncio, contextvars, ctypes, hashlib, json, os, re, shutil, signal, subp
 from email.utils import formatdate
 import diskkeep
 import fwcache
+import brand
 import accesslimits
 import secheaders
 import staging
@@ -3236,7 +3241,7 @@ def ui6_enabled(env=None):
     return str(env.get('SIM_UI6', '0')).strip().lower() in _COMPILE_HINTS_ON
 # Afterglow skin (SIM_THEME=afterglow). Off by default; off serves every page byte-for-byte unchanged.
 SKINS = ('afterglow',)
-SKIN_CSS_VERSION = '9'
+SKIN_CSS_VERSION = '10'
 def theme_skin(env=None):
     """The skin name when SIM_THEME names a known skin, else ''. Default ''."""
     env = os.environ if env is None else env
@@ -3377,6 +3382,8 @@ def lab_page(env=None):
     marker = b'<script src="js/app.js'
     if scripts and marker in body:
         body = body.replace(marker, b'\n'.join(scripts) + b'\n' + marker, 1)
+    if brand.brand_name(env):
+        body = brand.lab_page(body)
     if body == raw:
         return raw, True
     return body, False
@@ -3498,6 +3505,13 @@ async def afterglow_landing(request: Request, page: str):
     SIM_THEME=afterglow; with the flag off the folder is not served at all."""
     if theme_skin() != 'afterglow':
         raise HTTPException(status_code=404)
+    if brand.brand_name() and page in ('', 'index.html') and not brand.query_off(request.query_params.get('brand')):
+        try:
+            body = brand.landing_page((SITE / 'afterglow' / 'index.html').read_bytes())
+        except OSError:
+            body = None
+        if body is not None:
+            return HTMLResponse(body, headers=_SKIN_PAGE_HEADERS)
     return await _SITE_STATIC.get_response('afterglow/' + (page or 'index.html'), request.scope)
 app.mount('/', StaticFiles(directory=str(SITE)), name='site')
 auth.set_logger(print)
