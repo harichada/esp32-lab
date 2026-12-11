@@ -12,6 +12,7 @@ const { createBridge } = require('../js/lab/bridge.js');
 require('../js/lab/telemetry.js');
 const stimuli = require('../js/lab/stimuli.js');
 require('../js/lab/adapter.js');
+const { colour } = require('../js/lab3d/engine.js');
 const wires = require('../js/lab3d/wires.js');
 const schema = require('../js/lab3d/schema.js');
 const esp = require('../js/lab3d/boards/esp32-devkit-v1.js');
@@ -118,6 +119,50 @@ test('a cable is drawn in the colour picked in the 2D editor, not a paler one', 
   }
   const red = wires.cableColor(0xff4d4d);
   assert.ok(red[1] < 0.1 && red[2] < 0.1, 'the green and blue in red stay low, so it reads as red');
+});
+
+test('the tone curve keeps a colour as it is, and a bright one keeps its hue instead of going pale', () => {
+  // Below the knee the curve changes nothing: after the exposure gain, a colour keeps its hue and saturation.
+  for (const c of [[0, 0, 0], [0.5, 0.1, 0.1], [0.8, 0.8, 0.8], [0.02, 0.79, 0.05]]) assert.deepEqual(colour.trueColour(c), c);
+  // A strongly lit red: still clearly red, never brighter than the screen can show.
+  const red = colour.trueColour([1.4, 0.07, 0.07]);
+  assert.ok(red[0] <= 1 && red[0] > 0.9);
+  assert.ok(red[1] < 0.35 && red[2] < 0.35, 'green and blue stay well below red: ' + red.map((v) => v.toFixed(2)).join(' '));
+  assert.ok(Math.abs(red[1] - red[2]) < 1e-9, 'equal channels stay equal, so the hue does not turn');
+  // Brighter in gives brighter out, without a jump at the knee.
+  let last = 0;
+  for (let v = 0; v <= 6; v += 0.01) { const out = colour.trueColour([v, v / 2, 0])[0]; assert.ok(out >= last - 1e-9 && out <= 1); last = out; }
+  assert.ok(Math.abs(colour.trueColour([0.8001, 0, 0])[0] - 0.8) < 1e-3);
+  // Far past what the screen can show: a lit red LED stays red, and bare metal under the lamps goes to white, not cream.
+  const lit = colour.trueColour([3, 0.07, 0.07]);
+  assert.ok(lit[0] > 0.95 && lit[1] < 0.2 && lit[2] < 0.2, 'a very bright red stays red: ' + lit.map((v) => v.toFixed(2)).join(' '));
+  const metal = colour.trueColour([1.84, 1.87, 1.65]);
+  assert.ok(Math.max(...metal) - Math.min(...metal) < 0.05, 'a bright near-white goes to white: ' + metal.map((v) => v.toFixed(2)).join(' '));
+});
+
+test('the tone curve is put into the renderer once, and a renderer without the hook keeps its own curve', () => {
+  const stock = 'uniform float toneMappingExposure;\nvec3 CustomToneMapping( vec3 color ) { return color; }\n';
+  const T = { CustomToneMapping: 5, ShaderChunk: { tonemapping_pars_fragment: stock } };
+  assert.equal(colour.useTrueColour(T), true);
+  const once = T.ShaderChunk.tonemapping_pars_fragment;
+  assert.ok(once.includes(colour.glsl) && !once.includes('{ return color; }'));
+  assert.equal(colour.useTrueColour(T), true);
+  assert.equal(T.ShaderChunk.tonemapping_pars_fragment, once, 'a second view does not change the source again');
+  assert.equal(colour.useTrueColour({ CustomToneMapping: 5, ShaderChunk: { tonemapping_pars_fragment: 'something else' } }), false);
+  assert.equal(colour.useTrueColour({ ShaderChunk: {} }), false);
+  assert.equal(colour.useTrueColour(null), false);
+  // The vendored renderer really has the hook this relies on.
+  const vendored = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'three.min.js'), 'utf8');
+  assert.ok(vendored.includes('vec3 CustomToneMapping( vec3 color ) { return color; }'));
+});
+
+test('saturated part colours are converted for the renderer and the neutral ones are left as tuned', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'lab3d', 'materials.js'), 'utf8');
+  for (const name of ['capRed', 'potBase', 'pcbBlue', 'pcbGreen', 'pcbRed', 'pcbPurple', 'oledPcb', 'dhtBlue', 'cds']) assert.match(src, new RegExp(name + ': \\{ color: 0x[0-9a-f]{6}, hue: true'), name);
+  for (const name of ['plastic', 'ic', 'tin', 'gold', 'bbBody', 'white']) assert.doesNotMatch(src, new RegExp(name + ': \\{ color: 0x[0-9a-f]{6}, hue: true'), name);
+  assert.deepEqual(colour.linearRgb(0xffffff), [1, 1, 1]);
+  assert.deepEqual(colour.linearRgb(0x000000), [0, 0, 0]);
+  assert.ok(colour.linearRgb(0xd33333)[1] < 0.04, 'the green in the button-cap red drops, so it reads red and not pink');
 });
 
 test('longer cables carry more markers, and more current moves them faster, within limits', () => {
