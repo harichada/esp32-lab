@@ -88,6 +88,7 @@
   }, { bom: () => ({ key: 'lm2596', name: 'LM2596 adjustable buck converter module', q: 'LM2596 DC-DC buck converter module' }) });
 
   // ---------- glass fuse (5×20 mm, fast-blow, I²t) ----------
+  const FUSE_TAU = 0.4, FUSE_MELT = 1.9 * 1.9;
   R.register('fuse', {
     label: 'Fuse (glass 5×20, fast)', cat: 'Power', prefix: 'F', props: { rating: 1 },
     edit: [{ k: 'rating', label: 'Rating (A)', t: 'sel', opts: [0.1, 0.25, 0.5, 1, 2, 3, 5, 10] }],
@@ -99,11 +100,14 @@
       s += `<rect x="10" y="-5" width="20" height="3" fill="#fff" opacity=".35"/>`;
       return s + dots(this.pins(p)) + plbl(20, -10, `${esc(p.props.rating)} A${b ? ' · BLOWN' : ''}`);
     },
-    stamp(p, cx) { if (cx.state(p).burned) return; const r = +p.props.rating || 1; cx.add({ kind: 'R', a: cx.node(p, '1'), b: cx.node(p, '2'), r: Math.min(2, 0.08 / r), main: true }, p); },
+    stamp(p, cx) { if (cx.state(p).burned) return; const r = +p.props.rating || 1; cx.add({ kind: 'R', a: cx.node(p, '1'), b: cx.node(p, '2'), r: Math.min(2, 0.096 / r), main: true }, p); },
     measure(p, cx, dt) {
       const st = cx.state(p), e = cx.main(p); if (!e) return; const i = Math.abs(cx.I(e)), r = +p.props.rating || 1; st.i = i;
-      st.h = Math.max(0, (st.h || 0) + (i * i - r * r) * dt);   // I²t accumulates above rating, cools below
-      if (i > 10 * r || st.h > 0.05 * r * r) { st.burned = true; cx.log(`💥 ${p.id} fuse blew (${fmt(i, 'A')} through a ${r} A fuse)`); }
+      // element heating θ = (I/In)² relaxed with τ 0.4 s (exact for a step of constant current), melts at θ > 1.9²:
+      // holds 1.5×; blows ≈0.7 s @2.1× (spec ≤ 30 min), 0.26 s @2.75× (0.01–2 s), 0.1 s @4× (3–300 ms), 15 ms @10× (≤ 20 ms)
+      // — Littelfuse 217 / IEC 60127-2 fast-acting 5×20 mm.
+      const k2 = (i / r) * (i / r); st.h = k2 + ((st.h || 0) - k2) * Math.exp(-dt / FUSE_TAU);
+      if (st.h > FUSE_MELT) { st.burned = true; cx.log(`💥 ${p.id} fuse blew (${fmt(i, 'A')} through a ${r} A fuse)`); }
     },
     readout(p, cx) { const st = cx.state(p); return st.burned ? 'BLOWN (reset sim to replace)' : `${fmt(st.i || 0, 'A')} of ${p.props.rating} A`; },
     warn(p, cx) { const st = cx.state(p); if (st.burned) return 'fuse blown'; },

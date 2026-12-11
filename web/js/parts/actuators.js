@@ -3,7 +3,7 @@
  * Logic inputs are read from the ESP32's driven GPIO level (espStep, before every circuit build, so fast bit-banged
  * step sequences are not missed) or, without an MCU, from node voltages of the last solve (tick -> rebuild on change). */
 (function (root) {
-  const P = root.Parts, R = root.PartsReg, K = root.HwKit;
+  const P = root.Parts, R = root.PartsReg, K = root.HwKit, S = root.Solver;
   if (!P || !R || !K) return;
   const { dots, silk, header, mhole, led, plbl, screws, lbls, net, volt, level, duty, pwmFreq, linked, hasFlyback, burnCheck, wireLead, smoke, esc, fmt } = K;
   const vin = (c, p, name) => { const g = c.gpio(p, name); if (g && g.pin.out) return g.pin.pwm !== undefined ? 3.3 * g.pin.pwm : (g.pin.level ? 3.3 : 0); return volt(c.sim, p, name); };
@@ -98,7 +98,7 @@
 
   // =============== coin vibration motor (10 mm ERM) ===============
   R.register('vibmotor', {
-    label: 'Vibration motor (coin 1027, 3 V)', cat: 'Motors / Actuators', props: { r: 35 }, prefix: 'M', dynamic: false,
+    label: 'Vibration motor (coin 1027, 3 V)', cat: 'Motors / Actuators', props: { r: 42 }, prefix: 'M', dynamic: false,   // 1027 coin motor: ≈ 71 mA @3 V (rated ≤ 80 mA)
     edit: [{ k: 'r', label: 'Winding R (Ω)', t: 'num' }],
     pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 20, y: 0 }], size: () => ({ w: 20, h: 10 }),
     svg(p, st) {
@@ -108,7 +108,7 @@
       if (on) s += `<path d="M-8 -34 q-4 8 0 16 M28 -34 q4 8 0 16" stroke="#4ae0ff" stroke-width="1.1" fill="none"/>`;
       return s + dots(this.pins(p)) + plbl(10, -44, on ? `buzzing ${Math.round(st.rpm || 0)} rpm` : 'vib motor');
     },
-    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '+'), b: cx.node(p, '-'), r: Math.max(1, +p.props.r || 35), main: true }, p); },
+    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '+'), b: cx.node(p, '-'), r: Math.max(1, +p.props.r || 42), main: true }, p); },
     measure(p, cx) { const e = cx.main(p), st = cx.state(p); const v = e ? Math.abs(cx.V(e.a) - cx.V(e.b)) : 0; st.i = e ? cx.I(e) : 0; st.on = v > 0.9; st.rpm = st.on ? Math.min(14000, 12000 * v / 3) : 0; st.ph = (st.ph || 0) + 1; },
     readout(p, cx) { const st = cx.state(p); return st.on ? `${fmt(Math.abs(st.i), 'A')} · ~${Math.round(st.rpm)} rpm` : 'stopped'; },
     warn(p, cx) { const st = cx.state(p); if (Math.abs(st.i || 0) > 0.15) return 'vibration motor over-current (rated 3 V / ~80 mA)'; },
@@ -116,7 +116,7 @@
 
   // =============== push-pull solenoid (JF-0530B) ===============
   R.register('solenoid', {
-    label: 'Solenoid push-pull (JF-0530B)', cat: 'Motors / Actuators', props: { v: 12, r: 24 }, prefix: 'SOL', dynamic: false,
+    label: 'Solenoid push-pull (JF-0530B)', cat: 'Motors / Actuators', props: { v: 12, r: 40 }, prefix: 'SOL', dynamic: false,   // JF-0530B 12 V: 300 mA rated → 40 Ω coil
     edit: [{ k: 'v', label: 'Rated voltage (V)', t: 'num' }, { k: 'r', label: 'Coil R (Ω)', t: 'num' }],
     pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 40, y: 0 }], size: () => ({ w: 40, h: 10 }),
     svg(p, st) {
@@ -129,18 +129,25 @@
       if (on) s += `<path d="M-26 -38 l-6 8 l6 8" stroke="#4ae0ff" stroke-width="1.2" fill="none"/>`;
       return s + dots(this.pins(p)) + plbl(20, -50, `${esc(p.props.v)} V solenoid · ${on ? 'PULLED' : 'released'}`);
     },
-    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '+'), b: cx.node(p, '-'), r: Math.max(0.5, +p.props.r || 24), main: true }, p); },
-    measure(p, cx) { const e = cx.main(p), st = cx.state(p); st.i = e ? cx.I(e) : 0; const rated = (+p.props.v || 12) / (+p.props.r || 24), was = st.on; st.on = st.i > 0.6 * rated || (was && st.i > 0.35 * rated);
+    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '+'), b: cx.node(p, '-'), r: Math.max(0.5, +p.props.r || 40), main: true }, p); },
+    measure(p, cx) { const e = cx.main(p), st = cx.state(p); st.i = e ? cx.I(e) : 0; const rated = (+p.props.v || 12) / (+p.props.r || 40), was = st.on; st.on = st.i > 0.6 * rated || (was && st.i > 0.35 * rated);
       if (was && !st.on && !st.fly) cx.log(`⚡ ${p.id} released with no flyback diode — the coil's inductive kick (~-${Math.round(10 * (+p.props.v || 12))} V) would hit the driver transistor`); },
     tick(p, c) { c.state(p).fly = hasFlyback(c.sim, p, '+', '-'); return false; },
     readout(p, cx) { const st = cx.state(p); return `${fmt(Math.abs(st.i || 0), 'A')} · ${st.on ? 'plunger pulled' : 'released'} · flyback diode ${st.fly ? '✓' : 'missing'}`; },
-    warn(p, cx) { const st = cx.state(p); if (!st.fly && Math.abs(st.i || 0) > 0.02) return 'no flyback diode across the solenoid (cathode to +)'; if ((st.i || 0) > 1.6 * (+p.props.v || 12) / (+p.props.r || 24)) return 'solenoid over-voltage — coil overheating'; },
+    warn(p, cx) { const st = cx.state(p); if (!st.fly && Math.abs(st.i || 0) > 0.02) return 'no flyback diode across the solenoid (cathode to +)'; if ((st.i || 0) > 1.6 * (+p.props.v || 12) / (+p.props.r || 40)) return 'solenoid over-voltage — coil overheating'; },
   }, { bom: () => ({ key: 'sol', name: 'Push-pull solenoid 12 V (JF-0530B)', q: 'JF-0530B 12V push pull solenoid' }) });
 
   // =============== H-bridge drivers ===============
   // one half-bridge output: IN high -> high side to VS, low -> low side to GND; EN duty scales the conduction (PWM average)
-  function half(cx, p, st, out, inHi, en, vs, gnd, ron) {
+  const L293D_DROP = [[1.0, 0.4], [0.85, 0.35]];   // [diode Vf @1 A, series R]: high 1.0 + 0.4 = 1.4 V, low 0.85 + 0.35 = 1.2 V @1 A
+  function half(cx, p, st, out, inHi, en, vs, gnd, ron, dar) {
     const o = cx.node(p, out); if (st.burned || !st.pw || en <= 0) { cx.add({ kind: 'G', a: o, b: gnd, g: 1e-9 }, p); st.oe[out] = null; return; }
+    if (dar && cx.inode) {   // Darlington / bipolar totem pole (TI L293D): VOH = VCC2 − 1.4 V, VOL = 1.2 V typ @1 A
+      const x = cx.inode(), sd = dar[inHi ? 0 : 1], d = S.diodeFromVf(sd[0], 1, 2), r = sd[1] / Math.max(en, 1e-3);
+      if (inHi) { cx.add({ kind: 'D', a: vs, k: x, is: d.is, n: d.n }, p); st.oe[out] = cx.add({ kind: 'R', a: x, b: o, r }, p); }
+      else { st.oe[out] = cx.add({ kind: 'R', a: o, b: x, r }, p); cx.add({ kind: 'D', a: x, k: gnd, is: d.is, n: d.n }, p); }
+      return;
+    }
     st.oe[out] = cx.add({ kind: 'R', a: o, b: inHi ? vs : gnd, r: ron / Math.max(en, 1e-3) }, p);
   }
   function hbMeasure(p, cx, dt, outs, imax, name) {
@@ -215,7 +222,7 @@
     stamp(p, cx) {
       const st = cx.state(p), g = cx.node(p, 'GND1'), vs = cx.node(p, 'VS'), en = st.en || [0, 0], inp = st.inp || [0, 0, 0, 0]; st.oe = {};
       cx.add({ kind: 'R', a: cx.node(p, 'VSS'), b: g, r: 5 / 0.024, main: true }, p); cx.add({ kind: 'R', a: vs, b: g, r: 12 / 0.008 }, p);
-      ['OUT1', 'OUT2', 'OUT3', 'OUT4'].forEach((o, k) => half(cx, p, st, o, inp[k], en[k >> 1], vs, g, 2.6));
+      ['OUT1', 'OUT2', 'OUT3', 'OUT4'].forEach((o, k) => half(cx, p, st, o, inp[k], en[k >> 1], vs, g, 2.6, L293D_DROP));
     },
     measure(p, cx, dt) { hbMeasure(p, cx, dt, ['OUT1', 'OUT2', 'OUT3', 'OUT4'], 1.2, 'L293D'); },
     readout(p, cx) { const st = cx.state(p), io = st.io || {}; return `OUT1 ${fmt(io.OUT1 || 0, 'A')} OUT3 ${fmt(io.OUT3 || 0, 'A')} · EN ${(st.en || []).map((e) => Math.round(e * 100) + '%').join('/')} · VS ${fmt(st.vs || 0, 'V')}`; },
@@ -351,7 +358,7 @@
     },
     _upd(p, c) { const st = c.state(p), l = linked(c.sim, p, 'A+', ['a4988']) || linked(c.sim, p, 'B+', ['a4988']); if (l) { const ds = c.state(l.part); st.ang = ds.ang || 0; st.drv = l.part.id; st.en = ds.en; } else st.drv = null; },
     espStep(p, c) { this._upd(p, c); }, tick(p, c) { this._upd(p, c); return false; },
-    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, 'A+'), b: cx.node(p, 'A-'), r: 1.7, main: true }, p); cx.add({ kind: 'R', a: cx.node(p, 'B+'), b: cx.node(p, 'B-'), r: 1.7 }, p); },
-    readout(p, cx) { const st = cx.state(p); return st.drv ? `${(st.ang || 0).toFixed(1)}° · driven by ${st.drv}${st.en ? '' : ' (disabled)'}` : 'not connected to an A4988 (coils 1.7 Ω)'; },
+    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, 'A+'), b: cx.node(p, 'A-'), r: 1.5, main: true }, p); cx.add({ kind: 'R', a: cx.node(p, 'B+'), b: cx.node(p, 'B-'), r: 1.5 }, p); },   // 17HS4401: 1.5 Ω/phase
+    readout(p, cx) { const st = cx.state(p); return st.drv ? `${(st.ang || 0).toFixed(1)}° · driven by ${st.drv}${st.en ? '' : ' (disabled)'}` : 'not connected to an A4988 (coils 1.5 Ω)'; },
   }, { bom: () => ({ key: 'nema17', name: 'NEMA17 stepper motor 1.8° (42 mm, ~1.5 A)', q: 'NEMA 17 stepper motor 42mm' }) });
 })(typeof window !== 'undefined' ? window : globalThis);

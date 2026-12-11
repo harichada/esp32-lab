@@ -22,24 +22,24 @@
     }, { bom: () => ({ key: type, name: o.bomName, q: o.q }) });
   }
   axial('d1n4007', { label: 'Diode 1N4007 (1 A, 1000 V)', short: '1N4007', print: '4007', body: '#17181b', band: '#c9ced4', vf: 0.93, ivf: 1, n: 1.9, rs: 0.03, bv: 1000, imax: 1, pmax: 3, bomName: 'Rectifier diode 1N4007 (1 A)', q: '1N4007 rectifier diode' });
-  axial('d1n5819', { label: 'Schottky diode 1N5819 (1 A, 40 V)', short: '1N5819', print: '5819', body: '#202227', band: '#d8dde2', vf: 0.45, ivf: 1, n: 1.4, rs: 0.04, bv: 40, imax: 1, pmax: 2, bomName: 'Schottky diode 1N5819 (1 A 40 V)', q: '1N5819 schottky diode' });
+  axial('d1n5819', { label: 'Schottky diode 1N5819 (1 A, 40 V)', short: '1N5819', print: '5819', body: '#202227', band: '#d8dde2', vf: 0.52, ivf: 1, n: 1.4, rs: 0.04, bv: 40, imax: 1, pmax: 2, bomName: 'Schottky diode 1N5819 (1 A 40 V)', q: '1N5819 schottky diode' });
 
   // ---------- small-signal BJTs (TO-92) ----------
-  function smallBjt(type, label, pnp, name, bf, is, ic, pd, bomQ) {
+  function smallBjt(type, label, pnp, name, bf, is, ic, pd, bomQ, rc) {
     R.register(type, {
       label, cat: 'Semiconductors', prefix: 'Q', props: { bf },
       edit: [{ k: 'bf', label: 'β (hFE)', t: 'num' }],
       pins: () => [{ name: 'E', x: 0, y: 0 }, { name: 'B', x: 10, y: 0 }, { name: 'C', x: 20, y: 0 }], size: () => ({ w: 20, h: 10 }),
       svg(p, st) { st = st || {}; return to92(name, pnp ? 'PNP' : 'NPN') + (st.burned ? smoke(10, -26) : '') + dots(this.pins(p)) + lbls(['E', 'B', 'C'], [0, 10, 20], 10); },
-      stamp(p, cx) { if (cx.state(p).burned) return; cx.add({ kind: 'Q', type: pnp ? 'pnp' : 'npn', c: cx.node(p, 'C'), b: cx.node(p, 'B'), e: cx.node(p, 'E'), is, bf: +p.props.bf || bf, br: 4, main: true }, p); },
-      measure(p, cx, dt) { const st = cx.state(p), e = cx.main(p); if (!e) return; const r = cx.I(e); st.ic = r.ic; st.ib = r.ib; st.vce = cx.V(e.c) - cx.V(e.e); st.pd = Math.abs(r.ic * st.vce) + Math.abs(r.ib * (cx.V(e.b) - cx.V(e.e)));
+      stamp(p, cx) { if (cx.state(p).burned) return; K.bjtStamp(cx, p, pnp, is, +p.props.bf || bf, 4, rc); },
+      measure(p, cx, dt) { const st = cx.state(p), e = cx.main(p); if (!e) return; const r = cx.I(e); st.ic = r.ic; st.ib = r.ib; st.vce = cx.V(e.cp || e.c) - cx.V(e.e); st.pd = Math.abs(r.ic * st.vce) + Math.abs(r.ib * (cx.V(e.b) - cx.V(e.e)));
         if (burnCheck(st, st.pd > pd * 1.5 || Math.abs(r.ic) > ic * 2, dt, 0.25)) cx.log(`💥 ${p.id} ${name} burned (${fmt(st.pd, 'W')}, Ic ${fmt(r.ic, 'A')})`); },
       readout(p, cx) { const st = cx.state(p); return st.burned ? 'BURNED' : `Ic=${fmt(st.ic || 0, 'A')} Ib=${fmt(st.ib || 0, 'A')} Vce=${fmt(st.vce || 0, 'V')} P=${fmt(st.pd || 0, 'W')}`; },
       warn(p, cx) { const st = cx.state(p); if (st.burned) return `${name} burned out`; if ((st.pd || 0) > pd) return `${name} dissipating ${fmt(st.pd, 'W')} (> ${pd} W)`; if (Math.abs(st.ic || 0) > ic) return `${name} collector current above ${ic * 1000} mA`; },
     }, { bom: () => ({ key: type, name: `${pnp ? 'PNP' : 'NPN'} transistor ${name} (TO-92)`, q: bomQ }) });
   }
-  smallBjt('n2n3904', 'NPN 2N3904', false, '2N3904', 300, 6.7e-15, 0.2, 0.625, '2N3904 NPN transistor');
-  smallBjt('p2n3906', 'PNP 2N3906', true, '2N3906', 250, 1.4e-14, 0.2, 0.625, '2N3906 PNP transistor');
+  smallBjt('n2n3904', 'NPN 2N3904', false, '2N3904', 200, 6.7e-15, 0.2, 0.625, '2N3904 NPN transistor', 3.2);   // Rc 3.2 Ω: VCE(sat) ≈ 0.2 V @50 mA/5 mA (onsemi ≤ 0.3 V)
+  smallBjt('p2n3906', 'PNP 2N3906', true, '2N3906', 250, 1.4e-14, 0.2, 0.625, '2N3906 PNP transistor', 4.6);   // Rc 4.6 Ω: |VCE(sat)| ≈ 0.27 V @50 mA/5 mA
 
   // ---------- TIP120 Darlington (TO-220: B C E), built-in C-E flyback diode ----------
   R.register('tip120', {
@@ -71,6 +71,7 @@
   }, { bom: () => ({ key: 'tip120', name: 'TIP120 Darlington transistor (TO-220)', q: 'TIP120 darlington transistor TO-220' }) });
 
   // ---------- IRLZ44N logic-level N-MOSFET (TO-220: G D S) ----------
+  const IRLZ_K = 40, IRLZ_TH = 0.6;
   R.register('irlz44n', {
     label: 'MOSFET IRLZ44N logic-level (TO-220)', cat: 'Semiconductors', prefix: 'Q', props: { heatsink: false },
     edit: [{ k: 'heatsink', label: 'Heatsink fitted', t: 'bool' }],
@@ -78,7 +79,7 @@
     svg(p, st) { st = st || {}; return to220([0, 10, 20], 'IRLZ44N', 'N-MOSFET', Math.max(0, ((st.tj || 25) - 70) / 120)) + (st.burned ? smoke(10, -62) : '') + dots(this.pins(p)) + lbls(['G', 'D', 'S'], [0, 10, 20], 10) + K.plbl(10, -64, `${Math.round(st.tj || 25)}°C`); },
     stamp(p, cx) {
       if (cx.state(p).burned) return; const d = cx.node(p, 'D'), g = cx.node(p, 'G'), s = cx.node(p, 'S');
-      cx.add({ kind: 'M', type: 'n', d, g, s, vth: 1.6, k: 16, lambda: 0.005, main: true }, p);   // Rds(on) ≈ 25 mΩ @ 4.5 V, ~40 mΩ @ 3.3 V
+      cx.add({ kind: 'M', type: 'n', d, g, s, vth: 1.6, k: IRLZ_K, theta: IRLZ_TH, lambda: 0.005, main: true }, p);   // Infineon IRLZ44N: RDS(on) ≤ 22 / 25 / 35 mΩ @ 10 / 5 / 4 V
       cx.add({ kind: 'D', a: s, k: d, is: 1e-11, n: 1.5 }, p);   // body diode
       cx.add({ kind: 'R', a: g, b: s, r: 1e9 }, p);
     },

@@ -163,7 +163,8 @@ test('acsource at 50 kHz driving the 10 nF relaxation-oscillator cap turns the L
   assert.equal(nonconv, 0);
   const st = stats(out, 4e-5);
   assert.ok(out.every((r) => r[1] <= 10.501 && r[1] >= -11.981), 'inside the rails');
-  assert.ok(st.hi > 10.3 && st.lo < -11.8 && Math.abs(st.f - 50000) < 500, JSON.stringify(st));
+  // the real LM358 part sinks ≈ 2 mA into the 2.7 k + 2.7 k divider at its low rail: TI 'swing from V−' ≈ 0.75 V @1 mA, so VOL sits ≈ 1 V above V−
+  assert.ok(st.hi > 10.3 && st.lo < -10.5 && st.lo > -11.5 && Math.abs(st.f - 50000) < 500, JSON.stringify(st));
 });
 
 test('Tidy schematic draws acsource as a circle with a sine wave (kind AC, ref V, value amp + freq)', () => {

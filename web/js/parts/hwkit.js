@@ -63,8 +63,16 @@
     const a = net(sim, p, pos), b = net(sim, p, neg); if (a < 0 || b < 0) return false;
     return sim.project.parts.some((q) => DIODES.includes(q.type) && net(sim, q, 'K') === a && net(sim, q, 'A') === b);
   }
+
+  // BJT with collector bulk resistance rc (Ω) through a private internal node, so VCE(sat) rises with Ic like the datasheet
+  // (pure Ebers–Moll saturates at ≈ 40 mV at any current). e.cp is the real C pin node (for readouts / Vce).
+  function bjtStamp(cx, p, pnp, is, bf, br, rc) {
+    const c = cx.node(p, 'C'), b = cx.node(p, 'B'), e = cx.node(p, 'E'), x = rc > 0 && cx.inode ? cx.inode() : 0;
+    if (x > 0) cx.add({ kind: 'R', a: c, b: x, r: rc }, p);
+    return cx.add({ kind: 'Q', type: pnp ? 'pnp' : 'npn', c: x > 0 ? x : c, cp: c, b, e, is, bf, br, main: true }, p);
+  }
   // simple over-power / over-current burn-out bookkeeping (returns true on the step it burns)
   function burnCheck(st, over, dt, hold = 0.2) { st.overT = over ? (st.overT || 0) + dt : 0; if (st.overT > hold && !st.burned) { st.burned = true; return true; } return false; }
-  root.HwKit = { DEFS, dots, silk, header, mhole, lead, wireLead, smoke, led, plbl, screws, to220, to92, lbls, net, volt, level, duty, pwmFreq, linked, hasFlyback, burnCheck, esc, fmt };
+  root.HwKit = { DEFS, dots, silk, header, mhole, lead, wireLead, smoke, led, plbl, screws, to220, to92, lbls, net, volt, level, duty, pwmFreq, linked, hasFlyback, burnCheck, bjtStamp, esc, fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.HwKit;
 })(typeof window !== 'undefined' ? window : globalThis);

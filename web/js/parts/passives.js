@@ -246,7 +246,7 @@
   R.register('photodiode', {
     label: 'Photodiode BPW34', cat: 'Sensors', prefix: 'PD', props: { lux: 500 }, keywords: 'photodiode light sensor bpw34 photo diode reverse bias',
     edit: [luxEdit], pins: () => [{ name: 'A', x: 0, y: 0 }, { name: 'K', x: 20, y: 0 }], size: () => ({ w: 20, h: 10 }),
-    iph: (lux) => 5e-8 * Math.max(0, lux),   // ~50 µA at 1000 lux
+    iph: (lux) => 7.2e-8 * Math.max(0, lux),   // Vishay BPW34: reverse light current 70 µA typ @1 klx (75 µA @VR 5 V)
     svg(p) { return lead(0, 0, -5) + lead(20, 0, -5) + `<rect x="-3" y="-21" width="26" height="16" rx="1.5" fill="#1a1b1e" stroke="#000" stroke-width=".5" filter="url(#fShadow)"/><rect x="2" y="-18.5" width="16" height="11" rx="1" fill="#2a1f3a"/><rect x="3" y="-17.5" width="14" height="9" fill="#493472" opacity=".85"/><rect x="3" y="-17.5" width="14" height="3" fill="#fff" opacity=".25"/>` + dots(this.pins(p)) + `<text x="-2" y="9" class="plbl small">A</text><text x="22" y="9" class="plbl small">K</text><text x="10" y="-25" class="plbl">${Math.round(p.props.lux)} lx</text>`; },
     stamp(p, cx) { const a = cx.node(p, 'A'), k = cx.node(p, 'K'); cx.add({ kind: 'D', a, k, is: 1e-12, n: 1.5, main: true }, p); cx.add({ kind: 'I', a: k, b: a, i: this.iph(+p.props.lux) }, p); },
     readout(p) { return `Iph=${fmt(this.iph(+p.props.lux), 'A')} (reverse-bias it: K to +, A to load)`; },

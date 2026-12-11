@@ -15,7 +15,7 @@
  *   LDO {in,out,gnd,vreg,drop,ilim?} behavioural regulator: Vout = clamp(Vin - drop, 0, vreg), current drawn from VIN;
  *                                 ilim (A) = output current limit: past it the output becomes a constant-current source (short circuit)
  *   G  {a,b,g}                    conductance (stamped like R)
- *   OA {p,n,o,vp,vn,a,ro,hi,lo,oc} behavioural op-amp / comparator output (tanh-limited between rails; oc = open collector).
+ *   OA {p,n,o,vp,vn,a,ro,hi,lo,oc,snk} behavioural (snk = {i0, m}: log sink-side output drop, see oaOut) op-amp / comparator output (tanh-limited between rails; oc = open collector).
  *                                 The output stage is memoryless, so a regenerative (positive-feedback) loop has an extra,
  *                                 unstable "balanced" solution in the linear region that Newton happily converges to. solve()
  *                                 detects it (incremental loop gain > 1 at the converged point) and re-solves with the output
@@ -26,6 +26,15 @@
 (function (root) {
   const VT = 0.025852;
   function sexp(x) { return x < 80 ? Math.exp(x) : Math.exp(80) * (1 + x - 80); }   // overflow-safe exp
+  // op-amp output stage current I (sourced into the output node) and dI/dw for w = Vinternal − Vout.
+  // Sourcing: Thevenin g = 1/ro. Sinking with e.snk = {i0, m} (LM358 class-B output): Vout − Vint = m·ln(1 + Isink/i0),
+  // i.e. TI LM358 'swing from V−' 100 mV @50 µA / 0.75 V @1 mA, continuing with ro past ~30 mA (sink limit region).
+  function oaOut(e, w) {
+    const g = 1 / (e.ro || 20), k = e.snk; if (!k || w >= 0) return [g * w, g];
+    const x = -w / k.m, x1 = Math.log(1 + 0.03 / k.i0);
+    if (x <= x1) { const ex = Math.exp(x); return [-k.i0 * (ex - 1), k.i0 * ex / k.m + 1e-9]; }
+    const i1 = k.i0 * (Math.exp(x1) - 1), w1 = -x1 * k.m; return [-i1 + g * (w - w1), g];
+  }
 
   class Circuit {
     constructor(nNodes) { this.n = nNodes; this.el = []; this.gmin = 1e-12; this.x = null; this.t = 0; }
@@ -128,9 +137,10 @@
               let u = A * vd / half; const pb = e._uIt;
               if (pb !== undefined && !((u > 4 && pb >= 4) || (u < -4 && pb <= -4))) { const pc = Math.min(4, Math.max(-4, pb)); u = Math.min(pc + 1.5, Math.max(pc - 1.5, u)); }
               e._uIt = u; e._u = u;
-              const ve = u * half / A, t = Math.tanh(u), vt = mid + half * t, dv = A * (1 - t * t) + 1e-9, g = 1 / (e.ro || 20);
+              const ve = u * half / A, t = Math.tanh(u), vt = mid + half * t, dv = A * (1 - t * t) + 1e-9;
+              const w0 = vt - V(o), [I0, g] = oaOut(e, w0);
               addA(o, o, g); addA(o, e.p, -g * dv); addA(o, e.n, g * dv);
-              z[o - 1] += g * (vt - dv * ve);
+              z[o - 1] += I0 - g * w0 + g * (vt - dv * ve);
             }
             break;
           }
@@ -227,7 +237,9 @@
       const n = this.size, A = this._A, z = this._z;
       for (const q of this.el) if (q.kind === 'OA') q._uIt = undefined;
       this._stamp(A, z, x, h, dc);
-      const rhs = new Float64Array(n); rhs[e.o - 1] = 1 / (e.ro || 20);
+      const Vx = (nd) => (nd > 0 ? x[nd - 1] : 0), lo0 = Vx(e.vn) + (e.lo || 0.02), hi0 = Math.max(lo0 + 0.02, Vx(e.vp) - (e.hi || 1.5));
+      const gl = oaOut(e, (lo0 + hi0) / 2 + (hi0 - lo0) / 2 * Math.tanh(u) - Vx(e.o))[1];
+      const rhs = new Float64Array(n); rhs[e.o - 1] = gl;
       const y = gauss(A, rhs, n); if (!y) return false;
       const Y = (nd) => (nd > 0 ? y[nd - 1] : 0), t = Math.tanh(u), dv = (e.a || 2e4) * (1 - t * t);
       return 1 + dv * (Y(e.p) - Y(e.n)) < 0;
@@ -297,7 +309,7 @@
         case 'M': return e._id || 0;
         case 'L': return (e.iprev || 0) + (this._h || 1e-4) / Math.max(e.l, 1e-12) * (V(e.a) - V(e.b));
         case 'PT': return e.il * Math.tanh((V(e.c) - V(e.e)) / 0.15);
-        case 'OA': { const vd = V(e.p) - V(e.n); if (e.oc) return (1 / (e.ro || 15) * 0.5 * (1 - Math.tanh((e.k || 2000) * vd)) + 1e-9) * (V(e.o) - V(e.vn)); const lo = V(e.vn) + (e.lo || 0.02), hi = Math.max(lo + 0.02, V(e.vp) - (e.hi || 1.5)), half = (hi - lo) / 2; return (V(e.o) - ((lo + hi) / 2 + half * Math.tanh((e.a || 2e4) * vd / half))) / (e.ro || 20); }
+        case 'OA': { const vd = V(e.p) - V(e.n); if (e.oc) return (1 / (e.ro || 15) * 0.5 * (1 - Math.tanh((e.k || 2000) * vd)) + 1e-9) * (V(e.o) - V(e.vn)); const lo = V(e.vn) + (e.lo || 0.02), hi = Math.max(lo + 0.02, V(e.vp) - (e.hi || 1.5)), half = (hi - lo) / 2; return -oaOut(e, (lo + hi) / 2 + half * Math.tanh((e.a || 2e4) * vd / half) - V(e.o))[0]; }
       }
       return 0;
     }

@@ -541,8 +541,12 @@
       pins: () => [{ name: 'E', x: 0, y: 0 }, { name: 'B', x: 10, y: 0 }, { name: 'C', x: 20, y: 0 }],
       size: () => ({ w: 20, h: 10 }),
       svg(p) { return `<line x1="0" y1="0" x2="0" y2="-6" class="lead"/><line x1="10" y1="0" x2="10" y2="-6" class="lead"/><line x1="20" y1="0" x2="20" y2="-6" class="lead"/><path d="M-4 -6 h28 v-8 a14 10 0 0 0 -28 0 z" class="to92" fill="url(#gBlack)" filter="url(#fShadow)"/><path d="M-2 -8 h24" stroke="#ffffff22"/><text x="10" y="-11" class="to92-t">${pnp ? 'PNP' : 'NPN'}</text>` + pinDots(this.pins(p)) + `<text x="0" y="10" class="plbl small">E</text><text x="10" y="10" class="plbl small">B</text><text x="20" y="10" class="plbl small">C</text>`; },
-      stamp(p, cx) { cx.add({ kind: 'Q', type: pnp ? 'pnp' : 'npn', c: cx.node(p, 'C'), b: cx.node(p, 'B'), e: cx.node(p, 'E'), is: 1e-14, bf: +p.props.bf || 200, br: 3, main: true }, p); },
-      readout(p, cx) { const e = cx.main(p); if (!e) return ''; const r = cx.I(e); const vce = cx.V(e.c) - cx.V(e.e); return `Ic=${fmt(r.ic, 'A')} Ib=${fmt(r.ib, 'A')} Vce=${fmt(vce, 'V')}`; },
+      stamp(p, cx) {   // collector bulk R (onsemi P2N2222A / 2N2907A VCE(sat) ≤ 0.3–0.4 V @150 mA, ≤ 1.0–1.6 V @500 mA)
+        const c = cx.node(p, 'C'), x = cx.inode ? cx.inode() : 0, rc = pnp ? 1.7 : 1.4;
+        if (x > 0) cx.add({ kind: 'R', a: c, b: x, r: rc }, p);
+        cx.add({ kind: 'Q', type: pnp ? 'pnp' : 'npn', c: x > 0 ? x : c, cp: c, b: cx.node(p, 'B'), e: cx.node(p, 'E'), is: 1e-14, bf: +p.props.bf || 200, br: 3, main: true }, p);
+      },
+      readout(p, cx) { const e = cx.main(p); if (!e) return ''; const r = cx.I(e); const vce = cx.V(e.cp || e.c) - cx.V(e.e); return `Ic=${fmt(r.ic, 'A')} Ib=${fmt(r.ib, 'A')} Vce=${fmt(vce, 'V')}`; },
     });
   }
   bjt('npn', 'NPN 2N2222', false);
@@ -662,7 +666,7 @@
     label: 'Buzzer (active)', cat: 'Output', props: {},
     pins: () => [{ name: '+', x: 0, y: 0 }, { name: '-', x: 20, y: 0 }], size: () => ({ w: 20, h: 10 }),
     svg(p, st) { const on = st && st.on; return `<line x1="0" y1="0" x2="0" y2="-6" class="lead"/><line x1="20" y1="0" x2="20" y2="-6" class="lead"/><circle cx="10" cy="-18" r="13" class="buz-body"/><circle cx="10" cy="-18" r="3" class="buz-hole"/>` + (on ? `<path d="M28 -28 q6 10 0 20 M33 -32 q9 14 0 28" class="buz-wave"/>` : '') + pinDots(this.pins(p)); },
-    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '+'), b: cx.node(p, '-'), r: 42, main: true }, p); },
+    stamp(p, cx) { cx.add({ kind: 'R', a: cx.node(p, '+'), b: cx.node(p, '-'), r: 167, main: true }, p); },   // typical 5 V active buzzer: ≈ 30 mA
     measure(p, cx) { const e = cx.main(p), st = cx.state(p); st.on = e && cx.I(e) > 0.005; },
     readout(p, cx) { const e = cx.main(p); return e ? fmt(cx.I(e), 'A') : ''; },
   });
@@ -745,8 +749,8 @@
   });
   // ---------- Servo SG90: 50 Hz PWM pulse width (LEDC duty / frequency) -> horn angle, slews like the real gearbox ----------
   def('servo', {
-    label: 'Servo SG90 (PWM)', cat: 'Motors / LEDs', props: { min: 544, max: 2400 }, prefix: 'SRV',
-    edit: [{ k: 'min', label: 'Pulse at 0° (µs)', t: 'num' }, { k: 'max', label: 'Pulse at 180° (µs)', t: 'num' }],
+    label: 'Servo SG90 (PWM)', cat: 'Motors / LEDs', props: { min: 900, max: 2100 }, prefix: 'SRV',   // TowerPro SG90: 180° travel = 900–2100 µs, 1500 µs = 90°. Arduino Servo.write(0/180) sends 544/2400 µs → clamps to the end stops; set min 544 / max 2400 to copy Servo.h's scale
+    edit: [{ k: 'min', label: 'Pulse at 0° (µs) — SG90 900, Servo.h 544', t: 'num' }, { k: 'max', label: 'Pulse at 180° (µs) — SG90 2100, Servo.h 2400', t: 'num' }],
     pins: () => [{ name: 'GND', x: 0, y: 0 }, { name: 'V+', x: 10, y: 0 }, { name: 'SIG', x: 20, y: 0 }],
     size: () => ({ w: 20, h: 10 }),
     svg(p, st) {
