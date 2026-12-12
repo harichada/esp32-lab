@@ -27,8 +27,11 @@ email stay two accounts.
 Account files, including this database and any later account-saved projects,
 live under the projects directory the server already uses (SIM_PROJECT_DIR,
 default ~/.esp32lab/projects). The database is <projects>/accounts/auth.sqlite.
-The accounts directory is mode 0700 and the files in it are mode 0600. An
-AUTH_DB path that resolves outside that projects directory is ignored.
+When DATABASE_URL is a postgresql URL, that file is not used: accounts,
+sessions, projects, imports, and email codes are rows in PostgreSQL instead,
+shared by every app server. The accounts directory is mode 0700 and the files
+in it are mode 0600. An AUTH_DB path that resolves outside that projects
+directory is ignored.
 
 Secrets are read from the environment, including an --env-file. They are not
 logged and not copied into a response. RS256 is checked with hashlib and
@@ -39,6 +42,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 import accountprojects
+import db
 import https
 
 LIVE_HOSTS = frozenset({'esp32lab.duckdns.org', 'opensourcebox.com'})
@@ -404,6 +408,12 @@ def apply_env(env=None):
     TEST_IDP = _test_idp(env, BASE, ALLOWED_ORIGINS) if ENABLED else ''
     PROJECTS_DIR = str(projects_dir(env))
     DB_PATH = account_db_path(env)
+    db.configure(env)
+    if db.pool_open():
+        try:
+            db.ensure_schema()
+        except sqlite3.Error:
+            _log('auth store unavailable')
     with _jwks_lock:
         _jwks.update(url='', at=0.0, ttl=3600, keys={})
     with _db_lock:
@@ -958,6 +968,13 @@ def _secure_account_files(path):
 
 def _open_db():
     global _db
+    if db.configured():
+        try:
+            db.ensure_schema()
+            return db.checkout()
+        except sqlite3.Error:
+            _log('auth store unavailable')
+            return None
     if _db is not None:
         return _db
     path = Path(DB_PATH)
@@ -1010,6 +1027,7 @@ def _open_db():
 
 def _db_call(fn):
     with _db_lock:
+        conn = None
         try:
             conn = _open_db()
             if conn is None:
@@ -1019,6 +1037,9 @@ def _db_call(fn):
         except (sqlite3.Error, OSError):
             _log('auth store unavailable')
             return None
+        finally:
+            if db.is_pooled(conn):
+                conn.close()
 
 
 def _new_session(conn, user_id, life):
@@ -1270,9 +1291,12 @@ def _prepare_email_code(address, nxt, sid, client_ip):
                 if row and row['last_sent'] + cooldown > now:
                     return {'error': 'rate', 'retry_after': row['last_sent'] + cooldown - now}
             for key, _maximum, _cooldown in limits:
+                # Qualify the column. PostgreSQL treats an unqualified name in
+                # ON CONFLICT DO UPDATE as both the existing row and excluded.
                 conn.execute(
                     'INSERT INTO email_limits (key, started, last_sent, count) VALUES (?,?,?,1) '
-                    'ON CONFLICT(key) DO UPDATE SET last_sent = excluded.last_sent, count = count + 1',
+                    'ON CONFLICT(key) DO UPDATE SET last_sent = excluded.last_sent, '
+                    'count = email_limits.count + 1',
                     (key, now, now),
                 )
             if current:
@@ -1364,104 +1388,112 @@ def import_projects(sid, token, items):
         return None
 
     def run(conn):
-        row = _session_row(conn, sid)
-        if row is None or not row['user_id'] or not _ct_eq(row['csrf'], token or ''):
-            return None
-        user_id = row['user_id']
-        imported = unchanged = restored = last_saved = 0
-        rejected = []
-        now = int(time.time())
+        # One write section, including the cap check, so two nodes cannot both
+        # decide the account has room and then both insert.
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            return _import_locked(conn, sid, token, items)
+    return _db_call(run)
 
-        def revive(project_id):
-            # Saving a project that sits in the archive is asking for it back.
-            # It still counts as "unchanged" (the page checks that the counts add up); "restored"
-            # says how many of those came back.
-            return conn.execute(
-                'UPDATE owned_projects SET archived = NULL WHERE user_id = ? AND project_id = ? AND archived IS NOT NULL',
-                (user_id, project_id),
-            ).rowcount
-        for item in items:
-            parsed, reason = _project_item(item)
-            if not parsed:
-                rejected.append({
-                    'id': str(item.get('id', ''))[:40] if isinstance(item, dict) else '',
-                    'name': _clean_name(item.get('name'), 'Untitled') if isinstance(item, dict) else 'Untitled',
-                    'reason': reason,
-                })
-                continue
-            local_id, name, encoded, digest = parsed
-            seen = conn.execute(
-                'SELECT project_id FROM imports WHERE user_id = ? AND local_id = ? AND body_hash = ?',
-                (user_id, local_id, digest),
+
+def _import_locked(conn, sid, token, items):
+    row = _session_row(conn, sid)
+    if row is None or not row['user_id'] or not _ct_eq(row['csrf'], token or ''):
+        return None
+    user_id = row['user_id']
+    imported = unchanged = restored = last_saved = 0
+    rejected = []
+    now = int(time.time())
+
+    def revive(project_id):
+        # Saving a project that sits in the archive is asking for it back.
+        # It still counts as "unchanged" (the page checks that the counts add up); "restored"
+        # says how many of those came back.
+        return conn.execute(
+            'UPDATE owned_projects SET archived = NULL WHERE user_id = ? AND project_id = ? AND archived IS NOT NULL',
+            (user_id, project_id),
+        ).rowcount
+    for item in items:
+        parsed, reason = _project_item(item)
+        if not parsed:
+            rejected.append({
+                'id': str(item.get('id', ''))[:40] if isinstance(item, dict) else '',
+                'name': _clean_name(item.get('name'), 'Untitled') if isinstance(item, dict) else 'Untitled',
+                'reason': reason,
+            })
+            continue
+        local_id, name, encoded, digest = parsed
+        seen = conn.execute(
+            'SELECT project_id FROM imports WHERE user_id = ? AND local_id = ? AND body_hash = ?',
+            (user_id, local_id, digest),
+        ).fetchone()
+        if seen is not None:
+            restored += revive(seen['project_id'])
+            unchanged += 1
+            saved = conn.execute(
+                'SELECT updated FROM owned_projects WHERE user_id = ? AND project_id = ?',
+                (user_id, seen['project_id']),
             ).fetchone()
-            if seen is not None:
-                restored += revive(seen['project_id'])
-                unchanged += 1
-                saved = conn.execute(
-                    'SELECT updated FROM owned_projects WHERE user_id = ? AND project_id = ?',
-                    (user_id, seen['project_id']),
-                ).fetchone()
-                if saved:
-                    last_saved = max(last_saved, saved['updated'])
-                continue
-            count = conn.execute(
-                'SELECT COUNT(*) AS n FROM owned_projects WHERE user_id = ?', (user_id,)
-            ).fetchone()['n']
-            current = conn.execute(
-                'SELECT body_hash FROM owned_projects WHERE user_id = ? AND project_id = ?',
+            if saved:
+                last_saved = max(last_saved, saved['updated'])
+            continue
+        count = conn.execute(
+            'SELECT COUNT(*) AS n FROM owned_projects WHERE user_id = ?', (user_id,)
+        ).fetchone()['n']
+        current = conn.execute(
+            'SELECT body_hash FROM owned_projects WHERE user_id = ? AND project_id = ?',
+            (user_id, local_id),
+        ).fetchone()
+        stored_id = local_id
+        if current is not None and current['body_hash'] != digest:
+            stored_id = local_id[:31] + '-' + digest[:8]
+        if current is not None and current['body_hash'] == digest:
+            restored += revive(local_id)
+            conn.execute(
+                'INSERT OR IGNORE INTO imports (user_id, local_id, body_hash, project_id) VALUES (?,?,?,?)',
+                (user_id, local_id, digest, local_id),
+            )
+            unchanged += 1
+            saved = conn.execute(
+                'SELECT updated FROM owned_projects WHERE user_id = ? AND project_id = ?',
                 (user_id, local_id),
             ).fetchone()
-            stored_id = local_id
-            if current is not None and current['body_hash'] != digest:
-                stored_id = local_id[:31] + '-' + digest[:8]
-            if current is not None and current['body_hash'] == digest:
-                restored += revive(local_id)
-                conn.execute(
-                    'INSERT OR IGNORE INTO imports (user_id, local_id, body_hash, project_id) VALUES (?,?,?,?)',
-                    (user_id, local_id, digest, local_id),
-                )
-                unchanged += 1
-                saved = conn.execute(
-                    'SELECT updated FROM owned_projects WHERE user_id = ? AND project_id = ?',
-                    (user_id, local_id),
-                ).fetchone()
-                last_saved = max(last_saved, saved['updated'])
-                continue
-            occupied = conn.execute(
-                'SELECT body_hash FROM owned_projects WHERE user_id = ? AND project_id = ?',
-                (user_id, stored_id),
-            ).fetchone()
-            if occupied is not None and occupied['body_hash'] == digest:
-                restored += revive(stored_id)
-                conn.execute(
-                    'INSERT OR IGNORE INTO imports (user_id, local_id, body_hash, project_id) VALUES (?,?,?,?)',
-                    (user_id, local_id, digest, stored_id),
-                )
-                unchanged += 1
-                saved = conn.execute(
-                    'SELECT updated FROM owned_projects WHERE user_id = ? AND project_id = ?',
-                    (user_id, stored_id),
-                ).fetchone()
-                last_saved = max(last_saved, saved['updated'])
-                continue
-            if occupied is not None:
-                rejected.append({'id': local_id, 'name': name, 'reason': 'snapshot_conflict'})
-                continue
-            if count >= PROJECT_MAX:
-                rejected.append({'id': local_id, 'name': name, 'reason': 'account_full'})
-                continue
-            conn.execute(
-                'INSERT INTO owned_projects (user_id, project_id, name, body, body_hash, updated) VALUES (?,?,?,?,?,?)',
-                (user_id, stored_id, name, encoded, digest, now),
-            )
+            last_saved = max(last_saved, saved['updated'])
+            continue
+        occupied = conn.execute(
+            'SELECT body_hash FROM owned_projects WHERE user_id = ? AND project_id = ?',
+            (user_id, stored_id),
+        ).fetchone()
+        if occupied is not None and occupied['body_hash'] == digest:
+            restored += revive(stored_id)
             conn.execute(
                 'INSERT OR IGNORE INTO imports (user_id, local_id, body_hash, project_id) VALUES (?,?,?,?)',
                 (user_id, local_id, digest, stored_id),
             )
-            imported += 1
-            last_saved = max(last_saved, now)
-        return {'imported': imported, 'unchanged': unchanged, 'restored': restored, 'rejected': rejected, 'last_saved': last_saved}
-    return _db_call(run)
+            unchanged += 1
+            saved = conn.execute(
+                'SELECT updated FROM owned_projects WHERE user_id = ? AND project_id = ?',
+                (user_id, stored_id),
+            ).fetchone()
+            last_saved = max(last_saved, saved['updated'])
+            continue
+        if occupied is not None:
+            rejected.append({'id': local_id, 'name': name, 'reason': 'snapshot_conflict'})
+            continue
+        if count >= PROJECT_MAX:
+            rejected.append({'id': local_id, 'name': name, 'reason': 'account_full'})
+            continue
+        conn.execute(
+            'INSERT INTO owned_projects (user_id, project_id, name, body, body_hash, updated) VALUES (?,?,?,?,?,?)',
+            (user_id, stored_id, name, encoded, digest, now),
+        )
+        conn.execute(
+            'INSERT OR IGNORE INTO imports (user_id, local_id, body_hash, project_id) VALUES (?,?,?,?)',
+            (user_id, local_id, digest, stored_id),
+        )
+        imported += 1
+        last_saved = max(last_saved, now)
+    return {'imported': imported, 'unchanged': unchanged, 'restored': restored, 'rejected': rejected, 'last_saved': last_saved}
 
 
 def get_project(sid, project_id):

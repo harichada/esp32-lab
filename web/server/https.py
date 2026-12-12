@@ -3,6 +3,13 @@
 TRUSTED_PROXY_IPS is a comma-separated list of exact IP addresses. A slash,
 a wildcard, or any token that is not an IP trusts nobody. Production uses
 172.30.0.250. There is no HTTPS redirect and no project-move flow here.
+
+An OCI Flexible Load Balancer is trusted the same way. List the address this
+process sees as the TCP peer (the load balancer's backend-facing private IP),
+not the public VIP. The load balancer sends one X-Forwarded-For header and
+appends the client it actually accepted, after any address the client already
+wrote, separated by a comma and a space. X-Forwarded-Proto is http or https.
+X-Forwarded-Host is the original host and may include the listener port.
 """
 import ipaddress
 import os
@@ -99,7 +106,9 @@ def client_view(scope):
     X-Forwarded-For supplied the counted address. A peer outside
     TRUSTED_PROXY_IPS cannot change the address with that header. A trusted
     peer may name the client as the rightmost address that is not itself a
-    trusted proxy. A missing, repeated, or malformed header keeps the peer.
+    trusted proxy. That is the client an OCI Flexible Load Balancer appended.
+    The left-most address is not used: the client can put anything there.
+    A missing, repeated, or malformed header keeps the peer.
     """
     peer = _peer_ip(scope) or 'unknown'
     if peer not in PROXY_IPS:

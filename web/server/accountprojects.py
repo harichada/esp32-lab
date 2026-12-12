@@ -150,6 +150,7 @@ def purge_expired_all(conn: sqlite3.Connection, now: Optional[float] = None) -> 
 
 def totals(conn: sqlite3.Connection, user_id: int, now: Optional[float] = None) -> dict[str, int]:
     """How many projects this user has live and in the archive (expired ones not counted)."""
+    # SQLite stores these comparisons as 0 or 1. On PostgreSQL, db.adapt_sql casts them.
     row = conn.execute(
         'SELECT COALESCE(SUM(archived IS NULL), 0) AS live, COALESCE(SUM(archived > ?), 0) AS kept '
         'FROM owned_projects WHERE user_id = ?',

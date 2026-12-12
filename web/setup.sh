@@ -68,7 +68,7 @@ fi
 
 log "Python venv (fastapi, uvicorn, PyYAML)"
 [ -d "$PREFIX/venv" ] || python3 -m venv "$PREFIX/venv"
-"$PREFIX/venv/bin/pip" install -q fastapi 'uvicorn[standard]' websockets PyYAML
+"$PREFIX/venv/bin/pip" install -q fastapi 'uvicorn[standard]' websockets PyYAML 'psycopg[binary]'
 
 log "Done. Next time just run: $0 --start"
 start
