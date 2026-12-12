@@ -29,4 +29,12 @@ The new group is exactly:
 {"names": ["unshare", "mount", "umount2", "setns", "pivot_root"], "action": "SCMP_ACT_ALLOW"}
 ```
 
-No other syscall, architecture map, or default action differs. The container is still started with `--security-opt seccomp=<this file>` and `--security-opt no-new-privileges`, and without `--privileged` or `--cap-add`. The profile is copied to `/home/opc/seccomp-bwrap.json` and passed on `docker run`. It is not baked into the image. The live ARM server image is built from `docker/arm64/Dockerfile`.
+No other syscall, architecture map, or default action differs. The container is still started with `--security-opt seccomp=<this file>` and `--security-opt no-new-privileges`, and without `--privileged` or `--cap-add`. The profile is copied to `/home/opc/seccomp-bwrap.json` and passed on `docker run`. It is not baked into the image. The live ARM server image is built from `docker/arm64/Dockerfile`. The self-contained amd64 and arm64 image is `docker/Dockerfile`.
+
+## Architectures
+
+`archMap` includes `SCMP_ARCH_X86_64` (sub-architectures `SCMP_ARCH_X86` and `SCMP_ARCH_X32`) and `SCMP_ARCH_AARCH64` (sub-architecture `SCMP_ARCH_ARM`). Docker installs the rules for the machine it is running on, so the same file is the profile for the Oracle ARM64 VMs and for an x86_64 host such as the Dell PowerEdge T620.
+
+`arch_prctl` is allowed on `amd64` and `x32`. glibc uses it to set the FS base; without it an x86_64 process dies at startup. `modify_ldt` is allowed on `amd64`, `x32`, and `x86`. Arm-only calls (`arm_fadvise64_64`, `arm_sync_file_range`, `breakpoint`, `cacheflush`, `set_tls`) stay behind `arches: [arm, arm64]`, so they are not granted on x86_64. Nothing in the added bwrap group is architecture-specific. `deploy/check_seccomp.py` checks both constraints.
+
+The filter inside the compile sandbox is separate (`web/server/compileguard.py`). It has syscall numbers for `x86_64` and `aarch64` and chooses from `uname -m`. An amd64 container uses the x86_64 numbers.

@@ -1,0 +1,16 @@
+.git
+.gitignore
+node_modules
+docs
+android
+**/__pycache__
+**/*.pyc
+test-results
+playwright-report
+hud-evidence
+web/screenshots
+web/screenshot.png
+web/dl
+*.tar.gz
+*.apk
+*.aab

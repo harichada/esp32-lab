@@ -1,5 +1,7 @@
 # x86_64 (amd64) image
 
+The self-contained multi-arch image (`linux/amd64` and `linux/arm64`, QEMU built in the image, portable CPU flags for Xeon E5 v1/v2) is `docker/Dockerfile`. See `docker/README.md`. This directory is the older staged context: it still expects a prebuilt `qemu-gpio` and a copied `arduino-cli`.
+
 - `Dockerfile` — amd64 image (expects a pre-staged context, see `build-image.sh`).
 - `Dockerfile.arm64` — copy of the ARM variant.
 - `build-image.sh` — stages context: site (`web/`), trimmed `~/.arduino15` (ESP32 core 3.3.12 + esp-x32 toolchain, esp32-libs, esptool_py, mklittlefs, mkspiffs only), `~/Arduino` libs, `~/qemu-gpio` (x86_64 build of patched QEMU, see docker/arm64/README.md), arduino-cli binary; then `docker build` + `docker save`.

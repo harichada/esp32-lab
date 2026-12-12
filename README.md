@@ -24,12 +24,16 @@ The video is stored directly in Git (about 49 MiB) under `docs/videos/`, outside
 | Path | What |
 |---|---|
 | `web/` | Website (`index.html`, `js/` incl. `parts-art.js`, `bom.js`, keypad, `css/`) + Python server (`server/server.py`, FastAPI/uvicorn on :8765) + tests. Matches the live ARM VM copy. |
-| `docker/arm64/` | ARM64 Dockerfile + Arduino libraries (deployed on the Oracle ARM VM). |
+| `docker/Dockerfile` | Self-contained `linux/amd64` + `linux/arm64` image. Builds patched QEMU and installs arduino-cli for `TARGETARCH`. See `docker/README.md`. |
+| `docker/arm64/` | ARM64 Dockerfile + Arduino libraries (deployed on the Oracle ARM VM). Still expects a prebuilt `qemu-gpio` in the build context. |
 | `docker/amd64/` | x86_64 Dockerfile, build script, local launchers; x86 micro VM notes. |
 | `android/` | Android app (offline simulator: on-device toolchain + QEMU), harness, QEMU patches/build scripts, toolchain bundling scripts. |
 | `examples/` | Extra example sketches (`*.ino`) and test/screenshot scripts. |
 
 ## Deploy (ARM or x86)
+
+The self-contained multi-arch build is `docker/Dockerfile`. Commands for `linux/amd64`, `linux/arm64`, and `docker buildx build --platform linux/amd64,linux/arm64` are in `docker/README.md`. The staged Dockerfiles below stay in place for the current Oracle image, which still copies in a prebuilt `qemu-gpio`.
+
 ```
 docker build -t esp32-lab <ctx>        # see docker/arm64/README.md or docker/amd64/README.md for context staging
 docker run -d --name esp32lab -p 80:8765 -p 8765:8765 --restart unless-stopped \

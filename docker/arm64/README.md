@@ -1,5 +1,7 @@
 # ARM64 (aarch64) image — live at http://129.158.200.25/ (Oracle ARM VM)
 
+The self-contained multi-arch image (`linux/amd64` and `linux/arm64`, QEMU built in the image) is `docker/Dockerfile`. See `docker/README.md`. This directory is the current Oracle staging/live flow and still expects a prebuilt `qemu-gpio` in the build context.
+
 Build context layout expected by `Dockerfile`:
 ```
 ctx/

@@ -6,6 +6,7 @@ They do not contact the live lab host.
 """
 import asyncio
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -2409,6 +2410,20 @@ class SandboxHardeningTests(unittest.TestCase):
         self.assertEqual(len(allow), 1)
         self.assertEqual(allow[0]['action'], 'SCMP_ACT_ALLOW')
         self.assertNotIn('args', allow[0])
+
+    def test_container_profile_covers_x86_64_and_arm64(self):
+        repo = Path(__file__).resolve().parents[2]
+        path = repo / 'deploy' / 'check_seccomp.py'
+        spec = importlib.util.spec_from_file_location('check_seccomp', path)
+        if spec is None or spec.loader is None:
+            self.fail('could not load deploy/check_seccomp.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        profile = json.loads((repo / 'deploy' / 'seccomp-bwrap.json').read_text())
+        mod.check_multiarch(profile)
+        names = {row.get('architecture') for row in profile['archMap']}
+        self.assertIn('SCMP_ARCH_X86_64', names)
+        self.assertIn('SCMP_ARCH_AARCH64', names)
 
 
 def shlex_quote(text: str) -> str:
