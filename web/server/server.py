@@ -87,7 +87,7 @@ Env:  QEMU_BIN (default ~/qemu-gpio/bin/qemu-system-xtensa or ~/qemu-src/build/q
       the file unchanged and the panel out. ?missions=1 forces it on for that visit without a second
       request. It does not change the schematic default.
 """
-import asyncio, contextvars, ctypes, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, argparse
+import asyncio, contextvars, ctypes, hashlib, json, os, re, shutil, signal, sqlite3, subprocess, sys, tempfile, threading, time, argparse
 from email.utils import formatdate
 import diskkeep
 import fwcache
@@ -100,6 +100,7 @@ import https
 import compileguard
 import guestparts
 import features
+import sharedprojects
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Request, Response
 import secrets
@@ -3081,7 +3082,7 @@ async def _qemu_session(ws, bid, img, tmp, hold):
             pass
 
 # ---------------- optional server-side project copies (My Projects "server copy") ----------------
-PROJ_DIR = Path(os.environ.get('SIM_PROJECT_DIR', HOME / '.esp32lab/projects')); PROJ_MAX = 500
+PROJ_DIR = Path(os.environ.get('SIM_PROJECT_DIR', HOME / '.esp32lab/projects')); PROJ_MAX = sharedprojects.MAX_PROJECTS
 def _pid(i): return i if re.fullmatch(r'[A-Za-z0-9_-]{1,40}', i or '') else None
 def _projects_off():
     """The 404 the shared server copy answers with unless SIM_PUBLIC_PROJECTS is on."""
@@ -3092,6 +3093,11 @@ def _projects_off():
 def proj_list():
     off = _projects_off()
     if off is not None: return off
+    if sharedprojects.enabled():
+        try:
+            return sharedprojects.listing()
+        except sqlite3.Error:
+            return JSONResponse({'error': 'project store unavailable'}, 503)
     out = []
     if PROJ_DIR.exists():
         for f in sorted(PROJ_DIR.glob('*.json'), key=lambda f: -f.stat().st_mtime)[:PROJ_MAX]:
@@ -3102,8 +3108,17 @@ def proj_list():
 def proj_get(pid: str):
     off = _projects_off()
     if off is not None: return off
-    i = _pid(pid); f = PROJ_DIR / f'{i}.json'
-    if not i or not f.exists(): return JSONResponse({'error': 'not found'}, 404)
+    i = _pid(pid)
+    if not i: return JSONResponse({'error': 'not found'}, 404)
+    if sharedprojects.enabled():
+        try:
+            found = sharedprojects.fetch(i)
+        except sqlite3.Error:
+            return JSONResponse({'error': 'project store unavailable'}, 503)
+        if found is None: return JSONResponse({'error': 'not found'}, 404)
+        return JSONResponse(found)
+    f = PROJ_DIR / f'{i}.json'
+    if not f.exists(): return JSONResponse({'error': 'not found'}, 404)
     return JSONResponse(json.loads(f.read_text()))
 @app.put('/api/projects/{pid}')
 async def proj_put(pid: str, request: Request):
@@ -3118,6 +3133,13 @@ async def proj_put(pid: str, request: Request):
     denied = guestparts.reject(o, request.cookies)
     if denied is not None:
         return denied
+    if sharedprojects.enabled():
+        try:
+            if not sharedprojects.save(i, o):
+                return JSONResponse({'error': 'project limit'}, 507)
+        except sqlite3.Error:
+            return JSONResponse({'error': 'project store unavailable'}, 503)
+        return {'ok': True, 'id': i}
     PROJ_DIR.mkdir(parents=True, exist_ok=True)
     if len(list(PROJ_DIR.glob('*.json'))) >= PROJ_MAX and not (PROJ_DIR / f'{i}.json').exists(): return JSONResponse({'error': 'project limit'}, 507)
     tmp = PROJ_DIR / f'.{i}.tmp'; tmp.write_text(json.dumps(o)); tmp.replace(PROJ_DIR / f'{i}.json')
@@ -3127,6 +3149,13 @@ def proj_del(pid: str):
     off = _projects_off()
     if off is not None: return off
     i = _pid(pid)
+    if sharedprojects.enabled():
+        try:
+            if i:
+                sharedprojects.remove(i)
+        except sqlite3.Error:
+            return JSONResponse({'error': 'project store unavailable'}, 503)
+        return {'ok': True}
     if i and (PROJ_DIR / f'{i}.json').exists(): (PROJ_DIR / f'{i}.json').unlink()
     return {'ok': True}
 
@@ -3456,7 +3485,7 @@ def _admin_apply(request: Request, raw: bytes, too_large: bool):
         return _admin_json(False, error='That request could not be read.', status=400)
     try:
         ok, why = features.set_feature(payload.get('key'), payload.get('value'), ident['email'], providers_ready=auth.provider_configured)
-    except OSError as err:
+    except (OSError, sqlite3.Error) as err:
         print('features save failed: %s' % type(err).__name__, flush=True)
         return _admin_json(False, error='The change could not be saved on the server. Try again.', status=500)
     if not ok:

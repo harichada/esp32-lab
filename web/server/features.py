@@ -6,6 +6,9 @@ behaves exactly as before. An admin's choice overrides the default until it is r
 
 Saved choices live in ``<SIM_PROJECT_DIR>/admin/features.json`` (directory 0700, file 0600), on the
 data volume, so they survive a deploy. The file is re-read when it changes; no restart is needed.
+When DATABASE_URL is a postgresql URL, the same document is one row in the ``features``
+table instead. Each process keeps that row for about five seconds, so a change made on
+one app server shows up on the others without a restart.
 
 Admins are the signed-in accounts whose verified email is listed in ``SIM_ADMIN_EMAILS``
 (comma separated). With the list empty there are no admins and the admin page is a 404.
@@ -15,17 +18,21 @@ from __future__ import annotations
 import json
 import math
 import os
+import sqlite3
 import tempfile
 import threading
 import time
 from pathlib import Path
 from typing import Callable, Mapping, NamedTuple
 
+import db
+
 _ON = {'1', 'true', 'yes', 'on'}
 _OFF = {'0', 'false', 'no', 'off'}
 LOG_KEEP = 200
 ADMIN_DIR = 'admin'
 FILE_NAME = 'features.json'
+FEATURES_TTL_S = 5.0
 
 
 def _env_is_1(name: str) -> Callable[[Mapping[str, str]], bool]:
@@ -107,7 +114,7 @@ PROVIDER_KEYS: dict[str, str] = {'google': 'auth_google', 'github': 'auth_github
 
 _lock = threading.Lock()
 _write_lock = threading.Lock()   # held across read-change-save, so two admins cannot drop each other's change
-_cache: dict = {'path': None, 'stamp': None, 'state': None}
+_cache: dict = {'path': None, 'stamp': None, 'state': None, 'backend': None, 'loaded_at': 0.0}
 
 
 def _log(msg: str) -> None:
@@ -138,8 +145,26 @@ def _clean_state(raw: object) -> dict:
     return {'overrides': overrides, 'log': log}
 
 
+def _wants_postgres(env: Mapping[str, str] | None) -> bool:
+    """The shared table, or the json file.
+
+    A mapping that does not set DATABASE_URL keeps the file, which is what the
+    tests pass in. With no mapping, the process follows whatever apply_env configured.
+    """
+    if env is None:
+        return db.configured()
+    url = str(env.get('DATABASE_URL', '') or '').strip()
+    if not url:
+        return False
+    if url != db.current_url() or not db.configured():
+        db.configure(env)
+    return db.configured()
+
+
 def _load(env: Mapping[str, str] | None = None) -> dict:
     """The saved state, re-read only when the file's time or size changes. A broken file counts as empty."""
+    if _wants_postgres(env):
+        return _load_db()
     path = store_path(env)
     try:
         st = path.stat()
@@ -161,8 +186,45 @@ def _load(env: Mapping[str, str] | None = None) -> dict:
                 state = _clean_state(json.loads(text))
             except Exception as err:  # any malformed file counts as empty; it must never take the site down
                 _log('could not read %s (%s); using defaults' % (path.name, type(err).__name__))
-        _cache.update(path=str(path), stamp=stamp, state=state)
+        _cache.update(path=str(path), stamp=stamp, state=state, backend='file')
         return state
+
+
+def _load_db() -> dict:
+    """The features row, reused for FEATURES_TTL_S so a toggle reaches every node quickly."""
+    now = time.monotonic()
+    with _lock:
+        if (_cache.get('backend') == 'postgres' and _cache.get('path') == 'postgres'
+                and _cache.get('state') is not None
+                and now - float(_cache.get('loaded_at') or 0) < FEATURES_TTL_S):
+            return _cache['state']
+    try:
+        state = _read_features()
+    except sqlite3.Error as err:
+        _log('could not read features (%s); keeping the last known choices' % type(err).__name__)
+        with _lock:
+            if _cache.get('backend') == 'postgres' and _cache.get('state') is not None:
+                return _cache['state']
+        return {'overrides': {}, 'log': []}
+    with _lock:
+        _cache.update(backend='postgres', path='postgres', stamp=None, state=state, loaded_at=time.monotonic())
+        return state
+
+
+def _read_features() -> dict:
+    db.ensure_schema()
+    conn = db.checkout()
+    try:
+        row = conn.execute('SELECT document FROM features WHERE id = 1').fetchone()
+    finally:
+        conn.close()
+    if row is None or not row['document']:
+        return {'overrides': {}, 'log': []}
+    try:
+        return _clean_state(json.loads(row['document']))
+    except Exception as err:
+        _log('could not read features (%s); using defaults' % type(err).__name__)
+        return {'overrides': {}, 'log': []}
 
 
 def _save(state: dict, env: Mapping[str, str] | None = None) -> None:
@@ -183,7 +245,7 @@ def _save(state: dict, env: Mapping[str, str] | None = None) -> None:
             pass
         raise
     with _lock:
-        _cache.update(path=None, stamp=None, state=None)
+        _cache.update(path=None, stamp=None, state=None, backend=None, loaded_at=0.0)
 
 
 def defaults(env: Mapping[str, str] | None = None) -> dict[str, bool]:
@@ -287,6 +349,8 @@ def set_feature(key: object, value: object, by: str, env: Mapping[str, str] | No
 
 def _apply(key: str, value: bool | None, by: str, env: Mapping[str, str] | None,
            providers_ready: Callable[[str], bool] | None) -> tuple[bool, str]:
+    if _wants_postgres(env):
+        return _apply_db(key, value, by, env, providers_ready)
     state = _load(env)
     overrides = dict(state['overrides'])
     if value is None:
@@ -301,4 +365,56 @@ def _apply(key: str, value: bool | None, by: str, env: Mapping[str, str] | None,
     entry = {'at': int(time.time()), 'by': str(by or '')[:200], 'key': key, 'value': value}
     _save({'overrides': overrides, 'log': (state['log'] + [entry])[-LOG_KEEP:]}, env)
     _log('%s set %s to %s' % (entry['by'] or 'unknown', key, 'default' if value is None else ('on' if value else 'off')))
+    return True, ''
+
+
+def _apply_db(key: str, value: bool | None, by: str, env: Mapping[str, str] | None,
+              providers_ready: Callable[[str], bool] | None) -> tuple[bool, str]:
+    """Read-change-write of the one features row, locked so two nodes keep both edits."""
+    db.ensure_schema()
+    conn = db.checkout()
+    document = None
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        try:
+            row = conn.execute('SELECT document FROM features WHERE id = 1 FOR UPDATE').fetchone()
+            if row is None or not row['document']:
+                state = {'overrides': {}, 'log': []}
+            else:
+                try:
+                    state = _clean_state(json.loads(row['document']))
+                except Exception:
+                    state = {'overrides': {}, 'log': []}
+            overrides = dict(state['overrides'])
+            if value is None:
+                overrides.pop(key, None)
+            else:
+                overrides[key] = value
+            if key in PROVIDER_KEYS.values() and providers_ready is not None:
+                base = defaults(env)
+                working = [name for name, flag in PROVIDER_KEYS.items() if overrides.get(flag, base[flag]) and providers_ready(name)]
+                if not working:
+                    conn.execute('ROLLBACK')
+                    return False, 'That would leave no working sign-in method, and this page needs one. Turn another one on first.'
+            entry = {'at': int(time.time()), 'by': str(by or '')[:200], 'key': key, 'value': value}
+            document = {'overrides': overrides, 'log': (state['log'] + [entry])[-LOG_KEEP:]}
+            encoded = json.dumps(document, separators=(',', ':'), sort_keys=True)
+            conn.execute(
+                'INSERT INTO features (id, document, updated_at) VALUES (1, ?, ?) '
+                'ON CONFLICT (id) DO UPDATE SET document = excluded.document, updated_at = excluded.updated_at',
+                (encoded, int(time.time())),
+            )
+            conn.execute('COMMIT')
+        except Exception:
+            if conn.in_transaction:
+                try:
+                    conn.execute('ROLLBACK')
+                except sqlite3.Error:
+                    pass
+            raise
+    finally:
+        conn.close()
+    with _lock:
+        _cache.update(backend='postgres', path='postgres', stamp=None, state=document, loaded_at=time.monotonic())
+    _log('%s set %s to %s' % (str(by or '')[:200] or 'unknown', key, 'default' if value is None else ('on' if value else 'off')))
     return True, ''
