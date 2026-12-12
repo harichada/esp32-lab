@@ -1,3 +1,5 @@
+# Staged amd64 image. Expects a prebuilt context from build-image.sh, including qemu-gpio.
+# The self-contained amd64+arm64 build is docker/Dockerfile (see docker/README.md).
 FROM --platform=linux/amd64 debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-fastapi python3-uvicorn python3-websockets python3-httptools python3-uvloop python3-psycopg \
       libglib2.0-0t64 libpixman-1-0 libgcrypt20 libslirp0 zlib1g libatomic1 ca-certificates bubblewrap \

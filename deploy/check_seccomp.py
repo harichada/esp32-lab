@@ -18,6 +18,12 @@ The only differences are:
   SCMP_ACT_ALLOW group, with no argument filters. pivot_root is absent from
   the upstream profile. bwrap needs these after it has entered its user
   namespace, and Docker cannot express that without also blocking bwrap.
+
+The profile is multi-arch. archMap keeps SCMP_ARCH_X86_64 and
+SCMP_ARCH_AARCH64. arch_prctl and modify_ldt stay allowed on amd64 (glibc
+needs arch_prctl on x86_64). Arm-only calls stay limited to arm and arm64,
+so an x86_64 host does not gain them and an arm64 host does not lose
+arch_prctl's x86 rule.
 """
 
 from __future__ import annotations
@@ -38,6 +44,8 @@ OURS = Path(__file__).resolve().parent / 'seccomp-bwrap.json'
 CLONE_MASK = 2114060288
 ADDED_ALLOW = ['unshare', 'mount', 'umount2', 'setns', 'pivot_root']
 CHANGED = ['clone', *ADDED_ALLOW]
+# Names that exist only on 32-bit ARM / aarch64. They must not be a blanket allow.
+ARM_ONLY = {'arm_fadvise64_64', 'arm_sync_file_range', 'breakpoint', 'cacheflush', 'set_tls'}
 
 
 def fetch(url: str) -> dict:
@@ -67,6 +75,32 @@ def expected(upstream: dict) -> dict:
     return out
 
 
+def check_multiarch(profile: dict) -> None:
+    """Fail when the profile drops x86_64 or grants arm-only calls on every arch."""
+    arches = {row.get('architecture') for row in profile.get('archMap') or []}
+    missing = {'SCMP_ARCH_X86_64', 'SCMP_ARCH_AARCH64'} - arches
+    if missing:
+        raise SystemExit('archMap is missing ' + ', '.join(sorted(missing)))
+    saw_prctl = False
+    saw_ldt = False
+    for group in profile.get('syscalls') or []:
+        names = set(group.get('names') or [])
+        allowed = set((group.get('includes') or {}).get('arches') or [])
+        arm_hit = names & ARM_ONLY
+        if arm_hit and (not allowed or not allowed <= {'arm', 'arm64'}):
+            raise SystemExit(
+                'arm-only syscalls are not limited to arm/arm64: ' + ', '.join(sorted(arm_hit)))
+        if 'arch_prctl' in names:
+            if 'amd64' in allowed and 'arm64' not in allowed and 'arm' not in allowed:
+                saw_prctl = True
+        if 'modify_ldt' in names and 'amd64' in allowed:
+            saw_ldt = True
+    if not saw_prctl:
+        raise SystemExit('arch_prctl is not allowed on amd64')
+    if not saw_ldt:
+        raise SystemExit('modify_ldt is not allowed on amd64')
+
+
 def _syscall_names(profile: dict) -> set[str]:
     names = set()
     for group in profile.get('syscalls') or []:
@@ -86,6 +120,9 @@ def explain(upstream: dict, ours: dict) -> list[str]:
         'so glibc falls back to clone',
         'added SCMP_ACT_ALLOW with no argument filters: ' + ', '.join(ADDED_ALLOW),
         'syscalls whose rules differ from upstream: ' + ', '.join(CHANGED),
+        'archMap keeps SCMP_ARCH_X86_64 and SCMP_ARCH_AARCH64; '
+        'arch_prctl and modify_ldt stay on amd64; '
+        'arm-only calls stay on arm/arm64',
     ]
     extra = sorted(_syscall_names(ours) - _syscall_names(upstream))
     if extra != ['pivot_root']:
@@ -109,6 +146,8 @@ def main() -> int:
         print(f'missing {ours_path}', file=sys.stderr)
         return 1
     ours = json.loads(ours_path.read_text())
+    check_multiarch(ours)
+    check_multiarch(want)
     for line in explain(upstream, ours):
         print(line)
     if ours != want:
